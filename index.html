@@ -9266,7 +9266,7 @@ function saveSplitTx(){
   transactions=transactions.filter(t=>t.id!==_splitTxId);
   const date=origTx.date;
   parts.forEach(p=>{
-    transactions.unshift({id:Date.now()+Math.random(),type:'expense',cat:p.cat,desc:p.desc||p.cat,amount:p.amt,date,recurring:false,fixed:false});
+    transactions.unshift({id:Date.now()+Math.random(),type:'expense',cat:p.cat,desc:p.desc||origTx.desc||p.cat,amount:p.amt,date,recurring:false,fixed:false});
   });
   saveData();refreshAll();
   closeSheet('splitTxSheet');

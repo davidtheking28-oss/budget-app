@@ -263,7 +263,7 @@ export default function Subscriptions({ clientUserId, advisorId, only }) {
                     <div className={styles.nameRow}>
                       {subShares.length > 1 && <span className={styles.dot} style={{ background: stableColor(s.name) }} />}
                       <div>
-                        <div className={styles.name}>{s.name}{overdue && <span className={styles.overdueBadge}>באיחור</span>}{soon && <span className={styles.soonBadge}>בעוד {days === 0 ? 'היום' : days + ' ימים'}</span>}</div>
+                        <div className={styles.name}>{s.name}{overdue && <span className={styles.overdueBadge}>באיחור</span>}{soon && <span className={styles.soonBadge}>{days === 0 ? 'היום' : 'בעוד ' + days + ' ימים'}</span>}</div>
                         <div className={styles.meta}>{CYCLE_LABELS[s.cycle] || s.cycle}{s.nextDate ? ' · חידוש ' + formatDate(s.nextDate) : ''}</div>
                       </div>
                     </div>

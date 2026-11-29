@@ -10,6 +10,7 @@ import { usePendingRequestsCount } from './business/usePendingRequestsCount.js';
 import { useAgreementSigns } from './business/useAgreementSigns.js';
 import { useAutoPush } from './business/useAutoPush.js';
 import { useNewClientBookings } from './business/useNewClientBookings.js';
+import { useClientActivity } from './business/useClientActivity.js';
 import Shell from './components/Shell.jsx';
 import Toaster from './components/Toaster.jsx';
 import QuickSwitcher from './components/QuickSwitcher.jsx';
@@ -48,6 +49,7 @@ export default function App() {
   const pendingRequests = usePendingRequestsCount(isAdvisor ? session?.user?.id : null);
   const { unseenCount: newSignatures } = useAgreementSigns(isAdvisor ? session?.user?.id : null);
   const newBookings = useNewClientBookings(isAdvisor ? session?.user?.id : null);
+  useClientActivity(isAdvisor ? session?.user?.id : null);
   useAutoPush(isAdvisor ? session?.user?.id : null);
 
 
