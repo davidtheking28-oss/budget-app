@@ -5173,6 +5173,7 @@ async function _loadFromCloud(silent){
       // so a client save can never touch or wipe what the advisor entered (see commit 4d0c8a8)
       _advisorAssets=bundle.assets||[];
       _advisorOverdraft=bundle.overdraft||{balance:0};
+      _advisorMortgage=bundle.mortgage_scenario||null;
       const cloudSettings=bundle.settings;
       if(cloudSettings&&typeof cloudSettings==='object'&&!Array.isArray(cloudSettings)){
         const cloudTs=data.updated_at?new Date(data.updated_at).getTime():0;
@@ -6098,6 +6099,7 @@ function renderAdvisorLinkSection(){
 }
 let _advisorAssets=[];
 let _advisorOverdraft={balance:0};
+let _advisorMortgage=null;
 // ── Advisor tasks & meetings (read-only from the advisor's own tables — see
 //    supabase/migrations/023_client_visible_advisor_tasks.sql; not part of the
 //    budget_data sync protocol, so nothing here touches _collections()/_buildMerged) ──
@@ -6983,7 +6985,8 @@ function renderAnnualSummary(){
 function renderNetWorth(){
   const section=document.getElementById('netWorthSection');
   if(!section)return;
-  const liabilities=activeLoans();
+  const house=_advisorMortgage&&!_advisorMortgage.hidden?Math.max(0,parseFloat(_advisorMortgage.principal)||0):0;
+  const liabilities=[...activeLoans(),...(house?[{name:'משכנתא',remaining:house}]:[])];
   if(!_advisorAssets.length&&!liabilities.length){section.style.display='none';return;}
   section.style.display='';
   const totalAssets=_advisorAssets.reduce((s,a)=>s+(parseFloat(a.amount)||0),0);

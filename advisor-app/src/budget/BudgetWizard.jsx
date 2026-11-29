@@ -11,6 +11,7 @@ import { mergeFixedRows } from './mergeFixed.js';
 import { linkedItems } from './linkedItems.js';
 import { monthEdits, editPlanMonths, renamePlanHistory, recordPlan, liveAmounts } from './planHistory.js';
 import { loanAt, scheduleLoanMonthly } from './loanMath.js';
+import { yearFigures } from './yearSummary.js';
 import { monthKeyOf, incomeSourcesFor, incomeActualsBySource, budgetActuals, averageMonthSummary, renameExpenseCategories, incomeSourcePatch } from './budgetMath.js';
 import { getCategoryIcon } from '../categoryIcons.jsx';
 import Button from '../components/Button.jsx';
@@ -61,7 +62,7 @@ function sameCategory(a, b) {
   return words(a).some(wa => words(b).some(wb => wa.slice(0, 4) === wb.slice(0, 4)));
 }
 
-export default function BudgetWizard({ data, save, year, month, focusCategory, onDirtyChange, period, onPeriodChange, onEditLinkedExpense, actionsHost }) {
+export default function BudgetWizard({ data, source, save, year, month, focusCategory, onDirtyChange, period, onPeriodChange, onEditLinkedExpense, actionsHost }) {
   const mode = useContext(BudgetModeContext);
   const wizardRef = useRef(null);
   useEffect(() => {
@@ -171,8 +172,10 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
   useEffect(() => { if (dirty && saveStatus === 'saved') setSaveStatus('dirty'); }, [dirty, saveStatus]);
 
   const totalIncome = useMemo(() => sumAmounts(incomes), [incomes]);
-  const totalFixed = useMemo(() => sumAmounts(fixed), [fixed]);
-  const totalSavings = useMemo(() => sumAmounts(fixed.filter(isSavingsRow)), [fixed]);
+  const salaryNames = new Set((data?.fixed_expenses || []).filter(row => row.fromSalary).map(row => row.id));
+  const paidFixed = fixed.filter(row => !salaryNames.has(row._before?.name || row.name));
+  const totalFixed = sumAmounts(paidFixed);
+  const totalSavings = sumAmounts(paidFixed.filter(isSavingsRow));
   const totalVar = useMemo(() => sumAmounts(variable), [variable]);
   // goal contributions aren't something the advisor enters in this wizard (goal editing
   // lives in the separate יעדים screen) — don't silently deduct them from cash flow here
@@ -207,7 +210,6 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
     labels: ['הכנסות', 'הוצאות'],
     datasets: [{ data: [income, expenses], backgroundColor: [CT.green, CT.red], hoverBackgroundColor: [CT.greenHover, CT.redHover], borderRadius: 6, barPercentage: 0.45, categoryPercentage: 0.9 }]
   });
-  const periodMul = flowPeriod === 'year' ? 12 : 1;
   const avg = useMemo(() => averageMonthSummary(data), [data]);
   const avgKey = monthKeyOf(year, month);
   const avgSnap = avgMonthFor(data?.settings, avgKey);
@@ -218,12 +220,25 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
     : flowPeriod === 'avg' && avg
     ? { sub: avg.mappedFixed ? 'קבועות מהמיפוי ומהמחשבונים · יתר התנועות בממוצע בפועל' : `ממוצע חודשי על פני ${avg.months === 1 ? 'חודש אחד' : `${avg.months} חודשים`}`, income: avg.income, expenses: avg.fixed + avg.variable, flow: avg.income - avg.fixed - avg.variable, savings: avg.savings, fixed: avg.fixed, variable: avg.variable }
     : { sub: 'מה קרה בפועל', income: totalIncomeActual, expenses: totalFixedActual + totalVarActual, flow: actualFlow, savings: actualSavings, fixed: totalFixedActual, variable: totalVarActual };
-  const planCategories = [...fixed.filter(r => !isSavingsRow(r)), ...variable].map(r => ({ label: r.name, value: parseFloat(r.amount) || 0 }));
+  const planCategories = [...paidFixed.filter(r => !isSavingsRow(r)), ...variable].map(r => ({ label: r.name, value: parseFloat(r.amount) || 0 }));
   const actualCategories = [...Object.entries(fixedActualFinal), ...Object.entries(variableActual)].map(([label, value]) => ({ label, value }));
   const summaryCards = [
     { key: 'plan', title: 'תכנון', sub: 'מה תוכנן לחודש הזה', income: totalIncome, expenses: totalFixed + totalVar, flow: left, flowNoSavings: left + plannedSavings, breakdown: breakdownOf(totalFixed, totalVar, left), categories: planCategories },
     { key: 'actual', title: flowPeriod === 'avg' ? 'חודש ממוצע' : 'ביצוע', sub: actualCard.sub, income: actualCard.income, expenses: actualCard.expenses, flow: actualCard.flow, flowNoSavings: actualCard.flow + actualCard.savings, breakdown: breakdownOf(actualCard.fixed, actualCard.variable, actualCard.flow), categories: flowPeriod === 'avg' ? (avgSnap ? avgSnap.rows.filter(r => r.kind !== 'income' && !r.savings).map(r => ({ label: r.name, value: r.amount })) : null) : actualCategories }
   ];
+  if (flowPeriod === 'year') {
+    const current = {
+      key: monthKey,
+      plan: { income: totalIncome, fixed: totalFixed, variable: totalVar, savings: plannedSavings, categories: Object.fromEntries(planCategories.map(c => [c.label, c.value])) },
+      actual: { income: totalIncomeActual, fixed: totalFixedActual, variable: totalVarActual, savings: actualSavings, categories: Object.fromEntries(actualCategories.map(c => [c.label, c.value])) }
+    };
+    const totals = yearFigures(source || data, year, mode, current);
+    summaryCards.forEach(card => {
+      const side = totals[card.key];
+      const flow = side.income - side.fixed - side.variable;
+      Object.assign(card, { sub: card.key === 'plan' ? 'מה תוכנן בחודשי השנה' : 'מה קרה בפועל השנה', income: side.income, expenses: side.fixed + side.variable, flow, flowNoSavings: flow + side.savings, breakdown: breakdownOf(side.fixed, side.variable, flow), categories: Object.entries(side.categories).map(([label, value]) => ({ label, value })) });
+    });
+  }
   const [years, setYears] = useState(5);
   const [breakdownBy, setBreakdownBy] = useState('type');
 
@@ -816,8 +831,8 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
                 <div className={styles.sumCard} key={c.key}>
                   <div className={styles.sumTitle}>{c.title}</div>
                   <div className={styles.sumSub}>{c.sub}</div>
-                  <div className={styles.summaryChart} role="img" aria-label={`${c.title}: הכנסות ${fmt(c.income * periodMul)}, הוצאות ${fmt(c.expenses * periodMul)}`}>
-                    <Bar aria-hidden="true" data={chartDataOf(c.income * periodMul, c.expenses * periodMul)} plugins={[topLabels]} options={summaryChartOptions} />
+                  <div className={styles.summaryChart} role="img" aria-label={`${c.title}: הכנסות ${fmt(c.income)}, הוצאות ${fmt(c.expenses)}`}>
+                    <Bar aria-hidden="true" data={chartDataOf(c.income, c.expenses)} plugins={[topLabels]} options={summaryChartOptions} />
                   </div>
                   <div className={styles.flowBox}>
                     <div className={styles.flowBoxHead}>
@@ -829,11 +844,11 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
                     </div>
                     <div className={styles.flowLine}>
                       <span>בחשבון</span>
-                      <span className={c.flow < 0 ? styles.negative : styles.positive}>{fmt(c.flow * periodMul)}</span>
+                      <span className={c.flow < 0 ? styles.negative : styles.positive}>{fmt(c.flow)}</span>
                     </div>
                     <div className={styles.flowLine}>
                       <span>בלי חיסכון</span>
-                      <span className={c.flowNoSavings < 0 ? styles.negative : styles.positive}>{fmt(c.flowNoSavings * periodMul)}</span>
+                      <span className={c.flowNoSavings < 0 ? styles.negative : styles.positive}>{fmt(c.flowNoSavings)}</span>
                     </div>
                   </div>
                   {c.breakdown.items.length > 0 && (() => {
@@ -859,7 +874,7 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
                           <div className={styles.legendRow} key={b.label}>
                             <span className={styles.legendDot} style={{ background: b.color }} />
                             <span className={styles.legendLabel}>{b.label}</span>
-                            <span className={styles.legendValue}>{fmt(b.value * periodMul)}</span>
+                            <span className={styles.legendValue}>{fmt(b.value)}</span>
                             <span className={styles.pctChip}>{Math.round(b.value / shown.total * 100)}%</span>
                           </div>
                         ))}

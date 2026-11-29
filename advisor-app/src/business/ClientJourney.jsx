@@ -67,8 +67,11 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
   }
 
   async function saveDate(title, current) {
-    if (dateDraft && dateDraft >= '2020' && dateDraft !== current) await setDate(MEETINGS.find(m => m.title === title).key, dateDraft);
+    const next = dateDraft;
     setDateDraft(null);
+    if (next === null || next === current || (next !== '' && next < '2020')) return;
+    if (next === '' && !window.confirm('להסיר את הפגישה מהיומן? גם הסיכום שנשמר בה יימחק.')) return;
+    await setDate(MEETINGS.find(m => m.title === title).key, next);
   }
 
   async function saveSummary(key) {

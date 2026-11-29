@@ -12,6 +12,12 @@ describe('mergeDoc', () => {
     expect(out.notes.w).toBe('new');
   });
 
+  it('merges by item when one side emptied the whole day', () => {
+    const one = { events: { d: [{ id: 'a' }] } };
+    expect(mergeDoc(one, { events: {} }, { events: { d: [{ id: 'a' }, { id: 'b' }] } })).toEqual({ events: { d: [{ id: 'b' }] } });
+    expect(mergeDoc(one, { events: { d: [{ id: 'a' }, { id: 'c' }] } }, { events: {} })).toEqual({ events: { d: [{ id: 'c' }] } });
+  });
+
   it('respects a deletion made on one side', () => {
     const mine = { events: { '2026-12-01': [] }, notes: { w: 'old' } };
     const theirs = { events: base.events, notes: {} };

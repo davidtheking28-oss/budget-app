@@ -6,6 +6,10 @@ const same = (a, b) => stable(a) === stable(b);
 export function mergeDoc(base, mine, theirs) {
   if (same(mine, base)) return theirs;
   if (same(theirs, base) || same(mine, theirs)) return mine;
+  if ((mine === undefined && isList(theirs)) || (theirs === undefined && isList(mine))) {
+    const merged = mergeDoc(base || [], mine || [], theirs || []);
+    return merged.length ? merged : undefined;
+  }
   if (isObject(mine) && isObject(theirs)) {
     const out = {};
     for (const key of new Set([...Object.keys(theirs), ...Object.keys(mine)])) {

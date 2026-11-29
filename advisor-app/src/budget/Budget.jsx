@@ -19,7 +19,7 @@ export default function Budget({ clientUserId, advisorId, year, month, focusCate
 
   return (
     <div>
-      <BudgetWizard actionsHost={actionsHost} onEditLinkedExpense={onEditLinkedExpense} period={period} onPeriodChange={onPeriodChange} onDirtyChange={onDirtyChange} focusCategory={focusCategory} data={planView(data, year, month)} save={save} year={year} month={month} />
+      <BudgetWizard actionsHost={actionsHost} onEditLinkedExpense={onEditLinkedExpense} period={period} onPeriodChange={onPeriodChange} onDirtyChange={onDirtyChange} focusCategory={focusCategory} source={data} data={planView(data, year, month)} save={save} year={year} month={month} />
     </div>
   );
 }
