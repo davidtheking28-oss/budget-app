@@ -21,11 +21,12 @@ describe('personal invites', () => {
   });
 
   it('follows a client from sent to approved with documents', () => {
-    const links = [{ client_id: 'c1', status: 'pending' }, { client_id: 'c2', status: 'active' }, { client_id: 'c3', status: 'active' }];
-    const docs = { c2: 3, c3: 6 };
+    const links = [{ client_id: 'c1', status: 'pending' }, { client_id: 'c2', status: 'active', created_at: '2026-11-29T12:00:00' }, { client_id: 'c3', status: 'active', created_at: '2026-11-29T12:00:00' }];
+    const rows = months => months.flatMap(m => ['bank', 'credit'].map(kind => ({ kind, period_month: `2026-${m}-01` })));
+    const docs = { c2: rows(['08', '09', '10']), c3: rows(['09', '10', '11']) };
     expect(inviteStatus({ client_id: null }, links, docs).key).toBe('sent');
     expect(inviteStatus({ client_id: 'c1' }, links, docs)).toMatchObject({ key: 'requested', label: 'נרשם, ממתין לאישורך' });
-    expect(inviteStatus({ client_id: 'c2' }, links, docs)).toMatchObject({ key: 'docs', label: 'אושר · מסמכים 3 מתוך 6' });
+    expect(inviteStatus({ client_id: 'c2' }, links, docs)).toMatchObject({ key: 'docs', label: 'אושר · מסמכים 4 מתוך 6' });
     expect(inviteStatus({ client_id: 'c3' }, links, docs)).toMatchObject({ key: 'ready', label: 'אושר · המסמכים הועלו' });
     expect(inviteStatus({ client_id: 'c9' }, links, docs).key).toBe('removed');
   });

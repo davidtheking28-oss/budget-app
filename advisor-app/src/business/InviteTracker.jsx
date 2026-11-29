@@ -22,9 +22,9 @@ export default function InviteTracker({ advisorId, links }) {
     const ids = (data || []).map(i => i.client_id).filter(Boolean);
     if (!ids.length) { setDocs({}); return; }
     const { data: rows } = await supabase.from('client_documents').select('client_id, kind, period_month').in('client_id', ids);
-    const seen = {};
-    (rows || []).forEach(r => { (seen[r.client_id] ||= new Set()).add(r.kind + '|' + r.period_month); });
-    setDocs(Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, v.size])));
+    const byClient = {};
+    (rows || []).forEach(r => { (byClient[r.client_id] ||= []).push(r); });
+    setDocs(byClient);
   }, [advisorId]);
 
   useEffect(() => { load(); }, [load, links]);
