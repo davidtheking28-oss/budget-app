@@ -157,6 +157,14 @@ export function useClientCrm(advisorId, clientId, onRestore) {
     return true;
   }
 
+  async function restoreTask(task) {
+    let result;
+    try { result = await supabase.from('advisor_tasks').insert(task).select().single(); } catch (err) { result = { error: err }; }
+    if (result.error) { toast('שגיאה בשחזור המשימה', 'error'); return; }
+    requestIdRef.current++;
+    setTasks(prev => [result.data, ...prev].sort((a, b) => (a.done === b.done ? 0 : a.done ? 1 : -1)));
+  }
+
   async function deleteTask(id) {
     const removed = tasks.find(t => t.id === id);
     let error;
@@ -164,7 +172,7 @@ export function useClientCrm(advisorId, clientId, onRestore) {
     if (error) { toast('שגיאה במחיקה', 'error'); return false; }
     requestIdRef.current++;
     setTasks(prev => prev.filter(t => t.id !== id));
-    toast('המשימה נמחקה', 'success', removed ? { label: 'בטל', onClick: () => addTask(removed.title, removed.due_date, removed) } : null);
+    toast('המשימה נמחקה', 'success', removed ? { label: 'בטל', onClick: () => restoreTask(removed) } : null);
     return true;
   }
 

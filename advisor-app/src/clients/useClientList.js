@@ -95,7 +95,7 @@ export function useClientList(advisorId) {
         nextMeetingAt: nextMeetingByUser[c.client_id] ? new Date(nextMeetingByUser[c.client_id]).toISOString() : null,
         hasDeclinedMeeting: !!declinedByUser[c.client_id],
         hasFailedUpload: !!uploadErrorByUser[c.client_id],
-        missingStatements: docsRequired(c) ? docsMissing(documentsByUser[c.client_id] || [], docsMonths(c.created_at)).length : 0,
+        missingStatements: documentRows && docsRequired(c) ? docsMissing(documentsByUser[c.client_id] || [], docsMonths(c.created_at)).length : 0,
         healthScore: budgetRow ? computeHealthScore(budgetRow, now.getFullYear(), now.getMonth()) : null,
         updatedAt: budgetRow?.updated_at || null
       };
@@ -112,7 +112,7 @@ export function useClientList(advisorId) {
 
   async function completeTask(task) {
     setTasks(prev => prev.map(t => t.id === task.id ? { ...t, done: true } : t));
-    const { error } = await supabase.from('advisor_tasks').update({ done: true }).eq('id', task.id).eq('advisor_id', advisorId).eq('client_id', task.client_id);
+    const { error } = await supabase.from('advisor_tasks').update({ done: true, done_at: new Date().toISOString(), done_by: 'advisor' }).eq('id', task.id).eq('advisor_id', advisorId).eq('client_id', task.client_id);
     if (error) { setTasks(prev => prev.map(t => t.id === task.id ? { ...t, done: false } : t)); toast('לא ניתן להשלים את המשימה כרגע', 'error'); return false; }
     setClients(prev => prev.map(c => c.client_id === task.client_id ? { ...c, openTasks: Math.max(0, c.openTasks - 1), doneTasks: c.doneTasks + 1, waitingDocuments: Math.max(0, c.waitingDocuments - (task.task_kind === 'document' ? 1 : 0)), overdueTasks: Math.max(0, c.overdueTasks - (task.due_date && task.due_date < localISODate() ? 1 : 0)) } : c));
     toast('המשימה הושלמה', 'success');

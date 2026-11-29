@@ -6,7 +6,7 @@
 .head, .line { display: grid; grid-template-columns: 160px repeat(2, minmax(0, 1fr)); gap: 16px; padding: 12px 16px; }
 .head { background: var(--surface2); font-size: var(--text-sm); font-weight: 600; color: var(--text2); padding-block: 8px; }
 .line + .line { border-top: 1px solid var(--border); }
-.month { margin: 0; align-self: center; font-size: var(--text-base); font-weight: 700; color: var(--text); }
+.month { margin: 0; align-self: start; font-size: var(--text-base); font-weight: 700; color: var(--text); }
 .cell { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; min-width: 0; }
 .cellKind { display: none; }
 .none { font-size: var(--text-sm); color: var(--text2); }

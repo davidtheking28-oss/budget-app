@@ -19,6 +19,15 @@ const shareToken = new URLSearchParams(window.location.search).get('share');
 
 installErrorReporter();
 
+window.addEventListener('vite:preloadError', event => {
+  try {
+    if (Date.now() - Number(sessionStorage.getItem('advisor_chunk_reload') || 0) < 60000) return;
+    sessionStorage.setItem('advisor_chunk_reload', String(Date.now()));
+  } catch { return; }
+  event.preventDefault();
+  window.location.reload();
+});
+
 // Chart.js draws to canvas, so the global prefers-reduced-motion rule in
 // theme.css cannot reach it. Opt out here instead.
 if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {

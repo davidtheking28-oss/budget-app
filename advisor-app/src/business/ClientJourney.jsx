@@ -32,7 +32,7 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
         setJourney(prev => {
           const next = syncJourneyMeetings(prev, meetingsRes.data || []);
           for (const key of summaryDirty.current) next.meetings[key] = { ...next.meetings[key], summary: prev.meetings[key].summary, previousSummary: prev.meetings[key].previousSummary };
-          return { ...next, meetings: Object.fromEntries(MEETINGS.map(m => [m.key, { ...next.meetings[m.key], tasks: next.meetings[m.key].tasks.map(t => t.id && t.id in doneById ? { ...t, done: doneById[t.id] } : t) }])) };
+          return { ...next, meetings: Object.fromEntries(MEETINGS.map(m => [m.key, { ...next.meetings[m.key], tasks: next.meetings[m.key].tasks.filter(t => tasksRes.error || !t.id || !taskIds.includes(t.id) || t.id in doneById).map(t => t.id && t.id in doneById ? { ...t, done: doneById[t.id] } : t) }])) };
         });
       } catch { return; }
     };
@@ -101,7 +101,7 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
   async function toggleTask(key, index, done) {
     const task = journey.meetings[key].tasks[index];
     if (task.id) {
-      const { error } = await supabase.from('advisor_tasks').update({ done }).eq('id', task.id).eq('advisor_id', advisorId);
+      const { error } = await supabase.from('advisor_tasks').update({ done, done_at: done ? new Date().toISOString() : null, done_by: done ? 'advisor' : null }).eq('id', task.id).eq('advisor_id', advisorId);
       if (error) { toast('שגיאה בעדכון המשימה', 'error'); return; }
     }
     setMeeting(key, { tasks: journey.meetings[key].tasks.map((x, i) => i === index ? { ...x, done } : x) });

@@ -96,8 +96,8 @@ export default function ClientTasks({ advisorId, onSelect }) {
       </div>
 
       {current ? <>
-      <TaskList title="משימות ממסע השירות" hint="השלמת משימה כאן מתעדכנת גם במסע השירות של הלקוח." empty="אין משימות פתוחות ללקוח הנבחר." tasks={advisorTasks} pending={pending} onToggle={toggle} />
-      <TaskList title="משימות שהלקוח הוסיף לעצמו" hint="משימות אישיות שהלקוח יצר באזור האישי שלו." empty="הלקוח עוד לא הוסיף לעצמו משימות באזור האישי." tasks={clientTasks} pending={pending} onToggle={toggle} />
+      <TaskList title="באחריות היועץ" hint="משימות שאתה צריך לבצע עבור הלקוח." empty="אין משימות באחריותך ללקוח הנבחר." tasks={advisorTasks} pending={pending} onToggle={toggle} />
+      <TaskList title="באחריות הלקוח" hint="משימות שנתת ללקוח ומשימות שהוסיף לעצמו." empty="אין משימות באחריות הלקוח." tasks={clientTasks} pending={pending} onToggle={toggle} />
       </> : <section className={styles.emptyState}>
         <strong>{search.trim() ? 'לא נמצאו לקוחות שמתאימים לחיפוש' : 'עוד אין לקוחות להצגת משימות'}</strong>
         <p className={styles.note}>{search.trim() ? 'נסה לחפש לפי שם או כתובת אימייל.' : 'משימות יופיעו כאן לאחר הוספת לקוח והגדרת משימות עבורו.'}</p>

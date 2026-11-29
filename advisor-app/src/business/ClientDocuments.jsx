@@ -16,11 +16,19 @@ export default function ClientDocuments({ clientId, client }) {
   const [previews, setPreviews] = useState({});
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [refreshed, setRefreshed] = useState(0);
+
+  useEffect(() => {
+    const refresh = () => { if (!document.hidden) setRefreshed(n => n + 1); };
+    window.addEventListener('focus', refresh);
+    const timer = window.setInterval(refresh, 60000);
+    return () => { window.removeEventListener('focus', refresh); window.clearInterval(timer); };
+  }, []);
+
+  useEffect(() => { setRows(null); setPreviews({}); }, [clientId, attempt]);
 
   useEffect(() => {
     let cancelled = false;
-    setRows(null);
-    setPreviews({});
     setError(false);
     supabase.from('client_documents').select('id, kind, period_month, path, file_name, size').eq('client_id', clientId).order('created_at')
       .then(async ({ data, error: err }) => {
@@ -33,12 +41,17 @@ export default function ClientDocuments({ clientId, client }) {
         if (!cancelled && signed.data) setPreviews(Object.fromEntries(signed.data.filter(item => item.signedUrl).map(item => [item.path, item.signedUrl])));
       });
     return () => { cancelled = true; };
-  }, [clientId, attempt]);
+  }, [clientId, attempt, refreshed]);
 
-  async function openFile(path) {
-    const { data, error: err } = await supabase.storage.from('client-documents').createSignedUrl(path, 120);
-    if (err || !data?.signedUrl) { toast('לא הצלחנו לפתוח את הקובץ'); return; }
-    window.open(data.signedUrl, '_blank', 'noopener');
+  async function openFile(file) {
+    const viewable = IMAGE.test(file.file_name) || /\.pdf$/i.test(file.file_name);
+    const tab = viewable ? window.open('', '_blank') : null;
+    if (tab) tab.opener = null;
+    const { data, error: err } = await supabase.storage.from('client-documents').createSignedUrl(file.path, 120, viewable ? undefined : { download: file.file_name });
+    if (err || !data?.signedUrl) { tab?.close(); toast('לא הצלחנו לפתוח את הקובץ'); return; }
+    if (tab) tab.location.href = data.signedUrl;
+    else if (viewable) toast('הדפדפן חסם את פתיחת החלון');
+    else window.location.assign(data.signedUrl);
   }
 
   if (error) return <ErrorState onRetry={() => setAttempt(n => n + 1)} />;
@@ -87,7 +100,7 @@ export default function ClientDocuments({ clientId, client }) {
                 {files.map((file, index) => {
                   const also = twins(file).map(slotName).join(', ');
                   return (
-                  <button key={file.id} type="button" className={also ? `${docs.tile} ${docs.twin}` : docs.tile} title={also ? `${file.file_name} · אותו קובץ גם ב: ${also}` : file.file_name} aria-label={`פתיחה · ${kind.label} ${docsMonthLabel(month)} · ${file.file_name}`} onClick={() => openFile(file.path)}>
+                  <button key={file.id} type="button" className={also ? `${docs.tile} ${docs.twin}` : docs.tile} title={also ? `${file.file_name} · אותו קובץ גם ב: ${also}` : file.file_name} aria-label={`פתיחה · ${kind.label} ${docsMonthLabel(month)} · ${file.file_name}`} onClick={() => openFile(file)}>
                     <span className={docs.thumb}>
                       <span className={docs.ext}>{file.file_name.split('.').pop().toUpperCase()}</span>
                       {previews[file.path] && <img src={previews[file.path]} alt="" loading="lazy" onError={event => { event.currentTarget.style.display = 'none'; }} />}

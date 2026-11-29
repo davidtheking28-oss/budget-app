@@ -21,7 +21,8 @@ export default function InviteTracker({ advisorId, links }) {
     setInvites(data || []);
     const ids = (data || []).map(i => i.client_id).filter(Boolean);
     if (!ids.length) { setDocs({}); return; }
-    const { data: rows } = await supabase.from('client_documents').select('client_id, kind, period_month').in('client_id', ids);
+    const { data: rows, error: docsError } = await supabase.from('client_documents').select('client_id, kind, period_month').in('client_id', ids);
+    if (docsError) return;
     const byClient = {};
     (rows || []).forEach(r => { (byClient[r.client_id] ||= []).push(r); });
     setDocs(byClient);
