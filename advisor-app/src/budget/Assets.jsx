@@ -81,7 +81,7 @@ export default function Assets({ clientUserId, advisorId }) {
       name: loanName.trim(),
       lender: '',
       remaining: rem,
-      monthly: parseFloat(loanMonthly) || 0,
+      monthly: Math.max(0, parseFloat(loanMonthly) || 0),
       original: rem,
       rate: 0
     });

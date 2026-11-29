@@ -86,7 +86,7 @@ export default function Subscriptions({ clientUserId, advisorId, only }) {
   function resetInsForm() { setInsForm({ name: '', monthly: '', type: INSURANCE_TYPES[0] }); setEditingInsId(null); }
   async function submitInsurance() {
     const monthly = parseFloat(insForm.monthly) || 0;
-    if (!insForm.name.trim() || !monthly) { toast('נדרשים שם ביטוח וסכום חודשי', 'error'); return; }
+    if (!insForm.name.trim() || !(monthly > 0)) { toast('נדרשים שם ביטוח וסכום חודשי', 'error'); return; }
     const patch = { name: insForm.name.trim(), monthly, type: insForm.type };
     const ok = await saveForm('insurance', () => editingInsId != null ? updateItem(save, 'insurances', editingInsId, patch) : addItem(save, 'insurances', patch));
     if (!ok) return;
@@ -98,7 +98,7 @@ export default function Subscriptions({ clientUserId, advisorId, only }) {
   function resetGroomForm() { setGroomForm({ name: '', monthly: '' }); setEditingGroomId(null); }
   async function submitGroom() {
     const monthly = parseFloat(groomForm.monthly) || 0;
-    if (!groomForm.name.trim() || !monthly) { toast('נדרשים שם וסכום חודשי', 'error'); return; }
+    if (!groomForm.name.trim() || !(monthly > 0)) { toast('נדרשים שם וסכום חודשי', 'error'); return; }
     const patch = { name: groomForm.name.trim(), monthly };
     const ok = await saveForm('groom', () => editingGroomId != null ? updateItem(save, 'grooming', editingGroomId, patch) : addItem(save, 'grooming', patch));
     if (!ok) return;
@@ -110,7 +110,7 @@ export default function Subscriptions({ clientUserId, advisorId, only }) {
   function resetEventForm() { setEventForm({ name: '', annual: '' }); setEditingEventId(null); }
   async function submitEvent() {
     const annual = parseFloat(eventForm.annual) || 0;
-    if (!eventForm.name.trim() || !annual) { toast('נדרשים שם ועלות שנתית', 'error'); return; }
+    if (!eventForm.name.trim() || !(annual > 0)) { toast('נדרשים שם ועלות שנתית', 'error'); return; }
     const patch = { name: eventForm.name.trim(), annual };
     const ok = await saveForm('event', () => editingEventId != null ? updateItem(save, 'events', editingEventId, patch) : addItem(save, 'events', patch));
     if (!ok) return;
@@ -122,7 +122,7 @@ export default function Subscriptions({ clientUserId, advisorId, only }) {
   function resetEduForm() { setEduForm({ name: '', monthly: '' }); setEditingEduId(null); }
   async function submitEdu() {
     const monthly = parseFloat(eduForm.monthly) || 0;
-    if (!eduForm.name.trim() || !monthly) { toast('נדרשים שם וסכום חודשי', 'error'); return; }
+    if (!eduForm.name.trim() || !(monthly > 0)) { toast('נדרשים שם וסכום חודשי', 'error'); return; }
     const patch = { name: eduForm.name.trim(), monthly };
     const ok = await saveForm('edu', () => editingEduId != null ? updateItem(save, 'education', editingEduId, patch) : addItem(save, 'education', patch));
     if (!ok) return;
@@ -134,7 +134,7 @@ export default function Subscriptions({ clientUserId, advisorId, only }) {
   function resetAnnualExpForm() { setAnnualExpForm({ name: '', annual: '' }); setEditingAnnualExpId(null); }
   async function submitAnnualExp() {
     const annual = parseFloat(annualExpForm.annual) || 0;
-    if (!annualExpForm.name.trim() || !annual) { toast('נדרשים שם ועלות שנתית', 'error'); return; }
+    if (!annualExpForm.name.trim() || !(annual > 0)) { toast('נדרשים שם ועלות שנתית', 'error'); return; }
     const patch = { name: annualExpForm.name.trim(), annual };
     const ok = await saveForm('annual', () => editingAnnualExpId != null ? updateItem(save, 'annualExpenses', editingAnnualExpId, patch) : addItem(save, 'annualExpenses', patch));
     if (!ok) return;

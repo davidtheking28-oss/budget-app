@@ -66,8 +66,8 @@ export default function Credit({ clientUserId, advisorId, focus }) {
     const patch = {
       name: loanForm.name.trim(),
       monthly,
-      remaining: loanForm.remaining === '' ? null : (parseFloat(loanForm.remaining) || 0),
-      original: parseFloat(loanForm.original) || 0,
+      remaining: loanForm.remaining === '' ? null : Math.max(0, parseFloat(loanForm.remaining) || 0),
+      original: Math.max(0, parseFloat(loanForm.original) || 0),
       rate: parseFloat(loanForm.rate) || 0,
       asOf: loanForm.asOf || localISODate(),
       monthsLeft: monthsLeft > 0 ? monthsLeft : null,
@@ -95,7 +95,7 @@ export default function Credit({ clientUserId, advisorId, focus }) {
     if (savingRef.current) return;
     const total = parseFloat(paymentForm.total) || 0;
     const amount = parseFloat(paymentForm.amount) || 0;
-    if (!paymentForm.name.trim() || !total || !amount) { toast('נדרשים שם העסק, מספר תשלומים וסכום', 'error'); return; }
+    if (!paymentForm.name.trim() || !(total > 0) || !(amount > 0)) { toast('נדרשים שם העסק, מספר תשלומים וסכום', 'error'); return; }
     const current = paymentForm.current === '' ? 0 : Math.max(0, Math.min(total, parseFloat(paymentForm.current) || 0));
     const now = new Date();
     const patch = { card: paymentForm.card, name: paymentForm.name.trim(), total, current, amount, currentAnchor: monthKey(now.getFullYear(), now.getMonth()) };

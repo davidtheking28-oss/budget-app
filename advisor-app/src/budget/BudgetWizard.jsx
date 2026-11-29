@@ -7,6 +7,7 @@ import { FIXED_CATS, CHART_PALETTE, chartTheme, fixedCatsFor, expenseCatsFor, bu
 import { getMonthTx, MONTH_NAMES } from './monthUtils.js';
 import { avgMonthFromPlan, avgMonthTotals, avgMonthFor, withAvgMonth } from './avgMonth.js';
 import AvgMonthEditor from './AvgMonthEditor.jsx';
+import { mergeFixedRows } from './mergeFixed.js';
 import { monthKeyOf, incomeSourcesFor, incomeActualsBySource, budgetActuals, averageMonthSummary, renameExpenseCategories, incomeSourcePatch } from './budgetMath.js';
 import { getCategoryIcon } from '../categoryIcons.jsx';
 import Button from '../components/Button.jsx';
@@ -260,8 +261,9 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
     }
     const cleanIncomes = incomes.filter(r => r.name.trim() && (r.daily || String(r.amount).trim() !== '') && Number.isFinite(Number(r.amount)) && Number(r.amount) >= 0)
       .map(r => ({ name: r.name.trim(), amount: parseFloat(r.amount) || 0, day: r.daily ? undefined : parseInt(r.day, 10) || undefined, ...(r.daily ? { daily: true } : {}) }));
-    const cleanFixed = fixed.filter(r => r.name.trim() && parseFloat(r.amount) > 0)
-      .map(r => ({ id: r.name.trim(), amount: parseFloat(r.amount), ...(r.savings ? { savings: true } : {}) }));
+    const existingFunds = new Set((data?.fixed_expenses || []).filter(row => row.savings).map(row => row.id));
+    const cleanFixed = fixed.filter(r => r.name.trim() && (parseFloat(r.amount) > 0 || existingFunds.has(r._before?.name)))
+      .map(r => ({ id: r.name.trim(), amount: parseFloat(r.amount) || 0, ...(r.savings ? { savings: true } : {}) }));
     const cleanVar = variable.filter(r => r.name.trim() && parseFloat(r.amount) > 0);
 
     const incomeNames = new Set();
@@ -316,7 +318,7 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
         changedFixed.forEach(row => {
           const name = row.name.trim(), prior = nextFixed.find(item => item.id === name);
           nextFixed = nextFixed.filter(item => item.id !== name);
-          if (Number(row.amount) > 0) nextFixed.push({ ...prior, id: name, amount: Number(row.amount), ...(isSavingsRow(row) ? { savings: true } : {}) });
+          if (Number(row.amount) > 0 || prior?.savings) nextFixed.push({ ...prior, id: name, amount: Number(row.amount) || 0, ...(isSavingsRow(row) ? { savings: true } : {}) });
         });
         return {
           budgets: nextBudgets,
@@ -327,10 +329,12 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
       }
       const nextBudgets = { ...(cur.budgets || {}) };
       Object.keys(categoryRenames).forEach(name => { delete nextBudgets[name]; });
-      Object.keys(nextBudgets).forEach(c => { if (!FIXED_CATS.includes(c)) delete nextBudgets[c]; });
+      const knownNames = new Set([...baseline.fixed, ...baseline.variable].map(row => row[0]));
+      const mergedFixed = mergeFixedRows(cur.fixed_expenses, cleanFixed, categoryRenames, knownNames);
+      Object.keys(nextBudgets).forEach(c => { if (!FIXED_CATS.includes(c) && knownNames.has(c)) delete nextBudgets[c]; });
       // keep the Budget tab's per-category budgets in sync with this fixed-expenses list,
       // so the two screens don't show different numbers for the same fixed category
-      (cur.fixed_expenses || []).forEach(f => { if (!cleanFixed.some(r => r.id === f.id)) delete nextBudgets[f.id]; });
+      (cur.fixed_expenses || []).forEach(f => { if (!mergedFixed.some(r => r.id === f.id)) delete nextBudgets[f.id]; });
       cleanFixed.forEach(r => { nextBudgets[r.id] = r.amount; });
       cleanVar.forEach(r => { nextBudgets[r.name.trim()] = parseFloat(r.amount); });
       return {
@@ -340,7 +344,7 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
           customFixedCats: [...new Set([...(cur.settings?.customFixedCats || []).map(name => categoryRenames[name] || name), ...cleanFixed.map(row => row.id).filter(name => !FIXED_CATS.includes(name))])],
           ...(incomeChanged || !automatic || cleanIncomes.length ? incomeSourcePatch(cur.settings, cleanIncomes, year, month) : {})
         },
-        fixed_expenses: cleanFixed,
+        fixed_expenses: mergedFixed,
         budgets: nextBudgets,
         ...(adjustments.length || Object.keys(categoryRenames).length ? { transactions: [...adjustments, ...renameExpenseCategories(cur.transactions, categoryRenames)] } : {})
       };
