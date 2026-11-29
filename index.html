@@ -5486,9 +5486,10 @@ function _docsRequired(l){return !!(l&&l.status==='active'&&l.requested_by_clien
 function _docsMonths(startIso){
   const s=new Date(startIso);
   const y=s.getFullYear(),m=s.getMonth();
+  const end=s.getDate()>new Date(y,m+1,0).getDate()-3?1:0;
   const out=[];
   for(let i=3;i>=1;i--){
-    const d=new Date(y,m-i,1);
+    const d=new Date(y,m-i+end,1);
     out.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01');
   }
   return out;
@@ -5535,7 +5536,7 @@ function openDocsTask(){
 function _autoTasks(){
   const out=[];
   if(_agreementRequired)out.push({title:'לחתום על הסכם ההתקשרות',action:'openAgreementTask()',button:'לחתימה'});
-  if(_docsMissingCount>0)out.push({title:'להעלות דפי עו"ש ופירוט חיובי אשראי עבור שלושת החודשים המלאים האחרונים',action:'openDocsTask()',button:'להעלאת מסמכים'});
+  if(_docsMissingCount>0)out.push({title:'להעלות דפי עו"ש ופירוט חיובי אשראי עבור שלושת החודשים האחרונים',action:'openDocsTask()',button:'להעלאת מסמכים'});
   return out;
 }
 function _renderDocsLock(el,months){
@@ -5555,7 +5556,7 @@ function _renderDocsLock(el,months){
   }).join('');
   el.innerHTML='<div style="max-width:420px;width:100%;display:flex;flex-direction:column;gap:10px;text-align:right">'
     +'<div style="font-size:1.25rem;font-weight:800;color:var(--text)">מסמכים להתחלת הליווי</div>'
-    +'<div style="font-size:0.92rem;line-height:1.6;color:var(--text2)">כדי שהיועץ יוכל להתחיל, יש להעלות דפי חשבון עו"ש ופירוט חיובי אשראי עבור שלושת החודשים המלאים האחרונים. אפשר להעלות PDF, צילום מסך, תמונה או קובץ אקסל.</div>'
+    +'<div style="font-size:0.92rem;line-height:1.6;color:var(--text2)">כדי שהיועץ יוכל להתחיל, יש להעלות דפי חשבון עו"ש ופירוט חיובי אשראי עבור שלושת החודשים האחרונים. אפשר להעלות PDF, צילום מסך, תמונה או קובץ אקסל.</div>'
     +rowsHtml
     +'<input type="file" id="docsFileInput" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.csv,.xls,.xlsx,application/pdf,image/*,text/csv" style="display:none">'
     +'<button type="button" id="docsClose" class="btn btn-full" style="margin-top:12px;min-height:48px">סגירה וחזרה למשימות</button>'

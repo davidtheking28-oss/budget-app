@@ -13,6 +13,12 @@ describe('docsMonths', () => {
   it('returns the three full months before the start month', () => {
     expect(docsMonths('2026-07-15T10:00:00')).toEqual(['2026-04-01', '2026-05-01', '2026-06-01']);
   });
+  it('counts the current month in its last three days', () => {
+    expect(docsMonths('2026-11-27T10:00:00')).toEqual(['2026-08-01', '2026-09-01', '2026-10-01']);
+    expect(docsMonths('2026-11-28T10:00:00')).toEqual(['2026-09-01', '2026-10-01', '2026-11-01']);
+    expect(docsMonths('2027-02-26T10:00:00')).toEqual(['2026-12-01', '2027-01-01', '2027-02-01']);
+    expect(docsMonths('2026-12-31T10:00:00')).toEqual(['2026-10-01', '2026-11-01', '2026-12-01']);
+  });
   it('crosses the year boundary', () => {
     expect(docsMonths('2026-01-10T10:00:00')).toEqual(['2025-10-01', '2025-11-01', '2025-12-01']);
   });

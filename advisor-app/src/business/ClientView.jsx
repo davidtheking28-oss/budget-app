@@ -223,7 +223,7 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
           )}
           {view === 'documents' && (
             <div className={styles.stack}>
-              <Heading title="מסמכים" text="דפי עו״ש וחיובי אשראי של שלושת החודשים המלאים שלפני תחילת הליווי." />
+              <Heading title="מסמכים" text="דפי עו״ש וחיובי אשראי של שלושת החודשים האחרונים בתחילת הליווי." />
               <ClientDocuments key={clientIdOrNull} clientId={clientIdOrNull} client={client} />
               <ClientAgreement key={`agreement:${clientIdOrNull}`} clientId={clientIdOrNull} advisorId={advisorId} />
             </div>

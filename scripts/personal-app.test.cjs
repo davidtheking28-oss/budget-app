@@ -671,6 +671,9 @@ test('the required statement months are the three full months before the start m
   const ctx=functions(['_docsMonths','_docsMissing'],{DOCS_KINDS:[['bank','x'],['credit','y']]});
   assert.equal(JSON.stringify(ctx._docsMonths('2026-07-15T10:00:00')),JSON.stringify(['2026-04-01','2026-05-01','2026-06-01']));
   assert.equal(JSON.stringify(ctx._docsMonths('2026-01-10T10:00:00')),JSON.stringify(['2025-10-01','2025-11-01','2025-12-01']));
+  assert.equal(JSON.stringify(ctx._docsMonths('2026-11-27T10:00:00')),JSON.stringify(['2026-08-01','2026-09-01','2026-10-01']));
+  assert.equal(JSON.stringify(ctx._docsMonths('2026-11-28T10:00:00')),JSON.stringify(['2026-09-01','2026-10-01','2026-11-01']));
+  assert.equal(JSON.stringify(ctx._docsMonths('2027-02-26T10:00:00')),JSON.stringify(['2026-12-01','2027-01-01','2027-02-01']));
   const months=['2026-04-01','2026-05-01','2026-06-01'];
   const bankOnly=months.map(period_month=>({kind:'bank',period_month}));
   assert.equal(ctx._docsMissing(bankOnly,months).length,3);
