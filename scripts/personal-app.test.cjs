@@ -1729,14 +1729,14 @@ test('a client save with newer local settings keeps the average month the adviso
   assert.equal(payloads.at(-1).settings.salary,12000);
   assert.equal(JSON.stringify(payloads.at(-1).settings.avgMonths),JSON.stringify(avgMonths));
 });
-test('variable income stays in its own month, fixed income carries to the next months',()=>{
+test('every income source carries to the next months',()=>{
   const src=html.match(/function _incomeSourcesFor\(y,m\)\{.*\}/)[0];
   const history={'0000-00':[{name:'משכורת',amount:8000}],'2026-11':[{name:'משכורת',amount:8055},{name:'סוני',amount:'450',daily:true}]};
   const ctx=vm.createContext({userSettings:{incomeHistory:history,incomeSources:[]},mk:(y,m)=>y+'-'+String(m+1).padStart(2,'0')});
   vm.runInContext(src,ctx);
   const names=(y,m)=>ctx._incomeSourcesFor(y,m).map(s=>s.name).join(',');
   assert.equal(names(2026,10),'משכורת,סוני');
-  assert.equal(names(2026,11),'משכורת');
-  assert.equal(names(2027,0),'משכורת');
+  assert.equal(names(2026,11),'משכורת,סוני');
+  assert.equal(names(2027,0),'משכורת,סוני');
   assert.equal(names(2026,9),'משכורת');
 });

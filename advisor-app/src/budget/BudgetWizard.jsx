@@ -629,7 +629,7 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
                 <DeleteButton title={`מחק · ${r.name || 'שורה'}`} onClick={() => removeRow(setter, i)} />
               </div>
               <div className={styles.itemCardAmounts}>{dayBox(r, i)}{amounts(r, i)}</div>
-              {r.daily && <p className={styles.incomeHint}>הכנסה יומית: הביצוע מצטבר מההזנות של הלקוח <button type="button" className={styles.incomeHintAction} onClick={() => updateRow(setIncomes, i, { daily: false })}>הפוך לחודשית קבועה</button></p>}
+              {r.daily && <p className={styles.incomeHint}>הכנסה יומית: הביצוע מצטבר מההזנות של הלקוח</p>}
               {actualOf && transactionDetails(r.name, true)}
             </div>
           ) : (

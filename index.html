@@ -6392,7 +6392,7 @@ _syncCurrentIncome();
 function _seedIncomeHistory(){if(!userSettings.incomeHistory&&(userSettings.incomeSources||[]).length)userSettings.incomeHistory={'0000-00':_cloneSources(userSettings.incomeSources)};}
 function _incomeSnap(){_seedIncomeHistory();if(!userSettings.incomeHistory){if(!(userSettings.incomeSources||[]).length)return;userSettings.incomeHistory={};}userSettings.incomeHistory[_curMonthKey()]=_cloneSources(userSettings.incomeSources);}
 function _syncCurrentIncome(){if(!userSettings.incomeHistory)return;const n=new Date();userSettings.incomeSources=_cloneSources(_incomeSourcesFor(n.getFullYear(),n.getMonth()));}
-function _incomeSourcesFor(y,m){const h=userSettings.incomeHistory;if(!h)return userSettings.incomeSources||[];const key=mk(y,m);const keys=Object.keys(h).filter(k=>k<=key).sort();if(!keys.length)return userSettings.incomeSources||[];const last=keys[keys.length-1];return last===key?h[last]:h[last].filter(src=>!src.daily);}
+function _incomeSourcesFor(y,m){const h=userSettings.incomeHistory;if(!h)return userSettings.incomeSources||[];const key=mk(y,m);const keys=Object.keys(h).filter(k=>k<=key).sort();return keys.length?h[keys[keys.length-1]]:(userSettings.incomeSources||[]);}
 function saveSettingsData(){if(!_canWriteLocalData())return;_incomeSnap();localStorage.setItem(_modeKey('budget_settings'),JSON.stringify(userSettings));localStorage.setItem(_modeKey('budget_settings_ts'),String(Date.now()));scheduleCloudSave();}
 
 // One definition of "income for a month", used by every screen. Posted income
