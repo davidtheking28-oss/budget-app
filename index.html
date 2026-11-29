@@ -2025,15 +2025,15 @@
 <div class="sheet-overlay" id="addGoalSheet" onclick="if(event.target===this)closeSheet('addGoalSheet')">
   <div class="sheet">
     <div class="sheet-handle"></div>
-    <div class="sheet-title" id="goalSheetTitle">יעד חיסכון חדש</div>
+    <div class="sheet-title" id="goalSheetTitle">חיסכון חדש</div>
     <div class="form-stack">
-      <div class="form-field"><label for="goalName">שם היעד</label><input type="text" id="goalName" placeholder='חופשה לאי"ל' autocomplete="off" autocorrect="off" spellcheck="false" onfocus="this.select()"/></div>
+      <div class="form-field"><label for="goalName">שם החיסכון</label><input type="text" id="goalName" placeholder='חופשה לאי"ל' autocomplete="off" autocorrect="off" spellcheck="false" onfocus="this.select()"/></div>
       <div class="form-row">
-        <div class="form-field"><label for="goalTarget">סכום יעד (₪)</label><input type="number" inputmode="decimal" id="goalTarget" placeholder="10000" min="1" onfocus="this.select()"/></div>
+        <div class="form-field"><label for="goalTarget">כמה לחסוך (₪)</label><input type="number" inputmode="decimal" id="goalTarget" placeholder="10000" min="1" onfocus="this.select()"/></div>
         <div class="form-field"><label for="goalMonths">תקופה (חודשים)</label><input type="number" inputmode="numeric" id="goalMonths" placeholder="12" min="1" max="360" onfocus="this.select()"/></div>
       </div>
       <div class="form-field"><label for="goalFund">קשר לקופה</label><select id="goalFund"></select></div>
-      <button class="btn btn-primary btn-full" id="goalSaveBtn" onclick="addGoal()">הוסף יעד</button>
+      <button class="btn btn-primary btn-full" id="goalSaveBtn" onclick="addGoal()">הוסף חיסכון</button>
       <button type="button" class="btn btn-full" id="goalDeleteBtn" style="display:none;background:none;border:0;color:var(--red);min-height:44px;font-weight:700" onclick="const id=_editingGoalId;closeSheet('addGoalSheet');deleteGoal(id)">מחק יעד</button>
     </div>
   </div>
@@ -2564,7 +2564,7 @@
     <div class="page-head">
       <button type="button" class="page-back" onclick="showPage('dashboard')" aria-label="חזרה למסך הראשי"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></button>
       <h2 class="page-head-title">חיסכון והשקעות</h2>
-      <button class="btn btn-primary btn-sm" onclick="openAddGoalSheet()">+ יעד חדש</button>
+      <button class="btn btn-primary btn-sm" onclick="openAddGoalSheet()">+ חיסכון חדש</button>
     </div>
     <div id="goalsList">
       <div class="empty"><div class="empty-icon"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg></div><p>הגדר יעד חיסכון</p><p style="font-size:0.8rem;color:var(--text3);margin:-6px 0 12px">עקוב אחרי ההתקדמות שלך חודש אחרי חודש</p><button class="btn-empty" onclick="openAddGoalSheet()"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>הוסף יעד ראשון</button></div>
@@ -2631,7 +2631,7 @@
         <div style="width:40px;height:40px;border-radius:12px;background:rgba(234,179,8,0.12);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:1.25rem">🎯</div>
         <div style="flex:1;min-width:0">
           <div style="font-size:0.95rem;font-weight:700;color:var(--text)">חיסכון והשקעות</div>
-          <div style="font-size:0.75rem;color:var(--text3);margin-top:1px">מעקב התקדמות לעבר יעדים</div>
+          <div style="font-size:0.75rem;color:var(--text3);margin-top:1px">מעקב התקדמות בחיסכון</div>
         </div>
         <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;color:var(--text3);flex-shrink:0;transform:scaleX(-1)"><polyline points="9 18 15 12 9 6"/></svg>
       </button>
@@ -4524,6 +4524,14 @@ function renderTxCategorized(byCat){
         body:_expTxListHtml(cat,byCat)+(past?'':'<button type="button" class="exp-add-row" onclick="event.stopPropagation();editFund(\''+attrArg(cat)+'\')">+ עדכן חיסכון או השקעה</button>')});
       savingEntries.push({amount:posts?amount:0,html:rowHtml});
     });
+    goals.filter(g=>!(g.fund&&_funds().some(r=>r.id===g.fund))).forEach(g=>{
+      const entries=getMonthTx(currentYear,currentMonth).filter(t=>t.goalTx&&t.goalId===g.id&&t.type==='saving');
+      const amount=entries.reduce((a,t)=>a+(+t.amount||0),0),done=_goalSaved(g)>=g.target;
+      if(!amount&&(done||past))return;
+      const body=(entries.map(t=>'<div class="exp-struct-row"><span>'+heDate(t.date)+'</span><bdi dir="ltr" class="exp-amt">'+fmt(t.amount)+'</bdi></div>').join('')||'<div class="budget-tx-empty">אין הפקדות החודש</div>')
+        +(past||done?'':'<button type="button" class="exp-add-row" onclick="event.stopPropagation();addToGoal('+g.id+')">+ הפקדה</button>');
+      savingEntries.push({amount,html:_expRowHtml({key:'goal:'+g.id,cat:g.name,label:g.name,iconCat:'הוראת קבע לחסכון',badge:'למטרה',amount,body})});
+    });
     if(savingEntries.length||txListFilter==='all'){
       html+=_cfSectionHtml('חסכונות והשקעות',savingEntries.reduce((s,e)=>s+e.amount,0),
         (savingEntries.map(e=>e.html).join('')||'<div class="budget-tx-empty">אין חסכונות או השקעות עדיין</div>')
@@ -4586,7 +4594,7 @@ function _expIncomeSectionHtml(){
     const target=parseFloat(src.amount)||0;
     dailyTotal+=got;
     return _expRowHtml({key:'inc:'+i,cat:src.name,iconCat:'שכר',amount:got,planAmount:target>0?target:null,editable:!past,onEdit:'_expEditIncome('+i+')',onDelete:'_expDeleteIncome('+i+')',
-      body:entries.map(_incomeEntryHtml).join('')||'<div class="budget-tx-empty">עדיין לא הוזנו הכנסות החודש</div>'})
+      body:entries.map(t=>_incomeEntryHtml(t)).join('')||'<div class="budget-tx-empty">עדיין לא הוזנו הכנסות החודש</div>'})
       +(future?'':'<button type="button" class="exp-add-row" onclick="_addDailyIncome('+i+')">+ הוסף הכנסה · '+esc(src.name)+'</button>');
   }).join('');
   const planned=sources.filter(s=>!s.daily);
@@ -4600,9 +4608,11 @@ function _expIncomeSectionHtml(){
       ?_expRowHtml({key:'inc:'+i,cat:src.name||'הכנסה',iconCat:'שכר',amount,body})
       :_expRowHtml({key:'inc:'+i,cat:src.name||'הכנסה',iconCat:'שכר',amount,editable:true,onEdit:'_expEditIncome('+i+')',onDelete:'_expDeleteIncome('+i+')',body});
   }).join('');
+  const recorded=getMonthTx(currentYear,currentMonth).filter(t=>t.type==='income'&&!sources.some(x=>x.daily&&(x.name||'').trim().toLowerCase()===(t.desc||'').trim().toLowerCase())).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  const recordedHtml=recorded.length?_cfSectionHtml('הכנסות שנרשמו',recorded.reduce((a,t)=>a+(+t.amount||0),0),recorded.map(t=>_incomeEntryHtml(t,true)).join('')):'';
   return (dailyRows?_cfSectionHtml('הכנסות יומיות',dailyTotal,dailyRows):'')+_cfSectionHtml('הכנסות מתוכננות',planned.reduce((s,x)=>s+(parseFloat(x.amount)||0),0),
     (rows||'<div class="budget-tx-empty">אין מקורות הכנסה מוגדרים</div>')
-    +(past?'':'<button type="button" class="exp-add-row" onclick="addIncomeSource()"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>הוסף מקור הכנסה</button>'));
+    +(past?'':'<button type="button" class="exp-add-row" onclick="addIncomeSource()"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>הוסף מקור הכנסה</button>'))+recordedHtml;
 }
 function _incomeFields(src){return [{label:'שם המקור',value:src.name||'',placeholder:'משכורת'},{label:'סוג ההכנסה',type:'select',value:src.daily?'daily':'monthly',options:[['monthly','חודשית קבועה'],['daily','יומית, מצטברת לפי הזנות']]},{label:'סכום מתוכנן לחודש (₪)',type:'number',value:src.amount||''},{label:'יום קבלה בחודש (להכנסה חודשית בלבד)',type:'number',value:src.day||''}];}
 function _incomeFromPrompt(v){const daily=v[1]==='daily';return {name:v[0].trim(),amount:v[2],day:daily?'':v[3],...(daily?{daily:true}:{})};}
@@ -4616,8 +4626,8 @@ function _incomeEntries(name){
   const nm=(name||'').trim().toLowerCase();
   return getMonthTx(currentYear,currentMonth).filter(t=>t.type==='income'&&(t.desc||'').trim().toLowerCase()===nm);
 }
-function _incomeEntryHtml(t){
-  return '<div class="exp-struct-row" data-txid="'+t.id+'"><button type="button" class="exp-struct-edit" onclick="event.stopPropagation();editTx('+_jsId(t.id)+')" aria-label="ערוך הכנסה '+heDate(t.date)+'">'+heDate(t.date)+(t.note?' · '+esc(t.note):'')+'</button><span class="exp-pay-icons"><bdi dir="ltr" class="exp-amt" style="color:var(--green)">+'+fmt(t.amount)+'</bdi><button type="button" class="exp-icon-sm" onclick="event.stopPropagation();deleteTx('+_jsId(t.id)+')" aria-label="מחק הכנסה '+heDate(t.date)+'">'+_expTrashSvg+'</button></span></div>';
+function _incomeEntryHtml(t,named){
+  return '<div class="exp-struct-row" data-txid="'+t.id+'"><button type="button" class="exp-struct-edit" onclick="event.stopPropagation();editTx('+_jsId(t.id)+')" aria-label="ערוך הכנסה '+heDate(t.date)+'">'+heDate(t.date)+(named&&t.desc?' · '+esc(t.desc):'')+(t.note?' · '+esc(t.note):'')+'</button><span class="exp-pay-icons"><bdi dir="ltr" class="exp-amt" style="color:var(--green)">+'+fmt(t.amount)+'</bdi><button type="button" class="exp-icon-sm" onclick="event.stopPropagation();deleteTx('+_jsId(t.id)+')" aria-label="מחק הכנסה '+heDate(t.date)+'">'+_expTrashSvg+'</button></span></div>';
 }
 async function _addDailyIncome(i){
   if(!_canWriteLocalData())return;
@@ -8052,8 +8062,8 @@ function openAddGoalSheet(){
   _editingGoalId=null;
   _clearGoalForm();
   _fillGoalFund('');const del=document.getElementById('goalDeleteBtn');if(del)del.style.display='none';
-  const title=document.getElementById('goalSheetTitle');if(title)title.textContent='יעד חיסכון חדש';
-  const btn=document.getElementById('goalSaveBtn');if(btn){btn.textContent='הוסף יעד';btn.disabled=false;}
+  const title=document.getElementById('goalSheetTitle');if(title)title.textContent='חיסכון חדש';
+  const btn=document.getElementById('goalSaveBtn');if(btn){btn.textContent='הוסף חיסכון';btn.disabled=false;}
   openSheet('addGoalSheet');
 }
 function editGoal(id){
@@ -8063,7 +8073,7 @@ function editGoal(id){
   document.getElementById('goalTarget').value=g.target||'';
   document.getElementById('goalMonths').value=g.months||'';
   _fillGoalFund(g.fund);const del=document.getElementById('goalDeleteBtn');if(del)del.style.display='';
-  const title=document.getElementById('goalSheetTitle');if(title)title.textContent='✏️ עריכת יעד';
+  const title=document.getElementById('goalSheetTitle');if(title)title.textContent='✏️ עריכת חיסכון';
   const btn=document.getElementById('goalSaveBtn');if(btn){btn.textContent='שמור שינויים';btn.disabled=false;}
   openSheet('addGoalSheet');
 }
@@ -8071,7 +8081,7 @@ function addGoal(){
   const name=document.getElementById('goalName').value.trim();
   const target=parseFloat(document.getElementById('goalTarget').value);
   const months=Math.max(0,parseInt(document.getElementById('goalMonths').value)||0);
-  if(!name){showToast('✏️ תן שם ליעד החיסכון שלך');return;}
+  if(!name){showToast('✏️ תן שם לחיסכון');return;}
   if(!target||target<=0){showToast('₪ כמה רוצים לחסוך? הזן סכום');return;}
   const fund=document.getElementById('goalFund')?.value||'';
   const editingId=_editingGoalId;
@@ -8085,7 +8095,7 @@ function addGoal(){
   _clearGoalForm();
   _editingGoalId=null;
   const _gb=document.querySelector('#addGoalSheet .btn-primary');if(_gb){_gb.textContent='✓';_gb.disabled=true;}
-  setTimeout(()=>{closeSheet('addGoalSheet');showToast(editingId!=null?'✓ היעד עודכן':'🎯 יעד חדש נוצר!');renderGoals();},220);
+  setTimeout(()=>{closeSheet('addGoalSheet');showToast(editingId!=null?'✓ החיסכון עודכן':'🎯 חיסכון חדש נוצר!');renderGoals();},220);
 }
 function deleteGoal(id){const backup=goals.find(g=>g.id===id);const idx=goals.findIndex(g=>g.id===id);const txBackup=transactions.filter(t=>t.goalTx&&t.goalId===id);goals=goals.filter(g=>g.id!==id);transactions=transactions.filter(t=>!(t.goalTx&&t.goalId===id));saveData();renderGoals();refreshAll();showUndoToast('🗑️ יעד נמחק',()=>{goals.splice(idx,0,backup);txBackup.forEach(t=>transactions.unshift(t));saveData();renderGoals();refreshAll();},()=>{});}
 let _addToGoalId=null;
@@ -8115,7 +8125,7 @@ function confirmAddToGoal(){
     if(_goalTxDir==='withdraw'){
       const actual=Math.min(amt,g.saved);
       g.saved=Math.max(0,g.saved-actual);
-      if(actual>0)transactions.unshift({id:'goal|'+g.id+'|'+Date.now(),type:'income',cat:'אחר',desc:'משיכה מיעד: '+g.name,amount:actual,date:today,recurring:false,goalTx:true,goalId:g.id});
+      if(actual>0)transactions.unshift({id:'goal|'+g.id+'|'+Date.now(),type:'income',cat:'אחר',desc:'משיכה מחיסכון: '+g.name,amount:actual,date:today,recurring:false,goalTx:true,goalId:g.id});
       showToast('₪ נמשך מהחיסכון');
     }else{
       const actual=Math.min(amt,g.target-g.saved);
@@ -8446,9 +8456,10 @@ function renderGoals(){
   const funds=_funds();
   if(!goals.length&&!funds.length){list.innerHTML='<div class="empty"><div class="empty-icon"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg></div><p>החיסכון וההשקעות שלך</p><p style="font-size:0.8rem;color:var(--text3);margin:-6px 0 12px">הוסף קופה, כמו תיק מסחר או קרן השתלמות, או יעד שאתה חוסך אליו</p><button class="btn-empty" onclick="addFund()"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>הוסף קופה</button><button class="btn-empty" style="margin-top:8px" onclick="openAddGoalSheet()"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>הוסף יעד</button></div>';return;}
   const stats=funds.map(r=>_fundStats(r));
-  const dep=stats.reduce((a,x)=>a+x.deposited,0);
+  const goalSum=goals.filter(g=>!(g.fund&&funds.some(r=>r.id===g.fund))).reduce((a,g)=>a+(+g.saved||0),0);
+  const dep=stats.reduce((a,x)=>a+x.deposited,0)+goalSum;
   const hasVal=stats.some(x=>x.value!==null);
-  const val=stats.reduce((a,x)=>a+(x.value??x.deposited),0);
+  const val=stats.reduce((a,x)=>a+(x.value??x.deposited),0)+goalSum;
   const active=goals.filter(g=>_goalSaved(g)<g.target),done=goals.filter(g=>_goalSaved(g)>=g.target);
   const need=active.reduce((a,g)=>a+(g.months>0?Math.ceil((g.target-_goalSaved(g))/g.months):0),0);
   const planned=_savingCats().reduce((a,c)=>a+_fxMonthly(c),0);
@@ -8456,9 +8467,9 @@ function renderGoals(){
   const gainHtml=d=>d===0?'':'<span class="sv-gain '+(d>0?'up':'down')+'">'+(d>0?'▲ ':'▼ ')+fmt(Math.abs(d))+'</span>';
   let html='<div class="sv-sum"><div class="sv-lbl">סך הכול הופקד</div><div class="sv-big">'+fmt(dep)+'</div>'
     +(hasVal?'<div class="sv-row"><span class="sv-lbl">שווי נוכחי</span><b>'+fmt(val)+' '+gainHtml(diff)+'</b></div>':'')
-    +(need>0?'<div class="sv-row"><span class="sv-lbl">היעדים דורשים בחודש</span><b>'+fmt(need)+'</b></div>':'')
+    +(need>0?'<div class="sv-row"><span class="sv-lbl">נדרש לחיסכון בחודש</span><b>'+fmt(need)+'</b></div>':'')
     +'<div class="sv-row"><span class="sv-lbl">מתוכנן לחיסכון בחודש</span><b>'+fmt(planned)+'</b></div>'
-    +(need>planned?'<div class="sv-warn">היעדים דורשים '+fmt(need)+' בחודש, מתוכננים לחיסכון '+fmt(planned)+'</div>':'')+'</div>';
+    +(need>planned?'<div class="sv-warn">נדרשים '+fmt(need)+' בחודש, מתוכננים לחיסכון '+fmt(planned)+'</div>':'')+'</div>';
   html+='<div class="sv-sec"><span>הקופות שלי</span><button type="button" onclick="addFund()">+ הוסף קופה</button></div>';
   html+=funds.length?funds.map((r,i)=>{
     const st=stats[i],kind=r.kind||(r.id==='הוראת קבע לחסכון'?'standing':'other'),amt=_fxMonthly(r.id);
@@ -8478,8 +8489,8 @@ function renderGoals(){
     return '<div class="goal-card'+(isDone?' goal-done':'')+'"><div class="goal-card-header"><div style="cursor:pointer;flex:1" onclick="editGoal('+g.id+')"><div class="goal-name-text">'+(isDone?'✅ ':'')+esc(g.name)+'</div><div class="goal-amounts-text">'+fmt(saved)+' מתוך '+fmt(g.target)+'</div></div>'+acts+'</div>'+progBar
       +(isDone?'':'<div class="prog-label">'+pct+'% · נותר '+fmt(remaining)+'</div>'+(monthlyNeeded>0?'<div class="goal-monthly">'+fmt(monthlyNeeded)+' לחודש · '+g.months+' חודשים</div>':''))+'</div>';
   };
-  html+='<div class="sv-sec"><span>יעדים</span></div>';
-  html+=active.length?active.map(card).join(''):'<div class="budget-tx-empty">'+(done.length?'כל היעדים הושלמו 🎉':'עוד אין יעדים')+'</div>';
+  html+='<div class="sv-sec"><span>חיסכון למטרה</span></div>';
+  html+=active.length?active.map(card).join(''):'<div class="budget-tx-empty">'+(done.length?'כל החיסכונות הושלמו 🎉':'עוד אין חיסכון למטרה')+'</div>';
   if(done.length)html+='<div class="sv-sec"><span>הושלמו</span></div>'+done.map(card).join('');
   list.innerHTML=html;
 }
@@ -10433,7 +10444,7 @@ function showGif(src, durationMs){
           if(card.textContent.indexOf(g.name) !== -1) card.classList.add('celebrate');
         });
       }, 60);
-      setTimeout(()=>showToast('🎉 הגעת ליעד החיסכון!'), 400);
+      setTimeout(()=>showToast('🎉 השלמת את החיסכון!'), 400);
     }
   });
 
