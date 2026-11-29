@@ -108,3 +108,24 @@ it('keeps client-requested appointment approval assigned to the advisor in the j
   const journey = syncJourneyMeetings(emptyJourney(), [{ id: 'client-request', scheduled_at: new Date(2026, 10, 8, 9).toISOString(), status: 'pending', for_client: true, requested_by_client: true }], new Date(2026, 10, 6));
   expect(journey.meetings.m1.meetingStatus).toBe('pending_advisor');
 });
+
+describe('a meeting that already took place', () => {
+  const now = new Date('2026-11-29T18:00:00Z');
+  const row = { id: 'x1', status: 'confirmed', scheduled_at: '2026-11-29T10:00:00Z' };
+
+  it('is marked done on the next open step', () => {
+    const journey = syncJourneyMeetings({}, [row], now);
+    expect(journey.meetings.m1).toMatchObject({ done: true, meetingId: 'x1', meetingStatus: 'done' });
+    expect(journey.meetings.m2.done).toBe(false);
+  });
+
+  it('waits for the hour to pass and skips unapproved or declined meetings', () => {
+    expect(syncJourneyMeetings({}, [{ ...row, scheduled_at: '2026-11-29T17:30:00Z' }], now).meetings.m1.done).toBe(false);
+    expect(syncJourneyMeetings({}, [{ ...row, status: 'pending', for_client: true }], now).meetings.m1.done).toBe(false);
+    expect(syncJourneyMeetings({}, [{ ...row, status: 'declined' }], now).meetings.m1.done).toBe(false);
+  });
+
+  it('stays unmarked after the advisor removes the mark', () => {
+    expect(syncJourneyMeetings({ meetings: { m1: { done: false, notDoneId: 'x1' } } }, [row], now).meetings.m1.done).toBe(false);
+  });
+});

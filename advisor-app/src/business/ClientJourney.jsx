@@ -172,7 +172,7 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
             <div className={styles.journeyBody}>
             <div className={styles.toolbar}>
               <label className={styles.toolbar} style={{ gap: 8 }}>
-                <input type="checkbox" className={styles.check} checked={data.done} onChange={e => setMeeting(m.key, { done: e.target.checked })} />
+                <input type="checkbox" className={styles.check} checked={data.done} onChange={e => setMeeting(m.key, { done: e.target.checked, notDoneId: e.target.checked ? null : data.meetingId || null })} />
                 <span className={styles.rowMeta}>{data.done ? 'הפגישה הושלמה' : 'סימון הפגישה כהושלמה'}</span>
               </label>
             </div>

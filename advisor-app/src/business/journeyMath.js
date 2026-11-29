@@ -56,12 +56,19 @@ export function syncJourneyMeetings(raw, appointments, now = new Date()) {
       journey.meetings[step.key] = { ...own, summary, previousSummary: previousSummary.trim() === summary.trim() ? '' : previousSummary, decisions: row.decisions || '' };
     }
     used.add(row.id);
-    journey.meetings[step.key] = { ...journey.meetings[step.key], date: localISODate(new Date(row.scheduled_at)), meetingId: row.id, meetingStatus: meetingPresentationStatus(row) };
+    journey.meetings[step.key] = { ...journey.meetings[step.key], date: localISODate(new Date(row.scheduled_at)), meetingId: row.id, meetingStatus: meetingPresentationStatus(row, now) };
   };
   completed.forEach(step => {
     const own = journey.meetings[step.key];
     const row = byId.get(own.meetingId) || past.find(item => !used.has(item.id) && !reserved.has(item.id) && (!own.date || localISODate(new Date(item.scheduled_at)) === own.date));
     if (row) assign(step, row);
+  });
+  const cancelled = new Set(MEETINGS.map(step => journey.meetings[step.key].notDoneId).filter(Boolean));
+  rows.filter(row => meetingPresentationStatus(row, now) === 'done' && !used.has(row.id) && !cancelled.has(row.id)).forEach(row => {
+    const step = MEETINGS.find(item => !journey.meetings[item.key].done && (!reserved.has(row.id) || journey.meetings[item.key].meetingId === row.id));
+    if (!step) return;
+    assign(step, row);
+    journey.meetings[step.key].done = true;
   });
   MEETINGS.filter(step => !journey.meetings[step.key].done).forEach(step => {
     const own = journey.meetings[step.key];
@@ -73,12 +80,14 @@ export function syncJourneyMeetings(raw, appointments, now = new Date()) {
   return journey;
 }
 
-export function meetingPresentationStatus(meeting) {
+export function meetingPresentationStatus(meeting, now = new Date()) {
+  const held = meeting.status === 'confirmed' || (meeting.status === 'pending' && meeting.for_client === false && !meeting.requested_by_client);
+  if (held && Date.parse(meeting.scheduled_at) + 3600000 <= now.getTime()) return 'done';
   return meeting.status === 'pending' && meeting.requested_by_client ? 'pending_advisor' : meeting.status === 'pending' && meeting.for_client === false ? 'scheduled' : meeting.status || 'pending';
 }
 
 export function meetingStatusLabel(status) {
-  return { pending_advisor: 'ממתינה לאישור שלך', pending: 'ממתינה לאישור הלקוח', confirmed: 'מאושרת', declined: 'נדחתה — נדרש תיאום חדש', scheduled: 'נקבעה' }[status] || '';
+  return { pending_advisor: 'ממתינה לאישור שלך', pending: 'ממתינה לאישור הלקוח', confirmed: 'מאושרת', declined: 'נדחתה — נדרש תיאום חדש', scheduled: 'נקבעה', done: 'בוצעה' }[status] || '';
 }
 
 const num = v => { const n = Number(String(v ?? '').replace(/[^\d.-]/g, '')); return Number.isFinite(n) ? n : 0; };
