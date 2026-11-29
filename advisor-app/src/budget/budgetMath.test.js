@@ -54,32 +54,9 @@ describe('monthSummary', () => {
 });
 
 describe('effectiveIncome', () => {
-  it('sums manual income transactions when there are no income sources', () => {
-    const r = effectiveIncome([{ type: 'income', amount: 9000, desc: 'משכורת' }], []);
-    expect(r).toEqual({ manualIncome: 9000, unpostedIncome: 0, income: 9000 });
-  });
-
-  it('counts an income source with no matching transaction as unposted', () => {
-    const r = effectiveIncome([], [{ name: 'משכורת', amount: 18400 }]);
-    expect(r).toEqual({ manualIncome: 0, unpostedIncome: 18400, income: 18400 });
-  });
-
-  it('does not double-count an income source already posted as a transaction', () => {
-    const r = effectiveIncome([{ type: 'income', amount: 18400, desc: 'משכורת' }], [{ name: 'משכורת', amount: 18400 }]);
-    expect(r).toEqual({ manualIncome: 18400, unpostedIncome: 0, income: 18400 });
-  });
-
-  it('matches income source names case-insensitively', () => {
-    const r = effectiveIncome([{ type: 'income', amount: 18400, desc: 'MASKORET' }], [{ name: 'maskoret', amount: 18400 }]);
-    expect(r).toEqual({ manualIncome: 18400, unpostedIncome: 0, income: 18400 });
-  });
-
-  it('handles multiple sources with only one posted', () => {
-    const r = effectiveIncome(
-      [{ type: 'income', amount: 18400, desc: 'משכורת' }],
-      [{ name: 'משכורת', amount: 18400 }, { name: 'שכירות', amount: 3000 }]
-    );
-    expect(r).toEqual({ manualIncome: 18400, unpostedIncome: 3000, income: 21400 });
+  it('counts only the income that was entered', () => {
+    expect(effectiveIncome([])).toEqual({ income: 0 });
+    expect(effectiveIncome([{ type: 'income', amount: 9000 }, { type: 'income', amount: '500' }, { type: 'expense', amount: 100 }])).toEqual({ income: 9500 });
   });
 });
 
@@ -172,10 +149,10 @@ describe('per-month income sources', () => {
     expect(incomeSourcesFor({ incomeSources: [{ name: 'x', amount: '5' }] }, 2020, 0)[0].amount).toBe('5');
   });
 
-  it('a salary change does not rewrite past months in monthSummary', () => {
+  it('a planned salary is not counted as received in monthSummary', () => {
     const data = { settings, transactions: [tx('2026-09-05'), tx('2026-10-05')] };
-    expect(monthSummary(data, 2026, 8).income).toBe(10000);
-    expect(monthSummary(data, 2026, 9).income).toBe(12000);
+    expect(monthSummary(data, 2026, 8).income).toBe(0);
+    expect(monthSummary(data, 2026, 9).income).toBe(0);
   });
 });
 
@@ -188,9 +165,9 @@ describe('income for a month with no activity matches the client app', () => {
     expect(monthSummary(data, 2026, 8).income).toBe(0);
   });
 
-  it('the current month still counts unposted sources', () => {
+  it('the current month does not count sources that were not entered', () => {
     vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 9, 15));
-    expect(monthSummary(data, 2026, 9).income).toBe(10000);
+    expect(monthSummary(data, 2026, 9).income).toBe(0);
   });
 });
 
@@ -264,7 +241,7 @@ describe('income actuals by source',()=>{
   });
 });
 it('matches posted income despite surrounding spaces and accepts stored numeric amounts',()=>{
-  expect(effectiveIncome([{type:'income',desc:' DJ ',amount:'500'}],[{name:'dj',amount:1000}])).toEqual({manualIncome:500,unpostedIncome:0,income:500});
+  expect(effectiveIncome([{type:'income',desc:' DJ ',amount:'500'}])).toEqual({income:500});
 });
 
 describe('renaming expense categories', () => {
@@ -305,12 +282,6 @@ describe('monthly income source persistence', () => {
     expect(patch.incomeSources).toEqual(current);
     expect(incomeSourcePatch(patch, [], 2026, 10, new Date(2026, 10, 6)).incomeSources).toEqual([]);
   });
-});
-
-it('does not count a daily income target as received income', () => {
-  const sources = [{ name: 'עבודה', amount: 10000, daily: true }];
-  expect(effectiveIncome([], sources).income).toBe(0);
-  expect(effectiveIncome([{ type: 'income', desc: 'עבודה', amount: 500 }, { type: 'income', desc: 'עבודה', amount: 450 }], sources).income).toBe(950);
 });
 
 describe('every income source carries to the next months', () => {

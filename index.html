@@ -4248,7 +4248,7 @@ function checkRecurringIncome(){
   const monthKey=mk(now.getFullYear(),now.getMonth());
   if(mk(currentYear,currentMonth)!==monthKey)return;
   const todayDay=now.getDate();
-  const sources=(userSettings.incomeSources||[]).filter(s=>!s.daily&&s.name&&s.amount&&s.day&&todayDay>=parseInt(s.day));
+  const sources=(userSettings.incomeSources||[]).filter(s=>s.name&&s.amount&&s.day&&todayDay>=parseInt(s.day));
   if(!sources.length)return;
   const thisMonthIncomeNames=new Set(transactions.filter(t=>t.type==='income'&&(t.date||'').startsWith(monthKey)).map(t=>(t.desc||'').trim().toLowerCase()));
   const pending=sources.filter(s=>{
@@ -4630,41 +4630,41 @@ function renderTxCategorized(byCat){
 }
 function _expIncomeSectionHtml(){
   const past=_viewingPastMonth();
-  const sources=_incomeSourcesFor(currentYear,currentMonth);
   const future=!past&&mk(currentYear,currentMonth)>_curMonthKey();
-  let dailyTotal=0;
-  const dailyRows=sources.map((src,i)=>{
-    if(!src.daily)return '';
-    const entries=_incomeEntries(src.name).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-    const got=entries.reduce((s,t)=>s+(+t.amount||0),0);
-    const target=parseFloat(src.amount)||0;
-    dailyTotal+=got;
-    return _expRowHtml({key:'inc:'+i,cat:src.name,iconCat:'שכר',amount:got,planAmount:target>0?target:null,editable:!past,onEdit:'_expEditIncome('+i+')',onDelete:'_expDeleteIncome('+i+')',
-      body:entries.map(t=>_incomeEntryHtml(t)).join('')||'<div class="budget-tx-empty">עדיין לא הוזנו הכנסות החודש</div>'})
-      +(future?'':'<button type="button" class="exp-add-row" onclick="_addDailyIncome('+i+')">+ הוסף הכנסה · '+esc(src.name)+'</button>');
-  }).join('');
-  const planned=sources.filter(s=>!s.daily);
-  const rows=sources.map((src,i)=>{
-    if(src.daily)return '';
+  const planView=_txFlowView==='plan';
+  const sources=_incomeSourcesFor(currentYear,currentMonth);
+  const key=n=>(n||'').trim().toLowerCase();
+  const names=new Set(sources.map(x=>key(x.name)));
+  const incomeTx=getMonthTx(currentYear,currentMonth).filter(t=>t.type==='income').sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  let total=0;
+  let rows=sources.map((src,i)=>{
     const amount=parseFloat(src.amount)||0;
-    const nm=(src.name||'').trim().toLowerCase();
-    const got=getMonthTx(currentYear,currentMonth).filter(t=>t.type==='income'&&(t.desc||'').trim().toLowerCase()===nm).reduce((s,t)=>s+(+t.amount||0),0);
-    const body='<div class="budget-tx-empty">'+(got?'התקבל בפועל: '+fmt(got)+' · ':'')+(src.day?'מתקבל ב-'+esc(String(src.day))+' לחודש':'לא הוגדר יום קבלה')+'</div>';
-    return past
-      ?_expRowHtml({key:'inc:'+i,cat:src.name||'הכנסה',iconCat:'שכר',amount,body})
-      :_expRowHtml({key:'inc:'+i,cat:src.name||'הכנסה',iconCat:'שכר',amount,editable:true,onEdit:'_expEditIncome('+i+')',onDelete:'_expDeleteIncome('+i+')',body});
+    const entries=incomeTx.filter(t=>key(t.desc)===key(src.name));
+    const got=entries.reduce((s,t)=>s+(+t.amount||0),0);
+    total+=planView?amount:got;
+    const body=planView
+      ?'<div class="budget-tx-empty">'+(src.day?'מתקבל ב-'+esc(String(src.day))+' לחודש':'לא הוגדר יום קבלה')+'</div>'
+      :entries.map(t=>_incomeEntryHtml(t)).join('')||'<div class="budget-tx-empty">עדיין לא הוזנו הכנסות החודש</div>';
+    return _expRowHtml({key:'inc:'+i,cat:src.name||'הכנסה',iconCat:'שכר',amount:planView?amount:got,planAmount:!planView&&amount>0?amount:null,editable:!past,onEdit:'_expEditIncome('+i+')',onDelete:'_expDeleteIncome('+i+')',body})
+      +(planView||future||!src.name?'':'<button type="button" class="exp-add-row" onclick="_addIncomeEntry('+i+')">+ הוסף הכנסה · '+esc(src.name)+'</button>');
   }).join('');
-  const recorded=getMonthTx(currentYear,currentMonth).filter(t=>t.type==='income'&&!sources.some(x=>x.daily&&(x.name||'').trim().toLowerCase()===(t.desc||'').trim().toLowerCase())).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-  const recordedHtml=recorded.length?_cfSectionHtml('הכנסות שנרשמו',recorded.reduce((a,t)=>a+(+t.amount||0),0),recorded.map(t=>_incomeEntryHtml(t,true)).join('')):'';
-  return (dailyRows?_cfSectionHtml('הכנסות יומיות',dailyTotal,dailyRows):'')+_cfSectionHtml('הכנסות מתוכננות',planned.reduce((s,x)=>s+(parseFloat(x.amount)||0),0),
+  if(!planView){
+    const others=new Map();
+    incomeTx.filter(t=>!names.has(key(t.desc))).forEach(t=>{const k=key(t.desc);if(!others.has(k))others.set(k,[]);others.get(k).push(t);});
+    others.forEach((entries,k)=>{
+      const sum=entries.reduce((s,t)=>s+(+t.amount||0),0);
+      total+=sum;
+      rows+=_expRowHtml({key:'inc:other:'+k,cat:entries[0].desc||'הכנסה',iconCat:'שכר',amount:sum,body:entries.map(t=>_incomeEntryHtml(t)).join('')});
+    });
+  }
+  return _cfSectionHtml(planView?'הכנסה מתוכננת':'הכנסות',total,
     (rows||'<div class="budget-tx-empty">אין מקורות הכנסה מוגדרים</div>')
-    +(past?'':'<button type="button" class="exp-add-row" onclick="addIncomeSource()"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>הוסף מקור הכנסה</button>'))+recordedHtml;
+    +(past?'':'<button type="button" class="exp-add-row" onclick="addIncomeSource()"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>הוסף מקור הכנסה</button>'));
 }
-function _incomeFields(src){return [{label:'שם המקור',value:src.name||'',placeholder:'משכורת'},{label:'סוג ההכנסה',type:'select',value:src.daily?'daily':'monthly',options:[['monthly','חודשית קבועה'],['daily','יומית, מצטברת לפי הזנות']]},{label:'סכום מתוכנן לחודש (₪)',type:'number',value:src.amount||''},{label:'יום קבלה בחודש (להכנסה חודשית בלבד)',type:'number',value:src.day||''}];}
-function _incomeFromPrompt(v){const daily=v[1]==='daily';return {name:v[0].trim(),amount:v[2],day:daily?'':v[3],...(daily?{daily:true}:{})};}
+function _incomeFields(src){return [{label:'שם המקור',value:src.name||'',placeholder:'משכורת'},{label:'סכום מתוכנן לחודש (₪)',type:'number',value:src.amount||''},{label:'יום קבלה בחודש',type:'number',value:src.day||''}];}
+function _incomeFromPrompt(v){return {name:v[0].trim(),amount:v[1],day:v[2]};}
 function _incomeDailyError(list,src,skip){
   const nm=(src.name||'').trim().toLowerCase();
-  if(src.daily&&!nm)return 'כתוב שם למקור ההכנסה';
   if(nm&&list.some((s,i)=>i!==skip&&(s.name||'').trim().toLowerCase()===nm))return 'כבר יש מקור הכנסה בשם הזה';
   return '';
 }
@@ -4675,22 +4675,22 @@ function _incomeEntries(name){
 function _incomeEntryHtml(t,named){
   return '<div class="exp-struct-row" data-txid="'+esc(t.id)+'"><button type="button" class="exp-struct-edit" onclick="event.stopPropagation();editTx('+_jsId(t.id)+')" aria-label="ערוך הכנסה '+heDate(t.date)+'">'+heDate(t.date)+(named&&t.desc?' · '+esc(t.desc):'')+(t.note?' · '+esc(t.note):'')+'</button><span class="exp-pay-icons"><bdi dir="ltr" class="exp-amt" style="color:var(--green)">+'+fmt(t.amount)+'</bdi><button type="button" class="exp-icon-sm" onclick="event.stopPropagation();deleteTx('+_jsId(t.id)+')" aria-label="מחק הכנסה '+heDate(t.date)+'">'+_expTrashSvg+'</button></span></div>';
 }
-async function _addDailyIncome(i){
+async function _addIncomeEntry(i){
   if(!_canWriteLocalData())return;
   const src=_incomeSourcesFor(currentYear,currentMonth)[i];if(!src)return;
   const key=mk(currentYear,currentMonth),today=localISO();
   const last=key+'-'+String(daysInMonth(currentYear,currentMonth)).padStart(2,'0');
   const max=today<last?today:last,min=key+'-01';
-  const v=await promptSheet({title:'הכנסה: '+src.name,confirmText:'הוסף',fields:[{label:'כמה הכנסת? (₪)',type:'number'},{label:'תאריך',type:'date',value:max,min,max}]});
+  const v=await promptSheet({title:'הכנסה: '+src.name,confirmText:'הוסף',fields:[{label:'כמה נכנס? (₪)',type:'number'},{label:'תאריך',type:'date',value:max,min,max}]});
   if(v===null)return;
   const amount=Math.round(parseFloat(v[0])*100)/100;
   if(!(amount>0)){showToast('הזן סכום גדול מאפס');return;}
   if(!/^\d{4}-\d{2}-\d{2}$/.test(v[1])||v[1]<min||v[1]>max){showToast('בחר תאריך בחודש המוצג, עד היום');return;}
   transactions.unshift({id:Date.now()+Math.random(),type:'income',cat:'הכנסה',desc:src.name,amount,date:v[1],recurring:false,fixed:false});
   saveData();refreshAll();
-  showToast('✓ נוסף '+fmt(amount)+' · סה"כ החודש '+fmt(_incomeEntries(src.name).reduce((s,t)=>s+(+t.amount||0),0)));
+  showToast('✓ נוסף '+fmt(amount));
 }
-function _cloneSources(a){return (a||[]).map(s=>({name:s.name||'',amount:s.amount||'',day:s.day||'',...(s.daily?{daily:true}:{})}));}
+function _cloneSources(a){return (a||[]).map(s=>({name:s.name||'',amount:s.amount||'',day:s.day||''}));}
 function _incomeWorkList(){_seedIncomeHistory();return _cloneSources(_incomeSourcesFor(currentYear,currentMonth));}
 function _incomeCommit(list){
   if(!userSettings.incomeHistory)userSettings.incomeHistory={};
@@ -4708,34 +4708,27 @@ async function _expEditIncome(i){
   const oldName=(src.name||'').trim().toLowerCase();
   const next=_incomeFromPrompt(v),bad=_incomeDailyError(list,next,i);
   if(bad){showToast(bad);return;}
-  const turnedDaily=next.daily&&!src.daily;
   list[i]=next;
   const amt=parseFloat(next.amount);
   const monthKey=mk(currentYear,currentMonth);
   let synced=false;
-  if(next.daily&&oldName)transactions.forEach(t=>{
-    if(t.type!=='income'||(t.desc||'').trim().toLowerCase()!==oldName)return;
-    if(t.recurring){t.recurring=false;synced=true;}
-    if((t.date||'').startsWith(monthKey)&&t.desc!==next.name){t.desc=next.name;synced=true;}
-  });
-  else if(oldName&&amt>0)transactions.forEach(t=>{
+  if(oldName&&amt>0)transactions.forEach(t=>{
     if(t.type==='income'&&t.recurring&&(t.date||'').startsWith(monthKey)&&(t.desc||'').trim().toLowerCase()===oldName){t.amount=amt;t.desc=next.name;synced=true;}
   });
   if(synced)saveData();
   _incomeCommit(list);
-  if(turnedDaily&&_incomeEntries(next.name).length)showToast('כבר רשומה החודש הכנסה במקור הזה. פתח את השורה ומחק אותה אם עוד לא התקבלה');
 }
 function _expDeleteIncome(i){
   const list=_incomeWorkList();const backup=list[i];if(!backup)return;
   list.splice(i,1);
   _incomeCommit(list);
-  showUndoToast('🗑️ מקור ההכנסה הוסר'+(backup.daily?'. הסכומים שהוזנו נשמרו':''),()=>{const l=_incomeWorkList();l.splice(i,0,backup);_incomeCommit(l);},()=>{});
+  showUndoToast('🗑️ מקור ההכנסה הוסר',()=>{const l=_incomeWorkList();l.splice(i,0,backup);_incomeCommit(l);},()=>{});
 }
 async function addIncomeSource(){
   const v=await promptSheet({title:'מקור הכנסה חדש',fields:_incomeFields({})});
   if(v===null)return;
   const src=_incomeFromPrompt(v);
-  if(!src.daily&&!src.name&&!src.amount)return;
+  if(!src.name&&!src.amount)return;
   const list=_incomeWorkList(),bad=_incomeDailyError(list,src,-1);
   if(bad){showToast(bad);return;}
   list.push(src);
@@ -6526,15 +6519,11 @@ function saveSettingsData(){if(!_canWriteLocalData())return;_incomeSnap();localS
 // A *past* month with no activity at all predates the user's data, so it stays 0
 // rather than inheriting today's salary and inventing history.
 function monthlyIncomeFor(y,m){
-  const monthTx=getMonthTx(y,m);
-  const incomeTx=monthTx.filter(t=>t.type==='income');
-  const txIncome=incomeTx.reduce((s,t)=>s+(+t.amount||0),0);
-  const now=new Date();
-  const isCurrent=(y===now.getFullYear()&&m===now.getMonth());
-  if(!isCurrent&&!monthTx.length)return txIncome;
-  const postedNames=new Set(incomeTx.map(t=>(t.desc||'').trim().toLowerCase()));
-  const unpostedSourcesIncome=_incomeSourcesFor(y,m).filter(src=>!src.daily&&!postedNames.has((src.name||'').trim().toLowerCase())).reduce((s,src)=>s+(parseFloat(src.amount)||0),0);
-  return txIncome+unpostedSourcesIncome;
+  return getMonthTx(y,m).filter(t=>t.type==='income').reduce((s,t)=>s+(+t.amount||0),0);
+}
+function expectedIncomeFor(y,m){
+  const posted=new Set(getMonthTx(y,m).filter(t=>t.type==='income').map(t=>(t.desc||'').trim().toLowerCase()));
+  return monthlyIncomeFor(y,m)+_incomeSourcesFor(y,m).filter(src=>!posted.has((src.name||'').trim().toLowerCase())).reduce((s,src)=>s+(parseFloat(src.amount)||0),0);
 }
 function getMonthlyIncome(){return monthlyIncomeFor(currentYear,currentMonth);}
 
@@ -7014,7 +7003,7 @@ function renderDailyWidget(){
   const now = new Date();
   if(currentYear!==now.getFullYear()||currentMonth!==now.getMonth()){w.style.display='none';return;}
   const mTx = getMonthTx(currentYear,currentMonth);
-  const income = getMonthlyIncome();
+  const income = expectedIncomeFor(currentYear,currentMonth);
   const expense = mTx.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);
   const goal = userSettings.savingsGoal || 0;
   const budget = income - goal;

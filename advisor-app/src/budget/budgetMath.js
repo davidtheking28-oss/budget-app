@@ -60,21 +60,16 @@ export function incomeActualsBySource(transactions, sources) {
   return { amounts, unmatched };
 }
 
-export function effectiveIncome(transactions, incomeSources) {
-  const incomeTx = (transactions || []).filter(t => t.type === 'income');
-  const manualIncome = incomeTx.reduce((s, t) => s + (parseFloat(t.amount) || 0), 0);
-  const postedNames = new Set(incomeTx.map(t => (t.desc || '').trim().toLowerCase()));
-  const unpostedIncome = (incomeSources || [])
-    .filter(src => !src.daily && !postedNames.has((src.name || '').trim().toLowerCase()))
-    .reduce((s, src) => s + (parseFloat(src.amount) || 0), 0);
-  return { manualIncome, unpostedIncome, income: manualIncome + unpostedIncome };
+export function effectiveIncome(transactions) {
+  const income = (transactions || []).filter(t => t.type === 'income').reduce((s, t) => s + (parseFloat(t.amount) || 0), 0);
+  return { income };
 }
 
 export function monthSummary(data, year, month) {
   const monthTx = getMonthTx(data?.transactions, year, month);
   const now = new Date();
   const isCurrent = year === now.getFullYear() && month === now.getMonth();
-  const { income } = !isCurrent && !monthTx.length ? { income: 0 } : effectiveIncome(monthTx, incomeSourcesFor(data?.settings, year, month));
+  const { income } = !isCurrent && !monthTx.length ? { income: 0 } : effectiveIncome(monthTx);
   const expense = monthTx.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
   const budgets = planView(data, year, month)?.budgets || {};
   const spentByCat = {};
