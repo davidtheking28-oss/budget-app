@@ -102,6 +102,14 @@ describe('renamePlanHistory', () => {
   });
 });
 
+describe('a loans row with nothing to pay in a month', () => {
+  const name = 'החזר הלוואות + חיוב קבוע';
+  const start = { budgets: { [name]: 500 }, fixed_expenses: [{ id: name, amount: 500, linkedSource: 'loans' }], loans: [{ id: 'l', monthly: 500, schedule: { '2026-12': 0 } }], settings: {} };
+  it('stays visible at zero while the loan is active', () => {
+    expect(planView(start, 2026, 11, today).fixed_expenses).toEqual([{ id: name, amount: 0, linkedSource: 'loans' }]);
+  });
+});
+
 describe('guards against late and early writers', () => {
   it('keeps an edit made before the month rolled over the planned amount', () => {
     const start = data({ budgets: { food: 1800 }, settings: { planApplied: '2026-11', planHistory: { fixed: {}, budgets: { food: { '0000-00': 2000, '2026-12': 1200 } } } } });

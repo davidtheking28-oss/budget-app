@@ -131,6 +131,12 @@ export function renameExpenseCategories(transactions, renames) {
 }
 
 export function incomeSourcePatch(settings, sources, year, month, today = new Date()) {
-  const incomeHistory = { ...(settings?.incomeHistory || { '0000-00': settings?.incomeSources || [] }), [monthKeyOf(year, month)]: sources };
+  const incomeHistory = { ...(settings?.incomeHistory || { '0000-00': settings?.incomeSources || [] }) };
+  const key = monthKeyOf(year, month);
+  const after = month === 11 ? monthKeyOf(year + 1, 0) : monthKeyOf(year, month + 1);
+  if (key < monthKeyOf(today.getFullYear(), today.getMonth()) && !(after in incomeHistory)) {
+    incomeHistory[after] = incomeSourcesFor({ ...settings, incomeHistory }, month === 11 ? year + 1 : year, (month + 1) % 12);
+  }
+  incomeHistory[key] = sources;
   return { incomeHistory, incomeSources: incomeSourcesFor({ incomeHistory }, today.getFullYear(), today.getMonth()) };
 }

@@ -3468,10 +3468,8 @@ function _loanMoneyPatch(prior,monthly,remaining,rate){
   const later=Object.fromEntries(Object.entries(prior.schedule||{}).filter(([k])=>k>current));
   const rated=rate!==undefined&&rate!==(Number(prior.rate)||0)&&remaining>0;
   if(remaining!==shownRemaining||rated)return {monthly,remaining,asOf:localISO(),schedule:later};
-  if(monthly===shown.monthly)return {};
-  const changed=_loanAt({...prior,schedule:{...prior.schedule,[current]:monthly}},current).remaining;
-  if(changed===0)return {schedule:{...prior.schedule,[current]:monthly}};
-  return {monthly,schedule:later,...(changed===null?{}:{remaining:changed,asOf:localISO()})};
+  if(monthly===_loanScheduled(prior,current))return {};
+  return {schedule:{...prior.schedule,[current]:monthly}};
 }
 function _loanEnded(l,key=_curMonthKey()){
   return _loanMonthsLeft(l,key)===0||_loanAt(l,key).ended;
@@ -9132,7 +9130,7 @@ function editLoan(id){
   _editingLoanId=id;
   document.getElementById('loanName').value=l.name||'';
   const shown=_loanNow(l);
-  document.getElementById('loanMonthly').value=shown.monthly||'';
+  document.getElementById('loanMonthly').value=_loanScheduled(l,_curMonthKey())||'';
   document.getElementById('loanRemaining').value=shown.remaining||'';
   document.getElementById('loanLender').value=l.lender||'';
   document.getElementById('loanOriginal').value=l.original||'';

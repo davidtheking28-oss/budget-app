@@ -89,7 +89,7 @@ export function planView(data, year, month, today = new Date()) {
     const amount = round(SOURCE_AMOUNT[row.linkedSource](data, key));
     if (amount > 0) { planned.budgets[row.id] = amount; return [{ ...row, amount }]; }
     delete planned.budgets[row.id];
-    return [];
+    return row.linkedSource === 'loans' && (data.loans || []).some(loan => !loan.closed && !loan.hidden && !isLoanEnded(loan, key)) ? [{ ...row, amount: 0 }] : [];
   });
   return { ...data, fixed_expenses: fixed, budgets: planned.budgets };
 }

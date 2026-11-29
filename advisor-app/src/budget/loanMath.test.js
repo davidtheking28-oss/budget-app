@@ -36,8 +36,18 @@ describe('loanMoneyPatch', () => {
       .toEqual({ monthly: 1500, remaining: 900, asOf: january, schedule: {} });
   });
   it('recomputes the balance when only the current payment changes', () => {
-    expect(loanMoneyPatch(prior, { ...shown, monthly: '500' }, january))
-      .toEqual({ monthly: 500, remaining: 2000, asOf: january, schedule: {} });
+    const patch = loanMoneyPatch(prior, { ...shown, monthly: '500' }, january);
+    expect(loanAt({ ...prior, ...patch }, '2027-01')).toMatchObject({ monthly: 500, remaining: 2000 });
+  });
+  it('can change the current payment twice without leaving the balance off', () => {
+    const once = { ...prior, ...loanMoneyPatch(prior, { ...shown, monthly: '2000' }, january) };
+    const twice = { ...once, ...scheduleLoanMonthly(once, '2027-01', 1500) };
+    expect(loanAt(twice, '2027-01')).toMatchObject({ monthly: 1500, remaining: 1000 });
+  });
+  it('keeps the payment when only the balance changes in the last payment month', () => {
+    const last = { monthly: 900, remaining: 1000, asOf: '2026-11-20' };
+    const patch = loanMoneyPatch(last, { monthly: '900', remaining: '5000', asOf: '2026-11-20' }, january);
+    expect(patch).toMatchObject({ monthly: 900, remaining: 5000 });
   });
   it('re-anchors at the shown balance when only the rate changes', () => {
     expect(loanMoneyPatch(prior, { ...shown, rate: '12' }, january)).toMatchObject({ remaining: 1000, asOf: january });
@@ -67,7 +77,7 @@ describe('loanEditPatch from a future month', () => {
   });
   it('edits the current month as before', () => {
     expect(loanEditPatch(prior, { monthly: '1800', remaining: '4000', asOf: '2026-11-29' }, '2026-11', today))
-      .toEqual({ monthly: 1800, remaining: 4000, asOf: today, schedule: {} });
+      .toEqual({ schedule: { '2026-11': 1800 } });
   });
 });
 
@@ -77,8 +87,10 @@ describe('scheduleLoanMonthly', () => {
     expect(scheduleLoanMonthly({ monthly: 2000, remaining: 4000, asOf: '2026-11-10' }, '2026-12', 1500, today))
       .toEqual({ schedule: { '2026-12': 1500 } });
   });
-  it('re-anchors the balance when the current month changes', () => {
-    expect(scheduleLoanMonthly({ monthly: 2000, remaining: 4000, asOf: '2026-11-10' }, '2026-11', 1800, today))
-      .toEqual({ monthly: 1800, remaining: 4000, asOf: '2026-11-29', schedule: {} });
+  it('changes the current month without moving the reported balance', () => {
+    const loan = { monthly: 2000, remaining: 4000, asOf: '2026-11-10' };
+    const patch = scheduleLoanMonthly(loan, '2026-11', 1800);
+    expect(patch).toEqual({ schedule: { '2026-11': 1800 } });
+    expect(loanAt({ ...loan, ...patch }, '2026-11')).toMatchObject({ monthly: 1800, remaining: 4000 });
   });
 });

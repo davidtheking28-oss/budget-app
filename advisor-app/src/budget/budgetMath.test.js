@@ -289,6 +289,12 @@ describe('monthly income source persistence', () => {
     expect(patch.incomeSources).toEqual(current);
     expect(patch.incomeHistory['2026-10'][0].amount).toBe(8000);
   });
+  it('keeps the months after an edited past month as they were', () => {
+    const patch = incomeSourcePatch({ incomeSources: current, incomeHistory: { '0000-00': old } }, [{ name: 'שכר', amount: 8000 }], 2026, 8, new Date(2026, 10, 6));
+    expect(patch.incomeHistory['2026-09'][0].amount).toBe(8000);
+    expect(patch.incomeHistory['2026-10']).toEqual(old);
+    expect(patch.incomeSources).toEqual(old);
+  });
   it('stores a future plan without replacing the current income', () => {
     const patch = incomeSourcePatch({ incomeSources: old }, current, 2026, 11, new Date(2026, 10, 6));
     expect(patch.incomeSources).toEqual(old);

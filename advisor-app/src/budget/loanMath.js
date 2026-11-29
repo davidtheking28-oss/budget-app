@@ -6,9 +6,8 @@ const monthIndex = key => { const [y, m] = key.split('-').map(Number); return y 
 
 const keyAt = index => `${Math.floor(index / 12)}-${String(index % 12 + 1).padStart(2, '0')}`;
 
-const todayKey = today => keyAt(today.getFullYear() * 12 + today.getMonth());
 
-function scheduled(loan, key) {
+export function scheduledPayment(loan, key) {
   const keys = Object.keys(loan.schedule || {}).filter(k => k <= key).sort();
   return Number(keys.length ? loan.schedule[keys[keys.length - 1]] : loan.monthly) || 0;
 }
@@ -18,10 +17,10 @@ export function loanAt(loan, key) {
   const anchor = asOf > FIRST_ANCHOR ? asOf : FIRST_ANCHOR;
   const tracked = Number(loan?.remaining) > 0;
   let balance = tracked ? Number(loan.remaining) : null;
-  if (key <= anchor) return { monthly: scheduled(loan || {}, key), remaining: balance, ended: false };
+  if (key <= anchor) return { monthly: scheduledPayment(loan || {}, key), remaining: balance, ended: false };
   let monthly = 0, before = balance;
   for (let i = monthIndex(anchor) + 1; i <= monthIndex(key); i++) {
-    const payment = scheduled(loan, keyAt(i));
+    const payment = scheduledPayment(loan, keyAt(i));
     if (!tracked) { monthly = payment; continue; }
     before = balance;
     const interest = balance * (Number(loan.rate) || 0) / 1200;
@@ -41,9 +40,7 @@ export function loanMoneyPatch(prior, form, todayISO) {
   const asOfChanged = (form.asOf || '') !== (prior.asOf || '');
   const rated = (Number(form.rate) || 0) !== (Number(prior.rate) || 0) && remaining > 0;
   if (remaining === shownRemaining && !asOfChanged && !rated) {
-    if (monthly === shown.monthly) return {};
-    const [y, m, d] = todayISO.split('-').map(Number);
-    return scheduleLoanMonthly(prior, current, monthly, new Date(y, m - 1, d));
+    return monthly === scheduledPayment(prior, current) ? {} : scheduleLoanMonthly(prior, current, monthly);
   }
   const later = Object.fromEntries(Object.entries(prior.schedule || {}).filter(([key]) => key > current));
   return { monthly, remaining, asOf: asOfChanged && form.asOf ? form.asOf : todayISO, schedule: later };
@@ -53,15 +50,9 @@ export function loanEditPatch(prior, form, monthKey, todayISO) {
   if (monthKey <= todayISO.slice(0, 7)) return loanMoneyPatch(prior, form, todayISO);
   const monthly = Math.max(0, Number(form.monthly) || 0);
   if (!prior) return { ...loanMoneyPatch(null, form, todayISO), monthly: 0, schedule: { [monthKey]: monthly } };
-  return monthly === loanAt(prior, monthKey).monthly ? {} : { schedule: { ...prior.schedule, [monthKey]: monthly } };
+  return monthly === scheduledPayment(prior, monthKey) ? {} : { schedule: { ...prior.schedule, [monthKey]: monthly } };
 }
 
-export function scheduleLoanMonthly(loan, key, amount, today = new Date()) {
-  const current = todayKey(today);
-  if (key > current) return { schedule: { ...loan.schedule, [key]: amount } };
-  const later = Object.fromEntries(Object.entries(loan.schedule || {}).filter(([k]) => k > current));
-  const { remaining } = loanAt({ ...loan, schedule: { ...loan.schedule, [current]: amount } }, current);
-  if (remaining === 0) return { schedule: { ...loan.schedule, [current]: amount } };
-  const date = `${current}-${String(today.getDate()).padStart(2, '0')}`;
-  return { monthly: amount, ...(remaining === null ? {} : { remaining, asOf: date }), schedule: later };
+export function scheduleLoanMonthly(loan, key, amount) {
+  return { schedule: { ...loan.schedule, [key]: amount } };
 }

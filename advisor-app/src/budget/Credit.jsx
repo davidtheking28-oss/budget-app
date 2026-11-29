@@ -12,7 +12,7 @@ import EditButton from '../components/EditButton.jsx';
 import { toast } from '../toast.js';
 import { addItem, updateItem, removeItem } from './itemHelpers.js';
 import { localISODate, formatDate, loansNow, mk, MONTH_NAMES } from './monthUtils.js';
-import { loanEditPatch } from './loanMath.js';
+import { loanEditPatch, scheduledPayment } from './loanMath.js';
 import CreditCards from './CreditCards.jsx';
 import CollapsibleSection from '../components/CollapsibleSection.jsx';
 import styles from './Credit.module.css';
@@ -95,7 +95,7 @@ export default function Credit({ clientUserId, advisorId, focus, year, month }) 
       setSaving('');
     }
   }
-  function startEditLoan(stored) { const [l] = loansNow([stored], editKey); setLoanError(''); setEditingLoanId(l.id); setLoanForm({ name: l.name || '', monthly: l.monthly ?? '', remaining: l.remaining ?? '', original: l.original ?? '', rate: l.rate ?? '', asOf: l.asOf || '', monthsLeft: loanMonthsLeft(l, editKey) ?? '' }); }
+  function startEditLoan(stored) { const [l] = loansNow([stored], editKey); setLoanError(''); setEditingLoanId(l.id); setLoanForm({ name: l.name || '', monthly: stored.monthly === undefined && !stored.schedule ? '' : scheduledPayment(stored, editKey), remaining: l.remaining ?? '', original: l.original ?? '', rate: l.rate ?? '', asOf: l.asOf || '', monthsLeft: loanMonthsLeft(l, editKey) ?? '' }); }
 
   function resetPaymentForm() { setPaymentForm(EMPTY_PAYMENT); setEditingPaymentId(null); }
   async function submitPayment() {

@@ -1,5 +1,6 @@
 import { getMonthTx } from './monthUtils.js';
 import { monthSummary } from './budgetMath.js';
+import { planView } from './planHistory.js';
 import { fmt } from '../format.js';
 import { FIXED_CATS } from '../categories.js';
 
@@ -48,7 +49,7 @@ export function computeInsights(data, year, month) {
   }
 
   Object.keys(summary.spentByCat).forEach(cat => {
-    if (!data?.budgets?.[cat] && summary.spentByCat[cat] > 300) {
+    if (!planView(data, year, month)?.budgets?.[cat] && summary.spentByCat[cat] > 300) {
       insights.push({ kind: 'tip', text: `${cat} — ${fmt(summary.spentByCat[cat])} הוצאה ללא תקציב מוגדר` });
     }
   });

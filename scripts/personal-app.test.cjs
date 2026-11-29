@@ -1803,7 +1803,7 @@ test('loan payments follow the monthly plan and the balance walks down',()=>{
   ctx.go('2027-01');
   assert.equal(ctx._loanNow(loan).remaining,1000);
   assert.equal(JSON.stringify(ctx._loanMoneyPatch(loan,1500,1000)),'{}');
-  assert.equal(ctx._loanMoneyPatch(loan,500,1000).remaining,2000);
+  assert.equal(ctx._loanAt({...loan,...ctx._loanMoneyPatch(loan,500,1000)},'2027-01').remaining,2000);
   assert.equal(ctx._loanMoneyPatch(loan,1500,900).asOf,'2027-01-05');
 });
 test('plan history merge keeps months from both sides and trusts the cloud for new ones',()=>{
