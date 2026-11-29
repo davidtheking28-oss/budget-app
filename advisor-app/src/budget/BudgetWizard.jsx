@@ -118,7 +118,14 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
   const actualEdits = useMemo(() => Object.fromEntries([...fixed, ...variable]
     .filter(row => Object.hasOwn(rowActualEdits, row._key))
     .map(row => [row.name.trim(), rowActualEdits[row._key]])), [fixed, variable, rowActualEdits]);
-  const incomeActual = useMemo(() => incomeActualsBySource(monthTx, incomes), [monthTx, incomes]);
+  const incomeActual = useMemo(() => {
+    const base = incomeActualsBySource(monthTx, incomes);
+    const now = new Date();
+    if (!(year === now.getFullYear() && month === now.getMonth()) && !monthTx.length) return { ...base, unposted: 0 };
+    const posted = new Set(monthTx.filter(t => t.type === 'income').map(t => (t.desc || '').trim().toLowerCase()));
+    const extra = incomes.map(src => !src.daily && !posted.has((src.name || '').trim().toLowerCase()) ? parseFloat(src.amount) || 0 : 0);
+    return { ...base, amounts: base.amounts.map((value, index) => value + extra[index]), unposted: extra.reduce((total, value) => total + value, 0) };
+  }, [monthTx, incomes, year, month]);
   const variableActualBase = monthlyActual.variable;
   const variableActual = useMemo(() => {
     const map = { ...variableActualBase };
@@ -137,7 +144,7 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
     return map;
   }, [fixedActual, actualEdits, fixedNameSet]);
 
-  const draftSignature = JSON.stringify({ incomes: incomes.map(r => [r.name, String(r.amount ?? ''), String(r.day ?? '')]), fixed: fixed.map(r => [r.name, String(r.amount ?? '')]), variable: variable.map(r => [r.name, String(r.amount ?? '')]), actualEdits });
+  const draftSignature = JSON.stringify({ incomes: incomes.map(r => [r.name, String(r.amount ?? ''), String(r.day ?? ''), !!r.daily]), fixed: fixed.map(r => [r.name, String(r.amount ?? '')]), variable: variable.map(r => [r.name, String(r.amount ?? '')]), actualEdits });
   const [savedDraft, setSavedDraft] = useState(draftSignature);
   const dirty = draftSignature !== savedDraft;
   useEffect(() => { onDirtyChange?.(dirty || saving); }, [dirty, saving, onDirtyChange]);
@@ -160,8 +167,8 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
   const left = totalIncome - (totalFixed + totalVar);
 
   const totalIncomeActual = useMemo(
-    () => monthTx.filter(t => t.type === 'income').reduce((s, t) => s + (parseFloat(t.amount) || 0), 0),
-    [monthTx]
+    () => monthTx.filter(t => t.type === 'income').reduce((s, t) => s + (parseFloat(t.amount) || 0), 0) + incomeActual.unposted,
+    [monthTx, incomeActual]
   );
   const totalFixedActual = useMemo(() => Object.values(fixedActualFinal).reduce((s, v) => s + v, 0), [fixedActualFinal]);
   const totalVarActual = useMemo(() => Object.values(variableActual).reduce((s, v) => s + v, 0), [variableActual]);
@@ -622,7 +629,7 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
                 <DeleteButton title={`מחק · ${r.name || 'שורה'}`} onClick={() => removeRow(setter, i)} />
               </div>
               <div className={styles.itemCardAmounts}>{dayBox(r, i)}{amounts(r, i)}</div>
-              {r.daily && <p className={styles.incomeHint}>הכנסה יומית: הביצוע מצטבר מההזנות של הלקוח</p>}
+              {r.daily && <p className={styles.incomeHint}>הכנסה יומית: הביצוע מצטבר מההזנות של הלקוח <button type="button" className={styles.incomeHintAction} onClick={() => updateRow(setIncomes, i, { daily: false })}>הפוך לחודשית קבועה</button></p>}
               {actualOf && transactionDetails(r.name, true)}
             </div>
           ) : (

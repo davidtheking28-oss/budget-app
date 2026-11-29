@@ -546,3 +546,4 @@
 .sourceEdit:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-xs); }
 .transactionDetails > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: var(--radius-xs); }
 .transactionPanel { border-top: 1px solid var(--border); padding-top: var(--space-2); }
+.incomeHintAction { margin-inline-start: 6px; padding: 0; border: 0; background: none; color: var(--accent-text, var(--accent)); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }

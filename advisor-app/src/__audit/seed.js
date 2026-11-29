@@ -114,7 +114,7 @@ const full = {
     { id: 'a4', name: 'דירה ברמת גן', category: 'נדל״ן', amount: 2150000 },
     { id: 'a5', name: 'תיק מניות IBKR', category: 'תיק השקעות', amount: 96000 }
   ],
-  settings: { incomeSources: [{ name: 'משכורת', amount: 18400 }] },
+  settings: { incomeSources: [{ name: 'משכורת', amount: 18400 }, { name: 'שיעורים פרטיים', amount: 450, daily: true }] },
   updated_at: iso(2),
   updated_by: CLIENT_A
 };
