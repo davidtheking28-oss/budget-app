@@ -673,6 +673,42 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
             </div>
           )}
           {flowPeriod === 'avg' && (actionsHost ? createPortal(copyButton, actionsHost) : <div>{copyButton}</div>)}
+          <div className={styles.expGrid}>
+            <div className={styles.card}>
+              <div className={styles.cardTitleRow}>
+                <span className={styles.cardTitle}>מאיפה מגיע הכסף?</span>
+                <div className={styles.incomeTotals}><span>תכנון <bdi>{fmt(totalIncome)}</bdi></span><span>ביצוע <bdi>{fmt(totalIncomeActual)}</bdi></span></div>
+              </div>
+              {rowList(incomes, setIncomes, 'שם מקור ההכנסה', [], (_name, _amount, index) => incomeActual.amounts[index], true)}
+              <p className={styles.incomeHint}>הביצוע מחושב מההכנסות שנרשמו בחודש הנבחר.</p>
+              {incomeActual.unmatched !== 0 && <p className={styles.incomeHint}>הכנסות בפועל ללא שיוך למקורות האלה: <bdi>{fmt(incomeActual.unmatched)}</bdi></p>}
+            </div>
+            <div className={styles.card}>
+              <div className={styles.cardTitleRow}>
+                <span className={styles.cardTitle}>חסכונות והשקעות</span>
+                <span className={styles.cardTotal}>{fmt(totalSavings)}</span>
+              </div>
+              {tableList(fixed, setFixed, 'שם החיסכון', name => fixedActual[name] || 0, true, isSavingsRow, { savings: true })}
+            </div>
+          </div>
+
+          <div className={styles.expGrid}>
+            <div className={styles.card}>
+              <div className={styles.cardTitleRow}>
+                <span className={styles.cardTitle}>הוצאות חודשיות קבועות</span>
+                <span className={styles.cardTotal}>{fmt(totalFixed - totalSavings)}</span>
+              </div>
+              {tableList(fixed, setFixed, 'שם ההוצאה הקבועה', name => fixedActual[name] || 0, true, r => !isSavingsRow(r))}
+            </div>
+            <div className={styles.card}>
+              <div className={styles.cardTitleRow}>
+                <span className={styles.cardTitle}>הוצאות חודשיות משתנות</span>
+                <span className={styles.cardTotal}>{fmt(totalVar)}</span>
+              </div>
+              {tableList(variable, setVariable, 'שם הקטגוריה', name => variableActual[name] || 0, true)}
+            </div>
+          </div>
+
           <div className={styles.summarySection} style={flowPeriod === 'long' ? { display: 'none' } : undefined}>
             <div className={styles.sumGrid}>
               {summaryCards.map(c => (
@@ -736,42 +772,6 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
 
             {flowPeriod === 'avg' && avgSnap && <AvgMonthEditor snapshot={avgSnap} onChange={saveAvgRows} onReset={resetAvgMonth} />}
             <div className={styles.summaryNote}>השמירה תעדכן את התקציב, ההוצאות הקבועות ומקורות ההכנסה באפליקציה של הלקוח.</div>
-          </div>
-
-          <div className={styles.expGrid}>
-            <div className={styles.card}>
-              <div className={styles.cardTitleRow}>
-                <span className={styles.cardTitle}>מאיפה מגיע הכסף?</span>
-                <div className={styles.incomeTotals}><span>תכנון <bdi>{fmt(totalIncome)}</bdi></span><span>ביצוע <bdi>{fmt(totalIncomeActual)}</bdi></span></div>
-              </div>
-              {rowList(incomes, setIncomes, 'שם מקור ההכנסה', [], (_name, _amount, index) => incomeActual.amounts[index], true)}
-              <p className={styles.incomeHint}>הביצוע מחושב מההכנסות שנרשמו בחודש הנבחר.</p>
-              {incomeActual.unmatched !== 0 && <p className={styles.incomeHint}>הכנסות בפועל ללא שיוך למקורות האלה: <bdi>{fmt(incomeActual.unmatched)}</bdi></p>}
-            </div>
-            <div className={styles.card}>
-              <div className={styles.cardTitleRow}>
-                <span className={styles.cardTitle}>חסכונות והשקעות</span>
-                <span className={styles.cardTotal}>{fmt(totalSavings)}</span>
-              </div>
-              {tableList(fixed, setFixed, 'שם החיסכון', name => fixedActual[name] || 0, true, isSavingsRow, { savings: true })}
-            </div>
-          </div>
-
-          <div className={styles.expGrid}>
-            <div className={styles.card}>
-              <div className={styles.cardTitleRow}>
-                <span className={styles.cardTitle}>הוצאות חודשיות קבועות</span>
-                <span className={styles.cardTotal}>{fmt(totalFixed - totalSavings)}</span>
-              </div>
-              {tableList(fixed, setFixed, 'שם ההוצאה הקבועה', name => fixedActual[name] || 0, true, r => !isSavingsRow(r))}
-            </div>
-            <div className={styles.card}>
-              <div className={styles.cardTitleRow}>
-                <span className={styles.cardTitle}>הוצאות חודשיות משתנות</span>
-                <span className={styles.cardTotal}>{fmt(totalVar)}</span>
-              </div>
-              {tableList(variable, setVariable, 'שם הקטגוריה', name => variableActual[name] || 0, true)}
-            </div>
           </div>
       </div>
 
