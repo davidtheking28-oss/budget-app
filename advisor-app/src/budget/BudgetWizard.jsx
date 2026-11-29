@@ -677,7 +677,7 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
                 <div className={styles.sumCard} key={c.key}>
                   <div className={styles.sumTitle}>{c.title}</div>
                   <div className={styles.sumSub}>{c.sub}</div>
-                  {flowPeriod === 'avg' && c.key === 'actual' && <Button variant="ghost" onClick={copyToAvgMonth}>{avgSnap ? 'העתק שוב מתקציב' : 'העתק מתקציב'}</Button>}
+                  {flowPeriod === 'avg' && c.key === 'actual' && <Button onClick={copyToAvgMonth}>{avgSnap ? 'העתק שוב מתקציב' : 'העתק מתקציב'}</Button>}
                   <div className={styles.summaryChart} role="img" aria-label={`${c.title}: הכנסות ${fmt(c.income * periodMul)}, הוצאות ${fmt(c.expenses * periodMul)}`}>
                     <Bar aria-hidden="true" data={chartDataOf(c.income * periodMul, c.expenses * periodMul)} plugins={[topLabels]} options={summaryChartOptions} />
                   </div>
