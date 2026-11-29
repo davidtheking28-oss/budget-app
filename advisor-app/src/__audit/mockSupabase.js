@@ -207,6 +207,7 @@ export const supabase = {
     from: () => ({
       upload: async () => ({ error: null }),
       createSignedUrl: async () => ({ data: { signedUrl: 'about:blank' }, error: null }),
+      createSignedUrls: async paths => ({ data: paths.map(path => ({ path, signedUrl: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='64' height='84'><rect width='64' height='84' fill='white'/><path d='M8 12h48M8 22h40M8 32h48M8 42h30M8 52h48M8 62h36' stroke='%23999' stroke-width='3'/></svg>" })), error: null }),
       getPublicUrl: () => ({ data: { publicUrl: 'https://placehold.co/64x64' } })
     })
   },

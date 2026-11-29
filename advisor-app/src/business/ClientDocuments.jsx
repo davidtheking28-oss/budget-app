@@ -5,22 +5,32 @@ import Skeleton from '../components/Skeleton.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import styles from './Business.module.css';
 import docs from './ClientDocuments.module.css';
-import { DOC_KINDS, docsMonthLabel, docsMonths, docsRequired } from './clientDocuments.js';
+import { DOC_KINDS, docsMissing, docsMonthLabel, docsMonths, docsRequired } from './clientDocuments.js';
+
+const IMAGE = /\.(png|jpe?g|webp|gif)$/i;
+
+const countLabel = n => n === 1 ? 'קובץ אחד' : `${n} קבצים`;
 
 export default function ClientDocuments({ clientId, client }) {
   const [rows, setRows] = useState(null);
+  const [previews, setPreviews] = useState({});
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     setRows(null);
+    setPreviews({});
     setError(false);
-    supabase.from('client_documents').select('id, kind, period_month, path, file_name').eq('client_id', clientId).order('created_at')
-      .then(({ data, error: err }) => {
+    supabase.from('client_documents').select('id, kind, period_month, path, file_name, size').eq('client_id', clientId).order('created_at')
+      .then(async ({ data, error: err }) => {
         if (cancelled) return;
-        if (err) setError(true);
-        else setRows(data || []);
+        if (err) { setError(true); return; }
+        setRows(data || []);
+        const images = (data || []).filter(r => IMAGE.test(r.file_name)).map(r => r.path);
+        if (!images.length) return;
+        const signed = await supabase.storage.from('client-documents').createSignedUrls(images, 600);
+        if (!cancelled && signed.data) setPreviews(Object.fromEntries(signed.data.filter(item => item.signedUrl).map(item => [item.path, item.signedUrl])));
       });
     return () => { cancelled = true; };
   }, [clientId, attempt]);
@@ -34,10 +44,9 @@ export default function ClientDocuments({ clientId, client }) {
   if (error) return <ErrorState onRetry={() => setAttempt(n => n + 1)} />;
   if (!rows) return <Skeleton height="220px" radius="18px" />;
 
-  const months = docsRequired(client) ? docsMonths(client.created_at) : [];
-  const extra = rows.filter(r => !months.includes(r.period_month));
+  const required = docsRequired(client) ? docsMonths(client.created_at) : [];
 
-  if (!months.length && !rows.length) {
+  if (!required.length && !rows.length) {
     return (
       <section className={styles.card}>
         <div className={styles.emptyState}><span>הלקוח הזה לא נדרש להעלות מסמכי פתיחה.</span></div>
@@ -45,30 +54,54 @@ export default function ClientDocuments({ clientId, client }) {
     );
   }
 
+  const months = [...new Set([...required, ...rows.map(r => r.period_month)])].sort();
+  const twins = file => rows.filter(r => r.size === file.size && (r.kind !== file.kind || r.period_month !== file.period_month));
+  const slotName = r => `${DOC_KINDS.find(k => k.key === r.kind).label} ${docsMonthLabel(r.period_month)}`;
+  const doubled = new Set(rows.filter(r => twins(r).length).map(r => r.size)).size;
+  const missing = docsMissing(rows, required);
+  const missingText = missing.map(item => {
+    const [kind, month] = item.split('|');
+    return `${DOC_KINDS.find(k => k.key === kind).label} ${docsMonthLabel(month)}`;
+  }).join(' · ');
+
   return (
-    <div className={styles.stack}>
-      {DOC_KINDS.map(kind => (
-        <section key={kind.key} className={docs.group}>
-          <h3 className={docs.groupTitle}>{kind.label}</h3>
-          {[...months, ...[...new Set(extra.filter(r => r.kind === kind.key).map(r => r.period_month))]].map(month => {
+    <section className={docs.panel}>
+      <div className={docs.summary}>
+        <span className={docs.total}>{rows.length ? `הועלו ${countLabel(rows.length)}` : 'עדיין לא הועלו קבצים'}</span>
+        {required.length > 0 && <span className={missing.length ? docs.missingText : docs.complete}>{missing.length ? `חסר: ${missingText}` : 'כל המסמכים הנדרשים הועלו'}</span>}
+      </div>
+      {doubled > 0 && <p className={docs.warning} role="status">{doubled === 1 ? 'קובץ אחד הועלה' : `${doubled} קבצים הועלו`} ביותר ממקום אחד (מסומנים בטבלה). כדאי לבדוק עם הלקוח מה עו"ש ומה אשראי.</p>}
+      <div className={docs.head} aria-hidden="true">
+        <span>חודש</span>
+        {DOC_KINDS.map(kind => <span key={kind.key}>{kind.label}</span>)}
+      </div>
+      {months.map(month => (
+        <div key={month} className={docs.line}>
+          <h3 className={docs.month}>{docsMonthLabel(month)}</h3>
+          {DOC_KINDS.map(kind => {
             const files = rows.filter(r => r.kind === kind.key && r.period_month === month);
             return (
-              <div key={month} className={docs.row}>
-                <div className={docs.rowHead}>
-                  <span className={docs.month}>{docsMonthLabel(month)}</span>
-                  <span className={files.length ? docs.statusDone : docs.status}>{files.length ? `הועלה (${files.length})` : 'עדיין לא הועלה'}</span>
-                </div>
-                {files.map(f => (
-                  <div key={f.id} className={docs.file}>
-                    <span className={docs.fileName}>{f.file_name}</span>
-                    <button type="button" className={docs.open} onClick={() => openFile(f.path)}>פתיחה</button>
-                  </div>
-                ))}
+              <div key={kind.key} className={docs.cell}>
+                <span className={docs.cellKind}>{kind.label}</span>
+                {!files.length && <span className={docs.none}>{required.includes(month) ? 'חסר' : '—'}</span>}
+                {files.map((file, index) => {
+                  const also = twins(file).map(slotName).join(', ');
+                  return (
+                  <button key={file.id} type="button" className={also ? `${docs.tile} ${docs.twin}` : docs.tile} title={also ? `${file.file_name} · אותו קובץ גם ב: ${also}` : file.file_name} aria-label={`פתיחה · ${kind.label} ${docsMonthLabel(month)} · ${file.file_name}`} onClick={() => openFile(file.path)}>
+                    <span className={docs.thumb}>
+                      <span className={docs.ext}>{file.file_name.split('.').pop().toUpperCase()}</span>
+                      {previews[file.path] && <img src={previews[file.path]} alt="" loading="lazy" onError={event => { event.currentTarget.style.display = 'none'; }} />}
+                    </span>
+                    <span className={docs.number}>{index + 1}</span>
+                    {also && <span className={docs.twinNote}>כפול</span>}
+                  </button>
+                  );
+                })}
               </div>
             );
           })}
-        </section>
+        </div>
       ))}
-    </div>
+    </section>
   );
 }

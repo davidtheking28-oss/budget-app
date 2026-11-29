@@ -5513,7 +5513,7 @@ async function _applyDocsLock(){
     renderTasksPage();_updateTasksBadge();
     return;
   }
-  const {data,error}=await _sb.from('client_documents').select('id,kind,period_month,path,file_name').eq('client_id',_cloudUser.id).order('created_at');
+  const {data,error}=await _sb.from('client_documents').select('id,kind,period_month,path,file_name,size').eq('client_id',_cloudUser.id).order('created_at');
   if(error){return;}
   _docsRows=data||[];
   const months=_docsMonths(_advisorLink.created_at);
@@ -5575,8 +5575,10 @@ function _renderDocsLock(el,months){
 async function _docsUpload(kind,mo,files){
   _docsBusy=true;
   showToast('מעלה...');
-  let failed=0;
+  let failed=0,skipped=0;
   for(const f of files){
+    const same=_docsRows.find(r=>r.size===f.size);
+    if(same&&!await confirmSheet({icon:'📄',title:'הקובץ הזה כבר הועלה',message:'קובץ זהה כבר נמצא ב'+DOCS_KINDS.find(k=>k[0]===same.kind)[1]+', '+_docsMonthLabel(same.period_month)+'. להעלות אותו גם כאן?',confirmText:'להעלות בכל זאת',cancelText:'לא להעלות'})){skipped++;continue;}
     const ext=((f.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,''))||'bin';
     const path=_cloudUser.id+'/'+kind+'/'+mo.slice(0,7)+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;
     const mimeByExt={pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',heic:'image/heic',csv:'text/csv',xls:'application/vnd.ms-excel',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
@@ -5587,8 +5589,10 @@ async function _docsUpload(kind,mo,files){
     if(ins.error){failed++;await _sb.storage.from('client-documents').remove([path]);}
   }
   _docsBusy=false;
-  if(files.length>failed)_notifyAdvisorPush('notify-client-documents');
-  showToast(failed?'❌ חלק מהקבצים לא הועלו, נסה שוב':'✓ הקובץ הועלה');
+  const sent=files.length-failed-skipped;
+  if(sent)_notifyAdvisorPush('notify-client-documents');
+  if(failed)showToast('❌ חלק מהקבצים לא הועלו, נסה שוב');
+  else if(sent)showToast('✓ הקובץ הועלה');
   await _applyDocsLock();
 }
 async function _docsRemove(id){
