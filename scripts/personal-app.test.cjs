@@ -1740,3 +1740,7 @@ test('every income source carries to the next months',()=>{
   assert.equal(names(2027,0),'משכורת,סוני');
   assert.equal(names(2026,9),'משכורת');
 });
+test('an electronics chain from the wallet is not filed under groceries',()=>{
+  const line=html.match(/const _DICT_EXTRA=\{\r?\n(.*)/)[1];
+  for(const name of ['מחסני חשמל','mahsanei hashmal'])assert.ok(line.includes("'"+name+"':'שונות'"));
+});
