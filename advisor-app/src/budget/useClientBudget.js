@@ -144,6 +144,15 @@ export function linkedFixedBudgetPatch(data, mapping) {
   } : null;
 }
 
+export function planSave(current, patchOrFn) {
+  const rolled = rollPlan(current);
+  const start = { ...current, ...rolled };
+  const raw = typeof patchOrFn === 'function' ? patchOrFn(start) : patchOrFn;
+  if (!raw) return rolled ? withPlan(current, {}) : null;
+  const seed = start.settings?.planHistory ? null : linkedFixedBudgetPatch(start);
+  return withPlan({ ...current, ...seed }, { ...seed, ...raw, ...linkedFixedBudgetPatch({ ...start, ...seed, ...raw }) });
+}
+
 export async function writeBudgetVersion(db, payload, previous) {
   let query;
   if (previous) {
@@ -298,13 +307,7 @@ async function doSave(k, clientUserId, mode, advisorId, patchOrFn) {
   const previousEntry = cache.get(k);
   const prev = previousEntry?.data || { user_id: clientUserId, ...EMPTY };
   const baseRow = previousEntry?.row;
-  const planned = current => {
-    const rolled = rollPlan(current);
-    const start = { ...current, ...rolled };
-    const raw = typeof patchOrFn === 'function' ? patchOrFn(start) : patchOrFn;
-    if (!raw) return rolled ? withPlan(current, {}) : null;
-    return withPlan(current, { ...raw, ...linkedFixedBudgetPatch({ ...start, ...raw }) });
-  };
+  const planned = current => planSave(current, patchOrFn);
   const first = planned(prev);
   if (!first) return true;
   let patch = stampSync(prev, first);
