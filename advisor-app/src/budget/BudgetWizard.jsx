@@ -5,7 +5,7 @@ import { Chart as ChartJS, BarElement, CategoryScale, LinearScale, Tooltip } fro
 import { Bar } from 'react-chartjs-2';
 import { FIXED_CATS, CHART_PALETTE, chartTheme, fixedCatsFor, expenseCatsFor, budgetCatsFor } from '../categories.js';
 import { getMonthTx, MONTH_NAMES } from './monthUtils.js';
-import { avgMonthFromPlan, avgMonthTotals } from './avgMonth.js';
+import { avgMonthFromPlan, avgMonthTotals, avgMonthFor, withAvgMonth } from './avgMonth.js';
 import AvgMonthEditor from './AvgMonthEditor.jsx';
 import { monthKeyOf, incomeSourcesFor, incomeActualsBySource, budgetActuals, averageMonthSummary, renameExpenseCategories, incomeSourcePatch } from './budgetMath.js';
 import { getCategoryIcon } from '../categoryIcons.jsx';
@@ -190,11 +190,12 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
   });
   const periodMul = flowPeriod === 'year' ? 12 : 1;
   const avg = useMemo(() => averageMonthSummary(data), [data]);
-  const avgSnap = data?.settings?.avgMonth?.rows ? data.settings.avgMonth : null;
+  const avgKey = monthKeyOf(year, month);
+  const avgSnap = avgMonthFor(data?.settings, avgKey);
   const avgSnapTotals = avgSnap ? avgMonthTotals(avgSnap) : null;
-  const avgSnapFrom = avgSnap?.from ? MONTH_NAMES[Number(avgSnap.from.slice(5, 7)) - 1] + ' ' + avgSnap.from.slice(0, 4) : '';
+  const avgMonthLabel = MONTH_NAMES[month] + ' ' + year;
   const actualCard = flowPeriod === 'avg' && avgSnapTotals
-    ? { sub: 'הועתק מהתקציב של ' + avgSnapFrom + ' · אפשר לשנות ולהוריד שורות', income: avgSnapTotals.income, expenses: avgSnapTotals.fixed + avgSnapTotals.variable, flow: avgSnapTotals.flow, savings: avgSnapTotals.savings, fixed: avgSnapTotals.fixed, variable: avgSnapTotals.variable }
+    ? { sub: 'הועתק מתקציב ' + avgMonthLabel + ' · אפשר לשנות ולהוריד שורות', income: avgSnapTotals.income, expenses: avgSnapTotals.fixed + avgSnapTotals.variable, flow: avgSnapTotals.flow, savings: avgSnapTotals.savings, fixed: avgSnapTotals.fixed, variable: avgSnapTotals.variable }
     : flowPeriod === 'avg' && avg
     ? { sub: avg.mappedFixed ? 'קבועות מהמיפוי ומהמחשבונים · יתר התנועות בממוצע בפועל' : `ממוצע חודשי על פני ${avg.months === 1 ? 'חודש אחד' : `${avg.months} חודשים`}`, income: avg.income, expenses: avg.fixed + avg.variable, flow: avg.income - avg.fixed - avg.variable, savings: avg.savings, fixed: avg.fixed, variable: avg.variable }
     : { sub: 'מה קרה בפועל', income: totalIncomeActual, expenses: totalFixedActual + totalVarActual, flow: actualFlow, savings: actualSavings, fixed: totalFixedActual, variable: totalVarActual };
@@ -353,17 +354,17 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
   }
 
   async function copyToAvgMonth() {
-    if (avgSnap && !window.confirm('להחליף את החודש הממוצע שכבר הועתק בתקציב הנוכחי?')) return;
-    const snapshot = avgMonthFromPlan(incomes, fixed, variable, monthKeyOf(year, month));
-    const ok = await save(cur => ({ settings: { ...(cur.settings || {}), avgMonth: snapshot } }));
-    if (ok !== false) toast('התקציב הועתק לחודש הממוצע. אפשר להוריד ממנו שורות.', 'success');
+    if (avgSnap && !window.confirm('להחליף את העותק של ' + avgMonthLabel + ' בתקציב הנוכחי?')) return;
+    const snapshot = avgMonthFromPlan(incomes, fixed, variable, avgKey);
+    const ok = await save(cur => ({ settings: { ...(cur.settings || {}), avgMonths: withAvgMonth(cur.settings, avgKey, snapshot) } }));
+    if (ok !== false) toast('התקציב של ' + avgMonthLabel + ' הועתק לחודש הממוצע. אפשר להוריד ממנו שורות.', 'success');
   }
   function saveAvgRows(rows) {
-    save(cur => ({ settings: { ...(cur.settings || {}), avgMonth: { ...cur.settings?.avgMonth, rows } } }));
+    save(cur => ({ settings: { ...(cur.settings || {}), avgMonths: withAvgMonth(cur.settings, avgKey, { ...avgMonthFor(cur.settings, avgKey), rows }) } }));
   }
   async function resetAvgMonth() {
     if (!window.confirm('לחזור לחודש הממוצע שמחושב מהתנועות? העותק של התקציב יימחק.')) return;
-    await save(cur => ({ settings: { ...(cur.settings || {}), avgMonth: null } }));
+    await save(cur => ({ settings: { ...(cur.settings || {}), avgMonths: withAvgMonth(cur.settings, avgKey, null) } }));
   }
 
   function requestSave(automatic = false) {
@@ -676,7 +677,7 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
                 <div className={styles.sumCard} key={c.key}>
                   <div className={styles.sumTitle}>{c.title}</div>
                   <div className={styles.sumSub}>{c.sub}</div>
-                  {flowPeriod === 'avg' && c.key === 'plan' && <Button variant="ghost" onClick={copyToAvgMonth}>{avgSnap ? 'העתק שוב לחודש הממוצע' : 'העתק לחודש הממוצע'}</Button>}
+                  {flowPeriod === 'avg' && c.key === 'actual' && <Button variant="ghost" onClick={copyToAvgMonth}>{avgSnap ? 'העתק שוב מתקציב' : 'העתק מתקציב'}</Button>}
                   <div className={styles.summaryChart} role="img" aria-label={`${c.title}: הכנסות ${fmt(c.income * periodMul)}, הוצאות ${fmt(c.expenses * periodMul)}`}>
                     <Bar aria-hidden="true" data={chartDataOf(c.income * periodMul, c.expenses * periodMul)} plugins={[topLabels]} options={summaryChartOptions} />
                   </div>

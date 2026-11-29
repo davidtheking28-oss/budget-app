@@ -13,3 +13,10 @@ export function avgMonthTotals(snapshot) {
   const variable = sum(row => row.kind === 'variable');
   return { income, fixed, variable, savings: sum(row => row.kind === 'fixed' && row.savings), flow: income - fixed - variable };
 }
+
+export function avgMonthFor(settings, key) {
+  const snap = settings?.avgMonths?.[key];
+  return snap?.rows ? snap : null;
+}
+
+export const withAvgMonth = (settings, key, snapshot) => ({ ...(settings?.avgMonths || {}), [key]: snapshot });
