@@ -4644,9 +4644,9 @@ function _expIncomeSectionHtml(){
     total+=planView?amount:got;
     const body=planView
       ?'<div class="budget-tx-empty">'+(src.day?'מתקבל ב-'+esc(String(src.day))+' לחודש':'לא הוגדר יום קבלה')+'</div>'
-      :entries.map(t=>_incomeEntryHtml(t)).join('')||'<div class="budget-tx-empty">עדיין לא הוזנו הכנסות החודש</div>';
-    return _expRowHtml({key:'inc:'+i,cat:src.name||'הכנסה',iconCat:'שכר',amount:planView?amount:got,planAmount:!planView&&amount>0?amount:null,editable:!past,onEdit:'_expEditIncome('+i+')',onDelete:'_expDeleteIncome('+i+')',body})
-      +(planView||future||!src.name?'':'<button type="button" class="exp-add-row" onclick="_addIncomeEntry('+i+')">+ הוסף הכנסה · '+esc(src.name)+'</button>');
+      :(entries.map(t=>_incomeEntryHtml(t)).join('')||'<div class="budget-tx-empty">עדיין לא הוזנו הכנסות החודש</div>')
+        +(future||!src.name?'':'<button type="button" class="exp-add-row" onclick="_addIncomeEntry('+i+')">+ הוסף הכנסה · '+esc(src.name)+'</button>');
+    return _expRowHtml({key:'inc:'+i,cat:src.name||'הכנסה',iconCat:'שכר',amount:planView?amount:got,planAmount:!planView&&amount>0?amount:null,editable:!past,onEdit:'_expEditIncome('+i+')',onDelete:'_expDeleteIncome('+i+')',body});
   }).join('');
   if(!planView){
     const others=new Map();
