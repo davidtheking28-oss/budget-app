@@ -102,6 +102,18 @@ describe('renamePlanHistory', () => {
   });
 });
 
+describe('guards against late and early writers', () => {
+  it('keeps an edit made before the month rolled over the planned amount', () => {
+    const start = data({ budgets: { food: 1800 }, settings: { planApplied: '2026-11', planHistory: { fixed: {}, budgets: { food: { '0000-00': 2000, '2026-12': 1200 } } } } });
+    expect(rollPlan(start, new Date(2026, 11, 1)).budgets.food).toBe(1800);
+  });
+  it('leaves the history alone when the clock is behind it', () => {
+    const planHistory = { fixed: {}, budgets: { food: { '0000-00': 1000, '2026-12': 1200 } } };
+    const patch = withPlan(data({ settings: { planApplied: '2026-12', planHistory } }), { budgets: { food: 1200 } }, today);
+    expect(patch.settings).toBeUndefined();
+  });
+});
+
 describe('planView loans', () => {
   const loans = [{ id: 'l', monthly: 2000, remaining: 4000, asOf: '2026-11-10', schedule: { '2026-12': 1500 } }];
   const name = 'החזר הלוואות + חיוב קבוע';

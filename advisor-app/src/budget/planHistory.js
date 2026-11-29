@@ -49,18 +49,19 @@ export function editPlanMonth(history, data, kind, cat, month, value, today = ne
   return { ...out, [kind]: { ...out[kind], [cat]: series } };
 }
 
-function applySeries(data, history, pick) {
+function applySeries(data, history, picker) {
+  const pick = typeof picker === 'function' ? { fixed: picker, budgets: picker } : picker;
   const rows = new Map((data.fixed_expenses || []).map(row => [row.id, row]));
   const budgets = { ...(data.budgets || {}) };
   for (const [cat, series] of Object.entries(history?.fixed || {})) {
-    const amount = pick(series);
+    const amount = pick.fixed(series, cat);
     if (amount === null) continue;
     const row = rows.get(cat);
     if (amount > 0 || row?.savings) rows.set(cat, { ...row, id: cat, amount, ...(history.savings?.[cat] ? { savings: true } : {}) });
     else rows.delete(cat);
   }
   for (const [cat, series] of Object.entries(history?.budgets || {})) {
-    const amount = pick(series);
+    const amount = pick.budgets(series, cat);
     if (amount === null) continue;
     if (amount > 0) budgets[cat] = amount;
     else delete budgets[cat];
@@ -121,6 +122,8 @@ export function rollPlan(data, today = new Date()) {
   const applied = data?.settings?.planApplied || current;
   if (!history || applied >= current) return null;
   let planHistory = history;
+  const live = liveAmounts(data);
+  const planned = kind => (series, cat) => Object.keys(series).some(k => k > applied && k <= current) && (live[kind][cat] || 0) === valueAt(series, applied) ? valueAt(series, current) : null;
   for (let month = nextKey(applied); month < current; month = nextKey(month)) {
     for (const row of data.fixed_expenses || []) {
       if (!SOURCE_AMOUNT[row.linkedSource]) continue;
@@ -132,7 +135,7 @@ export function rollPlan(data, today = new Date()) {
     }
   }
   return {
-    ...applySeries(data, history, series => Object.keys(series).some(k => k > applied && k <= current) ? valueAt(series, current) : null),
+    ...applySeries(data, history, { fixed: planned('fixed'), budgets: planned('budgets') }),
     settings: { ...data.settings, planHistory, planApplied: current }
   };
 }
@@ -143,6 +146,7 @@ export function withPlan(base, patch, today = new Date()) {
   const start = { ...base, ...rolled };
   const full = { ...rolled, ...patch, ...(rolled && patch.settings ? { settings: { ...rolled.settings, ...patch.settings } } : {}) };
   if (!full.budgets && !full.fixed_expenses && !full.settings?.planHistory) return full;
+  if (start.settings?.planApplied > current) return full;
   const settings = { ...start.settings, ...full.settings };
   const history = recordPlan(recordPlan(settings.planHistory, liveAmounts(start), current), liveAmounts({ ...start, ...full }), current);
   return { ...full, settings: { ...settings, planHistory: history, planApplied: current } };

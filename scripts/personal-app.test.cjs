@@ -1767,7 +1767,7 @@ const mkApp=(y,m)=>y+'-'+String(m+1).padStart(2,'0');
 const planFns=['_nextMonthKey','_loanScheduled','_loanAt','_loanNow','_loanMoneyPatch','_loanMonthsLeft','_loanEnded','_monthsElapsed','_payCalc','_planValueAt','_planRecord','_planLive','_recordPlan','_planSource','_planFor','_fxFor','_budgetFor','_budgetsFor','_setPlanAmount','_rollPlan','_mergePlanHistory'];
 function planCtx(month,extra={}){
   const state={key:month};
-  const ctx=functions(planFns,{mk:mkApp,_curMonthKey:()=>state.key,_stableStr:v=>JSON.stringify(v),localISO:()=>state.key+'-05',userSettings:{},budgets:{food:2000},fixedExpenses:[],loans:[],payments:[],subscriptions:[],insurances:[],FIXED_AUTO:{},...extra});
+  const ctx=functions(planFns,{mk:mkApp,_curMonthKey:()=>state.key,_stableStr:v=>JSON.stringify(v),localISO:()=>state.key+'-05',userSettings:{},budgets:{food:2000},fixedExpenses:[],loans:[],payments:[],subscriptions:[],insurances:[],FIXED_AUTO:{},_localStorageOwner:'guest',_planCloudReady:false,...extra});
   ctx._fxRow=c=>ctx.fixedExpenses.find(r=>r.id===c);
   ctx._fxMonthly=c=>ctx.FIXED_AUTO[c]?ctx.FIXED_AUTO[c]():Number(ctx._fxRow(c)?.amount)||0;
   ctx.go=key=>{state.key=key;};
@@ -1819,4 +1819,38 @@ test('a typed amount in an automatic category without source items is kept in th
   const ctx=planCtx('2026-11',{fixedExpenses:[{id:'ביטוחים',amount:385}],FIXED_AUTO:{'ביטוחים':()=>0}});
   ctx._recordPlan();
   assert.equal(ctx.userSettings.planHistory.fixed['ביטוחים']['0000-00'],385);
+});
+test('a signed-in device does not invent a history before the cloud has loaded',()=>{
+  const ctx=planCtx('2026-12',{_localStorageOwner:'u1',budgets:{}});
+  assert.equal(ctx._recordPlan(),false);
+  assert.equal(ctx.userSettings.planHistory,undefined);
+  ctx._planCloudReady=true;
+  assert.equal(ctx._recordPlan(),true);
+});
+test('an edit made before the month rolled is kept over the planned amount',()=>{
+  const ctx=planCtx('2026-12',{budgets:{food:1800,pets:100},userSettings:{planApplied:'2026-11',planHistory:{fixed:{},budgets:{food:{'0000-00':2000,'2026-12':1200},pets:{'0000-00':100,'2026-12':50}}}}});
+  ctx._rollPlan();
+  assert.equal(ctx.budgets.food,1800);
+  assert.equal(ctx.budgets.pets,50);
+});
+test('a device whose clock is behind does not write into the earlier month',()=>{
+  const history={fixed:{},budgets:{food:{'0000-00':1000,'2026-12':1200}}};
+  const ctx=planCtx('2026-11',{budgets:{food:1200},userSettings:{planApplied:'2026-12',planHistory:history}});
+  assert.equal(ctx._recordPlan(),false);
+  assert.equal(ctx._budgetFor('food','2026-10'),1000);
+  assert.equal(ctx.userSettings.planHistory.budgets.food['2026-11'],undefined);
+});
+test('a skipped month counts a paid-off loan even without a stored row',()=>{
+  const name='החזר הלוואות + חיוב קבוע';
+  const ctx=planCtx('2027-02',{loans:[{id:1,monthly:1000,remaining:1000,asOf:'2026-11-10'}],FIXED_AUTO:{[name]:()=>0},userSettings:{planApplied:'2026-11',planHistory:{fixed:{[name]:{'0000-00':1000}},budgets:{}}}});
+  ctx._rollPlan();
+  assert.equal(ctx._fxFor(name,'2027-01'),0);
+});
+test('a renamed category does not come back from a stale device',()=>{
+  const ctx=planCtx('2027-01');
+  const base={fixed:{},budgets:{food:{'0000-00':400,'2026-12':500}}};
+  const cloud={fixed:{},budgets:{groceries:{'0000-00':400,'2026-12':500},food:{'0000-00':0}}};
+  const out=ctx._mergePlanHistory(base,base,cloud);
+  assert.equal(JSON.stringify(out.budgets.food),JSON.stringify({'0000-00':0}));
+  assert.equal(out.budgets.groceries['2026-12'],500);
 });

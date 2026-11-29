@@ -74,7 +74,7 @@ export default function Mortgage({ clientUserId, advisorId, year, month }) {
   if (loading || !data) return <Skeleton height="260px" radius="18px" />;
 
   const scenario = data.mortgage_scenario || {};
-  const patch = change => save({ mortgage_scenario: { ...scenario, ...change } });
+  const patch = change => save(cur => ({ mortgage_scenario: { ...cur.mortgage_scenario, ...change } }));
 
   const loansMonthly = loansNow((data.loans || []).filter(l => !l.closed && !l.hidden && !isLoanEnded(l))).reduce((s, l) => s + num(l.monthly), 0);
   const income = scenario.income !== undefined && scenario.income !== '' ? num(scenario.income) : monthSummary(data, year, month).income;

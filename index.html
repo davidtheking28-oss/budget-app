@@ -5193,10 +5193,13 @@ async function _loadFromCloud(silent){
           localStorage.setItem(_modeKey('budget_settings_ts'),String(cloudTs||Date.now()));
         }
       }
+      if(cloudSettings?.planHistory&&!userSettings.planHistory){userSettings.planHistory=cloudSettings.planHistory;userSettings.planApplied=cloudSettings.planApplied;}
+      _planCloudReady=true;
       if(_syncPlan())changed=true;
       if(!silent||changed){refreshAll();}
       _decideOnboarding();
     } else {
+      _planCloudReady=true;
       if(!_householdOwner)await _doCloudSave();
       _decideOnboarding();
     }
@@ -8465,9 +8468,11 @@ function _planLive(){
   fixedExpenses.forEach(r=>{if(r.savings)savings[r.id]=true;});
   return {fixed,budgets:limits,savings};
 }
+let _planCloudReady=false;
 function _recordPlan(){
   const key=_curMonthKey();
-  if(userSettings.planApplied&&userSettings.planApplied<key)return false;
+  if(userSettings.planApplied&&userSettings.planApplied!==key)return false;
+  if(!userSettings.planHistory&&_localStorageOwner!=='guest'&&!_planCloudReady)return false;
   const next=_planRecord(userSettings.planHistory,_planLive(),key);
   if(userSettings.planApplied===key&&_stableStr(next)===_stableStr(userSettings.planHistory))return false;
   userSettings.planHistory=next;userSettings.planApplied=key;
@@ -8518,7 +8523,9 @@ function _rollPlan(){
   const due=series=>Object.keys(series).some(k=>k>applied&&k<=current);
   let next=history;
   for(let m=_nextMonthKey(applied);m<current;m=_nextMonthKey(m)){
-    for(const row of fixedExpenses){
+    const ids=new Set([...fixedExpenses.map(r=>r.id),'החזר הלוואות + חיוב קבוע','עסקאות בתשלומים']);
+    for(const id of ids){
+      const row=_fxRow(id)||{id};
       const amount=_planSource(row.id,m);
       if(amount===null)continue;
       for(const kind of ['fixed','budgets']){
@@ -8527,9 +8534,10 @@ function _rollPlan(){
       }
     }
   }
-  Object.entries(history.fixed||{}).forEach(([cat,series])=>{if(due(series))_setPlanAmount(cat,_planValueAt(series,current));});
+  const untouched=(series,live)=>(Number(live)||0)===_planValueAt(series,applied);
+  Object.entries(history.fixed||{}).forEach(([cat,series])=>{if(due(series)&&untouched(series,_fxRow(cat)?.amount))_setPlanAmount(cat,_planValueAt(series,current));});
   Object.entries(history.budgets||{}).forEach(([cat,series])=>{
-    if(!due(series))return;
+    if(!due(series)||!untouched(series,budgets[cat]))return;
     const v=_planValueAt(series,current);
     if(v>0)budgets[cat]=v;else delete budgets[cat];
   });
@@ -8555,6 +8563,7 @@ function _mergePlanHistory(base,local,cloud){
       const was=base?.[kind]?.[cat]||{},mine=local[kind]?.[cat]||{},theirs=cloud[kind]?.[cat]||{};
       out[kind][cat]={};
       for(const m of new Set([...Object.keys(mine),...Object.keys(theirs)])){
+        if(theirs[m]===undefined&&was[m]!==undefined&&mine[m]===was[m])continue;
         const changedHere=was[m]!==undefined&&mine[m]!==undefined&&mine[m]!==was[m];
         out[kind][cat][m]=changedHere?mine[m]:theirs[m]??mine[m];
       }
