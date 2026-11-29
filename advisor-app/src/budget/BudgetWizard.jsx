@@ -679,7 +679,8 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
             </div>
           )}
           {flowPeriod === 'avg' && (actionsHost ? createPortal(copyButton, actionsHost) : <div>{copyButton}</div>)}
-          <div className={styles.expGrid}>
+          {flowPeriod === 'avg' && !avgSnap && <p className={styles.summaryNote}>החודש הממוצע מחושב כרגע מהתנועות. כדי לערוך אותו בנפרד מהתקציב, לחץ "העתק מתקציב".</p>}
+          {flowPeriod !== 'avg' && <div className={styles.expGrid}>
             <div className={styles.card}>
               <div className={styles.cardTitleRow}>
                 <span className={styles.cardTitle}>מאיפה מגיע הכסף?</span>
@@ -696,9 +697,9 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
               </div>
               {tableList(fixed, setFixed, 'שם החיסכון', name => fixedActual[name] || 0, true, isSavingsRow, { savings: true })}
             </div>
-          </div>
+          </div>}
 
-          <div className={styles.expGrid}>
+          {flowPeriod !== 'avg' && <div className={styles.expGrid}>
             <div className={styles.card}>
               <div className={styles.cardTitleRow}>
                 <span className={styles.cardTitle}>הוצאות חודשיות קבועות</span>
@@ -713,7 +714,7 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
               </div>
               {tableList(variable, setVariable, 'שם הקטגוריה', name => variableActual[name] || 0, true)}
             </div>
-          </div>
+          </div>}
 
           <div className={styles.summarySection} style={flowPeriod === 'long' ? { display: 'none' } : undefined}>
             <div className={styles.sumGrid}>
@@ -777,7 +778,7 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
             </div>
 
             {flowPeriod === 'avg' && avgSnap && <AvgMonthEditor snapshot={avgSnap} onChange={saveAvgRows} onReset={resetAvgMonth} />}
-            <div className={styles.summaryNote}>השמירה תעדכן את התקציב, ההוצאות הקבועות ומקורות ההכנסה באפליקציה של הלקוח.</div>
+            <div className={styles.summaryNote}>{flowPeriod === 'avg' ? 'החודש הממוצע נשמר בנפרד ולא משנה את התקציב.' : 'השמירה תעדכן את התקציב, ההוצאות הקבועות ומקורות ההכנסה באפליקציה של הלקוח.'}</div>
           </div>
       </div>
 
