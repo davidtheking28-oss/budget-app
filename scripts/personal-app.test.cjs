@@ -1744,3 +1744,9 @@ test('an electronics chain from the wallet is not filed under groceries',()=>{
   const line=html.match(/const _DICT_EXTRA=\{\r?\n(.*)/)[1];
   for(const name of ['מחסני חשמל','mahsanei hashmal'])assert.ok(line.includes("'"+name+"':'שונות'"));
 });
+test('two income sources cannot share a name',()=>{
+  const ctx=functions(['_incomeDailyError']);
+  assert.ok(ctx._incomeDailyError([{name:'משכורת',amount:1}],{name:' משכורת ',amount:2},-1));
+  assert.equal(ctx._incomeDailyError([{name:'משכורת',amount:1}],{name:'משכורת',amount:2},0),'');
+  assert.equal(ctx._incomeDailyError([{name:'',amount:1}],{name:'',amount:2},-1),'');
+});

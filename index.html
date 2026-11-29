@@ -3537,12 +3537,13 @@ function mk(y,m){return y+'-'+String(m+1).padStart(2,'0');}
 function heMonth(y,m){return ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'][m]+' '+y;}
 function daysInMonth(y,m){return new Date(y,m+1,0).getDate();}
 function daysUntil(ds){if(!ds)return null;const t=new Date();t.setHours(0,0,0,0);const d=new Date(ds);d.setHours(0,0,0,0);return Math.round((d-t)/86400000);}
-function showToast(msg,type){const t=document.getElementById('toast');t.textContent=msg;t.dataset.type=type||(msg[0]==='✓'?'success':msg.includes('❌')?'error':'');t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500);}
+let _toastTimer=null;
+function showToast(msg,type){const t=document.getElementById('toast');t.textContent=msg;t.dataset.type=type||(msg[0]==='✓'?'success':msg.includes('❌')?'error':'');t.classList.add('show');clearTimeout(_toastTimer);_toastTimer=setTimeout(()=>t.classList.remove('show'),2500);}
 let _deleteTimer=null,_undoFn=null,_pendingCommitFn=null;
 function showUndoToast(msg,undoFn,commitFn){
   if(_deleteTimer){clearTimeout(_deleteTimer);if(_pendingCommitFn)_pendingCommitFn();}
   const t=document.getElementById('undoToast');
-  t.innerHTML=msg+' <button onclick="undoDelete()" style="background:rgba(255,255,255,0.2);border:none;color:white;padding:9px 16px;border-radius:12px;cursor:pointer;font-size:0.8rem;font-weight:700;margin-right:8px;min-height:44px">בטל מחיקה</button>';
+  t.innerHTML=msg+' <button onclick="undoDelete()" style="background:rgba(255,255,255,0.2);border:none;color:white;padding:9px 16px;border-radius:12px;cursor:pointer;font-size:0.8rem;font-weight:700;margin-right:8px;min-height:44px">בטל</button>';
   t.classList.add('show');_undoFn=undoFn;_pendingCommitFn=commitFn;
   _deleteTimer=setTimeout(()=>{t.classList.remove('show');_deleteTimer=null;_undoFn=null;_pendingCommitFn=null;commitFn();},8000);
 }
@@ -4608,7 +4609,7 @@ function _incomeFromPrompt(v){const daily=v[1]==='daily';return {name:v[0].trim(
 function _incomeDailyError(list,src,skip){
   const nm=(src.name||'').trim().toLowerCase();
   if(src.daily&&!nm)return 'כתוב שם למקור ההכנסה';
-  if(list.some((s,i)=>i!==skip&&(s.daily||src.daily)&&(s.name||'').trim().toLowerCase()===nm))return 'כבר יש מקור הכנסה בשם הזה';
+  if(nm&&list.some((s,i)=>i!==skip&&(s.name||'').trim().toLowerCase()===nm))return 'כבר יש מקור הכנסה בשם הזה';
   return '';
 }
 function _incomeEntries(name){
@@ -7650,7 +7651,7 @@ function renderTxPage(){
   // ותקציבי הקטגוריות המשתנות (budgets), אותה נוסחה שמניבה את "תכנון" ב-advisor-app.
   let dispInc=inc, dispExp=exp, dispSav=mTx.filter(t=>t.type==='saving').reduce((s,t)=>s+t.amount,0);
   if(!hasRange&&_txFlowView==='plan'){
-    dispInc=getMonthlyIncome()+_incomeSourcesFor(currentYear,currentMonth).filter(s=>s.daily&&parseFloat(s.amount)>0).reduce((a,s)=>a+parseFloat(s.amount)-_incomeEntries(s.name).reduce((b,t)=>b+(+t.amount||0),0),0);
+    dispInc=_incomeSourcesFor(currentYear,currentMonth).reduce((a,s)=>a+(parseFloat(s.amount)||0),0);
     let plannedFixed=0;getEffectiveFixedCats().filter(c=>!_isSavingCat(c)).forEach(c=>plannedFixed+=_fxMonthly(c));
     dispSav=_savingCats().filter(_fundPostsTx).reduce((a,c)=>a+_fxMonthly(c),0);
     let plannedVar=0;getEffectiveExpenseCats().forEach(c=>{if(budgets[c])plannedVar+=budgets[c];});
@@ -7794,6 +7795,7 @@ function renderAnalytics(){
 function setBudget(){
   const cat=document.getElementById('budgetCat').value;
   const limit=parseFloat(document.getElementById('budgetLimit').value);
+  if(!cat){_showInputError('budgetLimit','בחר קטגוריה');return;}
   if(!limit||limit<=0){_showInputError('budgetLimit','הזן תקרה חודשית גדולה מאפס');return;}
   budgets[cat]=limit;saveData();
   document.getElementById('budgetLimit').value='';
@@ -7981,6 +7983,7 @@ function openVariableBudgets(){
 }
 function editBudgetCat(cat){
   _clearInputError('budgetLimit');
+  populateBudgetCats();
   document.getElementById('budgetCat').value=cat;
   document.getElementById('budgetLimit').value=budgets[cat]||'';
   openSheet('addBudgetSheet');
@@ -10693,6 +10696,15 @@ setTimeout(autoCarryRecurring,500);
               }
               finish(); return;
             }
+          }
+          var ciOut=header.findIndex(function(h){return /חובה/.test(h);}), ciIn=header.findIndex(function(h){return /זכות/.test(h);}), ciWhen=header.findIndex(function(h){return /תארי/.test(h);}), ciWhat=header.findIndex(function(h){return /תיאור|פרטים|פעולה/.test(h);});
+          if(ciOut>=0&&ciIn>=0&&ciWhen>=0&&ciWhat>=0){
+            rawRows.slice(1).forEach(function(row){
+              var cols=parseLine(row), dt=normDate(cols[ciWhen]||''), ds=(cols[ciWhat]||'').trim();
+              var out=normAmt(cols[ciOut]||''), inc=normAmt(cols[ciIn]||'');
+              if(out) addTx(dt,ds,Math.abs(out),'expense'); else if(inc) addTx(dt,ds,Math.abs(inc),'income');
+            });
+            finish(); return;
           }
           /* fallback: generic heuristic */
           rawRows.forEach(function(row){
