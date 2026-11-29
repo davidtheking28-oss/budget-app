@@ -1,4 +1,4 @@
-import { flushSync } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { BudgetModeContext } from './useClientBudget.js';
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Chart as ChartJS, BarElement, CategoryScale, LinearScale, Tooltip } from 'chart.js';
@@ -57,7 +57,7 @@ function sameCategory(a, b) {
   return words(a).some(wa => words(b).some(wb => wa.slice(0, 4) === wb.slice(0, 4)));
 }
 
-export default function BudgetWizard({ data, save, year, month, focusCategory, onDirtyChange, period, onPeriodChange, onEditLinkedExpense }) {
+export default function BudgetWizard({ data, save, year, month, focusCategory, onDirtyChange, period, onPeriodChange, onEditLinkedExpense, actionsHost }) {
   const mode = useContext(BudgetModeContext);
   const wizardRef = useRef(null);
   useEffect(() => {
@@ -362,6 +362,7 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
   function saveAvgRows(rows) {
     save(cur => ({ settings: { ...(cur.settings || {}), avgMonths: withAvgMonth(cur.settings, avgKey, { ...avgMonthFor(cur.settings, avgKey), rows }) } }));
   }
+  const copyButton = <Button onClick={copyToAvgMonth}>{avgSnap ? 'העתק שוב מתקציב' : 'העתק מתקציב'}</Button>;
   async function resetAvgMonth() {
     if (!window.confirm('לחזור לחודש הממוצע שמחושב מהתנועות? העותק של התקציב יימחק.')) return;
     await save(cur => ({ settings: { ...(cur.settings || {}), avgMonths: withAvgMonth(cur.settings, avgKey, null) } }));
@@ -671,13 +672,13 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
               <div className={styles.summaryNote}>הקרנה לפי התכנון החודשי הנוכחי, ללא ריבית ושינויים לאורך זמן.</div>
             </div>
           )}
+          {flowPeriod === 'avg' && (actionsHost ? createPortal(copyButton, actionsHost) : <div>{copyButton}</div>)}
           <div className={styles.summarySection} style={flowPeriod === 'long' ? { display: 'none' } : undefined}>
             <div className={styles.sumGrid}>
               {summaryCards.map(c => (
                 <div className={styles.sumCard} key={c.key}>
                   <div className={styles.sumTitle}>{c.title}</div>
                   <div className={styles.sumSub}>{c.sub}</div>
-                  {flowPeriod === 'avg' && c.key === 'actual' && <Button onClick={copyToAvgMonth}>{avgSnap ? 'העתק שוב מתקציב' : 'העתק מתקציב'}</Button>}
                   <div className={styles.summaryChart} role="img" aria-label={`${c.title}: הכנסות ${fmt(c.income * periodMul)}, הוצאות ${fmt(c.expenses * periodMul)}`}>
                     <Bar aria-hidden="true" data={chartDataOf(c.income * periodMul, c.expenses * periodMul)} plugins={[topLabels]} options={summaryChartOptions} />
                   </div>

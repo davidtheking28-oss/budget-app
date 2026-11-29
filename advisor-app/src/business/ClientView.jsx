@@ -67,6 +67,7 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
   const [mode, setMode] = useState(() => new URLSearchParams(window.location.search).get('mode') === 'business' ? 'business' : 'personal');
   const [, setDirty] = useState(false);
   const [headerHost, setHeaderHost] = useState(null);
+  const [avgActionsHost, setAvgActionsHost] = useState(null);
   useEffect(() => { setHeaderHost(document.getElementById('header-period-actions')); }, []);
   const [period, setPeriod] = useState(() => {
     const value = new URLSearchParams(window.location.search).get('period');
@@ -194,6 +195,7 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
                   <CategorySelect label="תצוגת תקופה" value={period} options={[{ key: 'month', label: 'חודשי' }, { key: 'year', label: 'שנתי' }, { key: 'avg', label: 'חודש ממוצע' }, { key: 'long', label: 'תכנון ארוך טווח' }]} onChange={changePeriod} />
                   {monthModeBar}
                   {chipBar}
+                  {period === 'avg' && <span ref={setAvgActionsHost} style={{ display: 'contents' }} />}
                 </div>
               )}
               {view !== 'budget' && chipBar}
@@ -202,7 +204,7 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
           {view === 'mapping' && suspense(<EconomicMapping key={clientIdOrNull} clientUserId={clientIdOrNull} advisorId={advisorId} />)}
           {view === 'budget' && (
             <>
-              <Budget onEditLinkedExpense={editLinkedExpense} key={`${clientIdOrNull}:${mode}:${ym.year}:${ym.month}`} period={period} onPeriodChange={changePeriod} onDirtyChange={setDirty} focusCategory={null} clientUserId={clientIdOrNull} advisorId={advisorId} year={ym.year} month={ym.month} />
+              <Budget onEditLinkedExpense={editLinkedExpense} key={`${clientIdOrNull}:${mode}:${ym.year}:${ym.month}`} period={period} actionsHost={period === 'avg' ? avgActionsHost : null} onPeriodChange={changePeriod} onDirtyChange={setDirty} focusCategory={null} clientUserId={clientIdOrNull} advisorId={advisorId} year={ym.year} month={ym.month} />
             </>
           )}
           {view === 'assets' && (
