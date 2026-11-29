@@ -5029,6 +5029,7 @@ async function _doCloudSave(){
         localStorage.setItem(_modeKey('budget_settings'),JSON.stringify(userSettings));
         if(cloudNewer)localStorage.setItem(_modeKey('budget_settings_ts'),String(cloudTs));
       }
+      if(cloudSettings&&'avgMonths' in cloudSettings)userSettings.avgMonths=cloudSettings.avgMonths;
       const payload={user_id:uid,updated_at:new Date(Math.max(Date.now(),(Date.parse(row?.updated_at)||0)+1)).toISOString(),updated_by:account};
       if(isBiz){
         payload.business={...bundle,...merged,sync_meta:_syncMeta,settings:userSettings};

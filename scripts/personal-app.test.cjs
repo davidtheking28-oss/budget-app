@@ -1711,3 +1711,21 @@ test('after approval the welcome video opens once, only for clients who skipped 
 test('finishing onboarding brings up the advisor tasks right after',()=>{
   assert.match(html,/setTimeout\(\(\)=>\{_maybeWelcomeVideo\(\);_updateTasksBadge\(\);\},2200\);/);
 });
+test('a client save with newer local settings keeps the average month the advisor copied',async()=>{
+  const payloads=[];
+  const avgMonths={'2026-11':{from:'2026-11',rows:[{kind:'income',name:'שכר',amount:9000}]}};
+  const row={user_id:'alice',updated_at:'2026-11-01T00:00:00Z',settings:{name:'דנה',avgMonths}};
+  const query={eq:()=>query,select:()=>query,maybeSingle:async()=>({data:{user_id:'alice'},error:null})};
+  const db={from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:row,error:null})})}),update:p=>{payloads.push(p);return query;}})};
+  const ctx=functions(['_writeBudgetVersion','_doCloudSave'],{
+    _sb:db,_cloudUser:{id:'alice'},_activeMode:'personal',_localAccountReady:true,_canWriteLocalData:()=>true,
+    localStorage:storage({budget_local_owner:'alice',budget_settings_ts:String(Date.parse('2026-11-02T00:00:00Z'))}),_modeKey:k=>k,_getDataUserId:()=>'alice',
+    _cloudSaveInFlight:false,_cloudSaveQueued:false,_syncPending:true,_localSaveVersion:0,_syncFailedNotified:false,
+    _syncMeta:{bu:{}},userSettings:{name:'דנה',salary:12000},_renderSyncStatus:()=>{},_syncRetryTimer:null,_missingCols:new Set(),_OPTIONAL_COLS:[],_setSyncState:()=>{},
+    _buildMerged:()=>({}),_applyMerged:()=>false,_stableStr:JSON.stringify,_syncCurrentIncome:()=>{},
+    scheduleCloudSave:()=>{},showToast:()=>{},refreshAll:()=>{},_DEBUG:false,clearTimeout:()=>{},setTimeout:()=>0,
+  });
+  await ctx._doCloudSave();
+  assert.equal(payloads.at(-1).settings.salary,12000);
+  assert.equal(JSON.stringify(payloads.at(-1).settings.avgMonths),JSON.stringify(avgMonths));
+});
