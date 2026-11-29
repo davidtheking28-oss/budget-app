@@ -39,7 +39,9 @@ export function incomeSourcesFor(settings, year, month) {
   if (!history) return settings?.incomeSources || [];
   const key = monthKeyOf(year, month);
   const keys = Object.keys(history).filter(k => k <= key).sort();
-  return keys.length ? history[keys[keys.length - 1]] : (settings?.incomeSources || []);
+  if (!keys.length) return settings?.incomeSources || [];
+  const last = keys[keys.length - 1];
+  return last === key ? history[last] : history[last].filter(src => !src.daily);
 }
 
 export function incomeActualsBySource(transactions, sources) {

@@ -306,3 +306,13 @@ it('does not count a daily income target as received income', () => {
   expect(effectiveIncome([], sources).income).toBe(0);
   expect(effectiveIncome([{ type: 'income', desc: 'עבודה', amount: 500 }, { type: 'income', desc: 'עבודה', amount: 450 }], sources).income).toBe(950);
 });
+
+describe('variable income stays in its own month', () => {
+  const settings = { incomeHistory: { '0000-00': [{ name: 'משכורת', amount: 8000 }], '2026-11': [{ name: 'משכורת', amount: 8055 }, { name: 'סוני', amount: '450', daily: true }] } };
+  const names = (year, month) => incomeSourcesFor(settings, year, month).map(src => src.name);
+  it('shows the variable source only in the month it was added', () => {
+    expect(names(2026, 10)).toEqual(['משכורת', 'סוני']);
+    expect(names(2026, 11)).toEqual(['משכורת']);
+    expect(names(2027, 0)).toEqual(['משכורת']);
+  });
+});
