@@ -8,6 +8,7 @@ import { getMonthTx, MONTH_NAMES } from './monthUtils.js';
 import { avgMonthFromPlan, avgMonthTotals, avgMonthFor, withAvgMonth } from './avgMonth.js';
 import AvgMonthEditor from './AvgMonthEditor.jsx';
 import { mergeFixedRows } from './mergeFixed.js';
+import { linkedItems } from './linkedItems.js';
 import { monthKeyOf, incomeSourcesFor, incomeActualsBySource, budgetActuals, averageMonthSummary, renameExpenseCategories, incomeSourcePatch } from './budgetMath.js';
 import { getCategoryIcon } from '../categoryIcons.jsx';
 import Button from '../components/Button.jsx';
@@ -457,6 +458,20 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
     );
   }
 
+  function sourceDetails(row) {
+    const source = data?.fixed_expenses?.find(item => item.id === (row._before?.name || row.name))?.linkedSource;
+    const items = linkedItems(data, source);
+    if (!items.length) return null;
+    return (
+      <details className={styles.transactionDetails} data-budget-transactions>
+        <summary aria-label={'פירוט · ' + row.name}>פירוט · {items.length}</summary>
+        <div className={styles.transactionPanel}>
+          {items.map((item, i) => <div className={styles.flowLine} key={i}><span>{item.name}</span><span>{fmt(item.amount)}</span></div>)}
+        </div>
+      </details>
+    );
+  }
+
   function tableList(list, setter, placeholder, actualOf, editableActual = false, rowFilter = () => true, newRow = {}) {
     const isEmptyRow = r => !!r._before?.name && r._before.name !== focusCategory && !(parseFloat(r._before.amount) > 0) && !(parseFloat(actualOf(r._before.name.trim(), r._before.amount)) > 0);
     const emptyOpen = !!emptyRowsOpen[placeholder];
@@ -534,7 +549,7 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
                 )}
                 <DeleteButton title={`מחק · ${r.name || 'שורה'}`} onClick={() => removeRow(setter, i)} />
                 {belowRecorded && <p className={styles.actualError} id={errorId} role="alert">כבר נרשמו {fmt(recorded)}. להקטנת הביצוע יש לערוך או למחוק את העסקאות בתזרים.</p>}
-                {transactionDetails(r.name.trim())}
+                {sourceDetails(r) || transactionDetails(r.name.trim())}
               </div>
             );
           })()))}
