@@ -4891,6 +4891,7 @@ async function _respondMeeting(id,status){
   if(error){showToast('שגיאה בעדכון הפגישה ❌');if(el){el.style.opacity='1';btns.forEach(b=>b.disabled=false);}return;}
   showToast(status==='confirmed'?'✓ הפגישה אושרה':'הפגישה נדחתה');
   _loadMeetingAlerts();
+  _pollAdvisorItems();
 }
 function _meetingReminderDismissed(id){
   try{return localStorage.getItem('meeting_reminder_seen_'+id)===localISO();}catch(e){return false;}
@@ -5507,6 +5508,8 @@ let _docsRows=[];
 let _docsBusy=false;
 let _docsMissingCount=0;
 let _docsMissingNames='';
+let _docsLoadedFor=null;
+const DOCS_MIMES=['application/pdf','image/png','image/jpeg','image/webp','image/heic','text/csv','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'];
 async function _applyDocsLock(){
   const need=!!_cloudUser&&_docsRequired(_advisorLink);
   const el=document.getElementById('docsLock');
@@ -5517,13 +5520,14 @@ async function _applyDocsLock(){
     return;
   }
   const {data,error}=await _sb.from('client_documents').select('id,kind,period_month,path,file_name,size').eq('client_id',_cloudUser.id).order('created_at');
-  if(error){return;}
-  _docsRows=data||[];
+  if(error&&_docsLoadedFor!==_cloudUser.id){return;}
+  if(!_advisorLink)return;
+  if(!error){_docsRows=data||[];_docsLoadedFor=_cloudUser.id;}
   const months=_docsMonths(_advisorLink.created_at);
   const missing=_docsMissing(_docsRows,months);
   _docsMissingCount=missing.length;
   _docsMissingNames=months.filter(mo=>missing.some(k=>k.endsWith('|'+mo))).map(_docsMonthLabel).join(', ');
-  if(el){if(_docsMissingCount)_renderDocsLock(el,months);else el.remove();}
+  if(el)_renderDocsLock(el,months);
   renderTasksPage();_updateTasksBadge();
 }
 function openDocsTask(){
@@ -5570,42 +5574,52 @@ function _renderDocsLock(el,months){
   el.querySelectorAll('[data-docs-add]').forEach(b=>{b.onclick=()=>{target=b.dataset.docsAdd;input.click();};});
   input.onchange=async()=>{
     const files=[...input.files];input.value='';
-    if(!files.length||!target||_docsBusy)return;
+    if(!files.length||!target)return;
+    if(_docsBusy){showToast('ההעלאה הקודמת עדיין בתהליך');return;}
     const [kind,mo]=target.split('|');
     await _docsUpload(kind,mo,files);
   };
   el.querySelectorAll('[data-docs-del]').forEach(b=>{b.onclick=()=>_docsRemove(b.dataset.docsDel);});
+  if(_docsBusy)el.querySelectorAll('[data-docs-add],[data-docs-del]').forEach(b=>{b.disabled=true;});
   el.querySelector('#docsClose').onclick=()=>el.remove();
 }
 async function _docsUpload(kind,mo,files){
   _docsBusy=true;
   showToast('מעלה...');
-  let failed=0,skipped=0;
+  document.querySelectorAll('#docsLock [data-docs-add],#docsLock [data-docs-del]').forEach(b=>{b.disabled=true;});
+  let failed=0,skipped=0,rejected=0;
   for(const f of files){
     const same=_docsRows.find(r=>r.size===f.size);
-    if(same&&!await confirmSheet({icon:'📄',title:'הקובץ הזה כבר הועלה',message:'קובץ זהה כבר נמצא ב'+DOCS_KINDS.find(k=>k[0]===same.kind)[1]+', '+_docsMonthLabel(same.period_month)+'. להעלות אותו גם כאן?',confirmText:'להעלות בכל זאת',cancelText:'לא להעלות'})){skipped++;continue;}
+    if(same&&!await confirmSheet({icon:'📄',title:'הקובץ הזה כבר הועלה',message:'הקובץ '+f.name+' זהה לקובץ שכבר נמצא ב'+DOCS_KINDS.find(k=>k[0]===same.kind)[1]+', '+_docsMonthLabel(same.period_month)+'. להעלות אותו גם כאן?',confirmText:'להעלות בכל זאת',cancelText:'לא להעלות'})){skipped++;continue;}
     const ext=((f.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,''))||'bin';
     const path=_cloudUser.id+'/'+kind+'/'+mo.slice(0,7)+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;
     const mimeByExt={pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',heic:'image/heic',csv:'text/csv',xls:'application/vnd.ms-excel',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
     const mime=f.type||mimeByExt[ext]||'application/octet-stream';
+    if(f.size>10485760||!DOCS_MIMES.includes(mime)){rejected++;continue;}
     const up=await _sb.storage.from('client-documents').upload(path,f,{contentType:mime});
     if(up.error){failed++;continue;}
     const ins=await _sb.from('client_documents').insert({client_id:_cloudUser.id,kind,period_month:mo,path,file_name:f.name,mime:mime,size:f.size}).select().single();
     if(ins.error){failed++;await _sb.storage.from('client-documents').remove([path]);}
+    else _docsRows.push(ins.data||{kind,period_month:mo,path,file_name:f.name,size:f.size});
   }
   _docsBusy=false;
-  const sent=files.length-failed-skipped;
+  const sent=files.length-failed-skipped-rejected;
   if(sent)_notifyAdvisorPush('notify-client-documents');
-  if(failed)showToast('❌ חלק מהקבצים לא הועלו, נסה שוב');
+  if(rejected)showToast('❌ אפשר להעלות רק PDF, תמונה או אקסל עד 10 מגה');
+  else if(failed)showToast('❌ חלק מהקבצים לא הועלו, נסה שוב');
   else if(sent)showToast('✓ הקובץ הועלה');
   await _applyDocsLock();
 }
 async function _docsRemove(id){
   const row=_docsRows.find(r=>r.id===id);
   if(!row||_docsBusy)return;
+  _docsBusy=true;
   const {error}=await _sb.from('client_documents').delete().eq('id',id).eq('client_id',_cloudUser.id);
-  if(error){showToast('❌ ההסרה נכשלה, נסה שוב');return;}
+  if(error){_docsBusy=false;showToast('❌ ההסרה נכשלה, נסה שוב');return;}
   await _sb.storage.from('client-documents').remove([row.path]);
+  _docsRows=_docsRows.filter(r=>r.id!==row.id);
+  _docsBusy=false;
+  showToast('✓ הקובץ הוסר');
   await _applyDocsLock();
 }
 function _approvalLocked(l){return !!(l&&l.status==='pending'&&l.requested_by_client);}
@@ -6084,6 +6098,7 @@ function renderAdvisorLinkSection(){
   el.innerHTML='<div style="display:flex;align-items:center;gap:8px;background:rgba(16,185,129,0.08);border-radius:10px;padding:10px 12px;margin-bottom:8px">'
     +'<span style="font-size:1.1rem">✅</span>'
     +'<div><div style="font-size:0.82rem;font-weight:700;color:var(--green)">מחובר ליועץ פיננסי</div></div></div>'
+    +(_docsRequired(_advisorLink)?'<button class="btn btn-outline btn-sm" onclick="openDocsTask()" style="width:100%;margin-bottom:8px">המסמכים שלי</button>':'')
     +'<button class="btn btn-outline btn-sm" onclick="removeAdvisorLink()" style="width:100%;color:var(--red)">נתק יועץ</button>';
 }
 let _advisorAssets=[];
@@ -6253,7 +6268,7 @@ function _maybeTasksPopup(){
   const auth=document.getElementById('authScreen');
   if(auth&&auth.style.display!=='none'&&getComputedStyle(auth).visibility!=='hidden')return;
   const seen=_advisorSeenSet();
-  const keys=[..._autoTasks().map(t=>'auto:'+t.title),..._advisorTasks.filter(t=>!t.done&&!seen.has(t.id)).map(t=>String(t.id))];
+  const keys=[..._autoTasks().map(t=>'auto:'+t.action),..._advisorTasks.filter(t=>!t.done&&!seen.has(t.id)).map(t=>String(t.id))];
   let shown;
   try{shown=new Set(JSON.parse(localStorage.getItem('budget_tasks_popup')||'[]'));}catch(e){shown=new Set();}
   const fresh=keys.filter(k=>!shown.has(k));
@@ -6275,6 +6290,7 @@ function _markAdvisorItemsSeen(){
 }
 async function _pollAdvisorItems(){
   if(!_cloudUser||_advisorLink?.status!=='active'){_updateTasksBadge();return;}
+  if(_docsRequired(_advisorLink)&&_docsLoadedFor!==_cloudUser.id)await _applyDocsLock();
   await _loadAdvisorTasks();
   const onPage=document.getElementById('page-analytics')?.classList.contains('active');
   if(onPage){renderTasksPage();_markAdvisorItemsSeen();}else _updateTasksBadge();
@@ -6344,6 +6360,7 @@ function renderTasksPage(){
       +'<div class="task-card-status">'+(m.status==='confirmed'?'הפגישה אושרה':m.status==='declined'?'הפגישה לא אושרה':m.requested_by_client?'ממתינה לאישור היועץ':'ממתינה לאישור שלך')+'</div>'
       +'<div class="task-card-title" style="text-decoration:none;color:var(--text)">'+esc(m.notes||'פגישת ייעוץ')+'</div>'
       +'<div class="task-card-due">מועד הפגישה: '+_heDateTime(m.scheduled_at)+'</div>'
+      +(m.status!=='confirmed'&&m.status!=='declined'&&!m.requested_by_client&&new Date(m.scheduled_at).getTime()>=_now?'<div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="meeting-alert-btn confirm" onclick="_respondMeeting(\''+m.id+'\',\'confirmed\')">אשר</button><button type="button" class="meeting-alert-btn decline" onclick="_respondMeeting(\''+m.id+'\',\'declined\')">דחה</button></div>':'')
       +(m.summary?'<div class="meeting-summary"><div class="meeting-summary-label">סיכום הפגישה</div><div class="meeting-summary-body">'+esc(m.summary).replace(/\n/g,'<br>')+'</div></div>':'')
     +'</div>'
   ).join(''):'<div class="budget-tx-empty">אין פגישות מתוזמנות</div>';
@@ -7059,7 +7076,7 @@ function editTx(id){
   const recurEl = document.getElementById('editTxRecurring');
   if(recurEl) recurEl.checked = !!tx.recurring;
   const fixedEl = document.getElementById('editTxFixed');
-  if(fixedEl) fixedEl.checked = tx.fixed !== false;
+  if(fixedEl) fixedEl.checked = isFixed(tx);
   const delBtn = document.getElementById('editTxDeleteBtn');
   delBtn.onclick = () => { deleteTx(id); closeSheet('editTxSheet'); };
   openSheet('editTxSheet');
@@ -8869,7 +8886,7 @@ function saveEditSub(){
   s.cycle=document.getElementById('editSubCycle').value;
   s.category=document.getElementById('editSubCategory').value;
   s.nextDate=nextDate;
-  saveData();closeSheet('editSubSheet');showToast('✓ המנוי עודכן');renderSubscriptions();renderTxPage();
+  saveData();closeSheet('editSubSheet');showToast('✓ המנוי עודכן');refreshAll();
 }
 function addSubscription(){
   const name=document.getElementById('subName').value.trim();
@@ -8887,7 +8904,7 @@ function addSubscription(){
   document.getElementById('subName').value='';document.getElementById('subAmount').value='';
   const prev=document.getElementById('subLogoPreview');if(prev)prev.innerHTML='';
   const _sb2=document.querySelector('#addSubSheet .btn-primary');if(_sb2){_sb2.textContent='✓';_sb2.disabled=true;}
-  setTimeout(()=>{closeSheet('addSubSheet');showToast('✓ המנוי נוסף!');renderSubscriptions();renderTxPage();},220);
+  setTimeout(()=>{closeSheet('addSubSheet');showToast('✓ המנוי נוסף!');refreshAll();},220);
 }
 function deleteSub(id,btn){
   const s=subscriptions.find(sub=>sub.id===id);if(!s)return;
@@ -8897,11 +8914,11 @@ function deleteSub(id,btn){
     const unrecurredIds=[];
     transactions.forEach(t=>{if(t.recurring&&(t.desc||'').toLowerCase()===subName){t.recurring=false;unrecurredIds.push(t.id);}});
     subscriptions=subscriptions.filter(sub=>sub.id!==id);
-    saveData();renderSubscriptions();renderUpcoming();renderTxPage();
+    saveData();refreshAll();renderUpcoming();
     showUndoToast('🗑️ מנוי נמחק',()=>{
       subscriptions.splice(idx,0,backup);
       transactions.forEach(t=>{if(unrecurredIds.includes(t.id))t.recurring=true;});
-      saveData();renderSubscriptions();renderUpcoming();renderTxPage();
+      saveData();refreshAll();renderUpcoming();
     },()=>{});
   };
   const row=btn?btn.closest('.exp-struct-row,.sub-card'):null;
@@ -9104,7 +9121,7 @@ function renderSubscriptions(){
     const soon=s.active&&days!==null&&days<=soonThresh&&days>=0;
     const over=s.active&&days!==null&&days<0;
     const fmtNextDate=s.nextDate?new Date(s.nextDate).toLocaleDateString('he-IL',{day:'numeric',month:'long',year:days>60?'numeric':undefined}):'';
-    const nl=!s.nextDate?'לא הוגדר':over?'⚠️ פג לפני '+Math.abs(days)+' ימים':days===0?'★ היום!':days<=30?'🔔 בעוד '+days+' ימים':days<=365?'📅 בעוד '+Math.round(days/30)+' חודשים · '+fmtNextDate:'📅 '+fmtNextDate;
+    const nl=!s.nextDate?'לא הוגדר':over?'⚠️ פג לפני '+Math.abs(days)+' ימים':days===0?'★ היום!':days<=30?'🔔 בעוד '+days+' ימים':days<=365?'📅 בעוד '+(Math.round(days/30)===1?'חודש':Math.round(days/30)+' חודשים')+' · '+fmtNextDate:'📅 '+fmtNextDate;
     const cycleLen={monthly:30,annual:365,weekly:7}[s.cycle]||30;
     const daysLeft=days!==null?Math.max(0,days):cycleLen;
     const elapsed=Math.max(0,cycleLen-daysLeft);
@@ -9193,8 +9210,8 @@ function deleteLoan(id){
   const backup=loans[idx];
   loans=loans.filter(l=>l.id!==id);
   saveData();
-  renderLoans();renderTxPage();
-  showUndoToast('🗑️ ההלוואה הוסרה',()=>{loans.splice(idx,0,backup);saveData();renderLoans();renderTxPage();},()=>{});
+  refreshAll();
+  showUndoToast('🗑️ ההלוואה הוסרה',()=>{loans.splice(idx,0,backup);saveData();refreshAll();},()=>{});
 }
 function renderOverdraftCard(){
   const el=document.getElementById('overdraftCard');
@@ -9493,7 +9510,7 @@ function saveSplitTx(){
   transactions=transactions.filter(t=>t.id!==_splitTxId);
   const date=origTx.date;
   parts.forEach(p=>{
-    transactions.unshift({id:Date.now()+Math.random(),type:'expense',cat:p.cat,desc:p.desc||origTx.desc||p.cat,amount:p.amt,date,recurring:false,fixed:false});
+    transactions.unshift({id:Date.now()+Math.random(),type:'expense',cat:p.cat,desc:(p.desc!==p.cat&&p.desc)||origTx.desc||p.cat,amount:p.amt,date,recurring:false,fixed:false,...(origTx.note?{note:origTx.note}:{})});
   });
   saveData();refreshAll();
   closeSheet('splitTxSheet');
@@ -9556,7 +9573,7 @@ function parseSmsText(){
     new RegExp(NUM+'\\s*'+CUR,'i'),
   ];
   const merchantPats=[
-    new RegExp('(?:בבית העסק|בבית עסק|בית עסק)[:\\s]+([א-תA-Za-z\\d][א-תA-Za-z\\d\\s\\.\\-\'&]{1,30}?)(?=$|[,·\\|\\n]|\\s+ב-?\\d|\\s+בתאריך)'),
+    new RegExp('(?:בבית העסק|בבית עסק|בית עסק)[:\\s]+([א-תA-Za-z\\d][א-תA-Za-z\\d\\s\\.\\-\'&]{1,30}?)(?=$|[,·\\|\\n]|\\s+ב-?\\d|\\s+בתאריך|\\s+בסך)'),
     new RegExp(CUR+'\\s+ב-?\\s?(?!סך|סכום|תאריך|בית|גובה)([א-תA-Za-z][א-תA-Za-z\\d\\s\\.\\-\'&]{1,30}?)(?=$|[,·\\|\\n]|\\s+ב-?\\d|\\s+בתאריך)'),
     /(?:לטובת|אצל|עבור)\s+([א-תA-Za-z][א-תA-Za-z\d\s\.\-'&]{1,30}?)(?=$|[,·\|\n]|\s+ב-?\d)/,
     /\bב-(?!סך|סכום|תאריך|בית|גובה)([א-תA-Za-z][א-תA-Za-z\d\s\.\-'&]{1,30}?)(?=$|[,·\|\n]|\s+ב-?\d|\s+בתאריך|\s+בסך)/,
@@ -9582,7 +9599,7 @@ function parseSmsText(){
     if(!desc)desc='עסקה '+amount.toFixed(2);
     let date=new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().split('T')[0];
     const dM=line.match(/בתאריך\s*(\d{1,2})[\/\.](\d{1,2})(?:[\/\.](\d{2,4}))?/)
-      ||line.match(/(?:^|\s)(\d{1,2})[\/\.](\d{1,2})(?:[\/\.](\d{2,4}))?(?=\s|$|[,·])/);
+      ||line.match(/(?:^|\s)(?:ב-?)?(\d{1,2})[\/\.](\d{1,2})(?:[\/\.](\d{2,4}))?(?=\s|$|[,·])/);
     if(dM){
       const dd=parseInt(dM[1]),mm=parseInt(dM[2]);
       let yy=dM[3]?parseInt(dM[3]):today.getFullYear();
@@ -9913,11 +9930,11 @@ function generateInsights(){
 
   // Daily average
   const daysElapsed = Math.min(new Date().getDate(), daysInMonth(currentYear,currentMonth));
-  if(daysElapsed>5 && totalExp>0){
+  if(daysElapsed>5 && totalExp>0 && currentMonth===new Date().getMonth() && currentYear===new Date().getFullYear()){
     const daily = Math.round(totalExp/daysElapsed);
     const projected = daily * daysInMonth(currentYear,currentMonth);
     if(income>0 && projected > income*0.9){
-      insights.push({icon:'🔮', type:'warn', text:`בקצב הנוכחי תוציא כ-<span class="insight-highlight">${fmt(projected)}</span> החודש, קרוב לגבול ההכנסה`});
+      insights.push({icon:'🔮', type:'warn', text:`בקצב הנוכחי תוציא כ-<span class="insight-highlight">${fmt(projected)}</span> החודש, ${projected>income?'יותר מההכנסה':'קרוב לגבול ההכנסה'}`});
     }
   }
 
@@ -10406,6 +10423,8 @@ function initBackButton(){
   window.addEventListener('popstate',()=>{
     const topSheetId=[..._openSheets].pop();
     const openOverlay=topSheetId?document.getElementById(topSheetId):document.querySelector('.month-sheet-overlay.open');
+    const docsEl=!openOverlay&&document.getElementById('docsLock');
+    if(docsEl){docsEl.remove();history.pushState({appGuard:true},'');return;}
     if(openOverlay){
       if(openOverlay.id==='monthSheetOverlay') closeMonthSheet(); else closeSheet(openOverlay.id);
       history.pushState({appGuard:true},'');
@@ -11267,7 +11286,7 @@ setTimeout(autoCarryRecurring,500);
     let _updatePending=false;
     let _updateDeferred=false;
     function updateBusy(){
-      return !!document.querySelector?.('.sheet-overlay.open,.month-sheet-overlay.open,#confirmOverlay.show,#promptOverlay.show,.onboard-overlay.open')||!!document.activeElement?.matches?.('input,textarea,select,[contenteditable="true"]');
+      return !!document.querySelector?.('.sheet-overlay.open,.month-sheet-overlay.open,#confirmOverlay.show,#promptOverlay.show,.onboard-overlay.open,#docsLock')||!!document.activeElement?.matches?.('input,textarea,select,[contenteditable="true"]');
     }
     function renderAppUpdate(){
       const banner=document.getElementById('appUpdateBanner');
