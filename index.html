@@ -6012,7 +6012,9 @@ async function _doRequestPendingAdvisor(){
   const ref=_pendingAdvisorRef();
   if(!ref||!_cloudUser||!_sb)return;
   const inv=_pendingInvite();
-  if(_cloudUser.user_metadata?.advisor_ref!==ref&&Date.now()-Date.parse(_cloudUser.created_at)>3600000&&!await confirmSheet({icon:'💬',title:'חיבור ליועץ פיננסי',message:'פתחת קישור של יועץ. שליחת הבקשה תאפשר לו, אחרי שיאשר, לצפות בתקציב שלך ולערוך אותו.',confirmText:'לשלוח בקשה',cancelText:'לא'})){
+  const asks=_cloudUser.user_metadata?.advisor_ref!==ref&&Date.now()-Date.parse(_cloudUser.created_at)>3600000;
+  const linked=asks?(await _sb.from('advisor_clients').select('id').eq('client_id',_cloudUser.id).eq('advisor_id',ref).limit(1)).data?.length:0;
+  if(asks&&!linked&&!await confirmSheet({icon:'💬',title:'חיבור ליועץ פיננסי',message:'פתחת קישור של יועץ. שליחת הבקשה תאפשר לו, אחרי שיאשר, לצפות בתקציב שלך ולערוך אותו.',confirmText:'לשלוח בקשה',cancelText:'לא'})){
     try{localStorage.removeItem('budget_pending_advisor');localStorage.removeItem('budget_pending_invite');}catch(e){}
     return;
   }
@@ -6482,7 +6484,6 @@ document.addEventListener('DOMContentLoaded',function(){
         // hit independent tables — run them concurrently instead of one round-trip
         // at a time. Only _loadFromCloud genuinely depends on _loadHousehold first
         // (it reads _householdOwner via _getDataUserId()).
-        await _requestPendingAdvisor();
         await Promise.all([
           _loadAdvisorStatus().then(_applyAdvisorGate),
           _loadHousehold().then(()=>_loadFromCloud(true)).then(_subscribeHousehold),
@@ -6496,6 +6497,7 @@ document.addEventListener('DOMContentLoaded',function(){
         renderAdvisorLinkSection();
       }
       _authGateResolve(session);
+      if(_cloudUser)_requestPendingAdvisor().then(()=>_loadAdvisorLink()).then(renderAdvisorLinkSection);
     });
   }
 });
