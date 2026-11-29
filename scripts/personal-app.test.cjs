@@ -107,7 +107,7 @@ function cloudContext(onWrite=()=>{}) {
   const row=()=>({user_id:'alice',updated_at:'2026-01-01T00:00:00Z',transactions:reads===1?[{id:'a',u:1}]:[{id:'a',u:1},{id:'b',u:2}]});
   const query={eq:()=>query,select:()=>query,maybeSingle:async()=>{writes++;onWrite(ctx);return {data:writes===1?null:{user_id:'alice'},error:null};}};
   const db={from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>{reads++;return {data:row(),error:null};}})}),update:payload=>{payloads.push(payload);return query;}})};
-  const ctx=functions(['_mergeArrays','_writeBudgetVersion','_doCloudSave'],{
+  const ctx=functions(['_mergeArrays','_settingsBase','_saveSettingsBase','_mergeSettings3','_writeBudgetVersion','_doCloudSave'],{
     _sb:db,_cloudUser:{id:'alice'},_activeMode:'personal',_localAccountReady:true,_canWriteLocalData:()=>true,
     localStorage:storage({budget_local_owner:'alice'}),_modeKey:k=>k,_getDataUserId:()=> 'alice',
     _cloudSaveInFlight:false,_cloudSaveQueued:false,_syncPending:true,_localSaveVersion:0,_syncFailedNotified:false,
@@ -536,7 +536,7 @@ test('cloud name fills an empty local name even when local settings look newer',
   const cloudRow={updated_at:'2026-10-15T07:00:00.000Z',sync_meta:{},settings:{name:'David',partnerName:'',incomeSources:[]}};
   const query={select:()=>query,eq:()=>query,maybeSingle:async()=>({data:cloudRow,error:null})};
   const localStorage=storage({budget_local_owner:'u1',budget_settings_ts:String(Date.parse('2026-10-15T08:00:00.000Z'))});
-  const ctx=functions(['_loadFromCloud'],{localStorage,_cloudUser:{id:'u1'},_sb:{from:()=>query},_localAccountReady:true,_getDataUserId:()=>'u1',_activeMode:'personal',_modeKey:k=>k,_syncMeta:{},_mergeMeta:a=>a,_buildMerged:()=>({}),_applyMerged:()=>false,_advisorAssets:[],_advisorOverdraft:{},userSettings:{name:'',partnerName:'',incomeSources:[]},_seedIncomeHistory:()=>{},_syncCurrentIncome:()=>{},refreshAll:()=>{},_decideOnboarding:()=>{},_syncPending:false,_setSyncState:()=>{},renderCloudSection:()=>{},scheduleCloudSave:()=>{},_householdOwner:null,_doCloudSave:async()=>{},_DEBUG:false});
+  const ctx=functions(['_settingsBase','_saveSettingsBase','_mergeSettings3','_loadFromCloud'],{localStorage,_cloudUser:{id:'u1'},_sb:{from:()=>query},_localAccountReady:true,_getDataUserId:()=>'u1',_activeMode:'personal',_modeKey:k=>k,_syncMeta:{},_mergeMeta:a=>a,_buildMerged:()=>({}),_applyMerged:()=>false,_advisorAssets:[],_advisorOverdraft:{},userSettings:{name:'',partnerName:'',incomeSources:[]},_seedIncomeHistory:()=>{},_syncCurrentIncome:()=>{},refreshAll:()=>{},_decideOnboarding:()=>{},_syncPending:false,_setSyncState:()=>{},renderCloudSection:()=>{},scheduleCloudSave:()=>{},_householdOwner:null,_doCloudSave:async()=>{},_DEBUG:false});
   await ctx._loadFromCloud(true);
   assert.equal(ctx.userSettings.name,'David');
   assert.equal(JSON.parse(localStorage.getItem('budget_settings')).name,'David');
@@ -996,7 +996,7 @@ test('cash flow expansion restores keyboard focus without changing the scroll po
 test('advisor budget settings without a profile name are applied and refresh the client',async()=>{
   const cloudRow={updated_at:'2026-11-04T08:00:00Z',sync_meta:{},settings:{customCats:['תקציב מותאם'],incomeSources:[{name:'שכר',amount:4000}]}};
   const query={select:()=>query,eq:()=>query,maybeSingle:async()=>({data:cloudRow,error:null})};let refreshes=0;
-  const ctx=functions(['_loadFromCloud'],{localStorage:storage({budget_local_owner:'u1'}),_cloudUser:{id:'u1'},_sb:{from:()=>query},_localAccountReady:true,_getDataUserId:()=>'u1',_activeMode:'personal',_modeKey:k=>k,_syncMeta:{},_mergeMeta:a=>a,_buildMerged:()=>({}),_applyMerged:()=>false,userSettings:{},_seedIncomeHistory:()=>{},_syncCurrentIncome:()=>{},refreshAll:()=>{refreshes++;},_decideOnboarding:()=>{},_syncPending:false,_setSyncState:()=>{},renderCloudSection:()=>{},scheduleCloudSave:()=>{},_householdOwner:null,_doCloudSave:async()=>{},_DEBUG:false});
+  const ctx=functions(['_settingsBase','_saveSettingsBase','_mergeSettings3','_loadFromCloud'],{localStorage:storage({budget_local_owner:'u1'}),_cloudUser:{id:'u1'},_sb:{from:()=>query},_localAccountReady:true,_getDataUserId:()=>'u1',_activeMode:'personal',_modeKey:k=>k,_syncMeta:{},_mergeMeta:a=>a,_buildMerged:()=>({}),_applyMerged:()=>false,userSettings:{},_seedIncomeHistory:()=>{},_syncCurrentIncome:()=>{},refreshAll:()=>{refreshes++;},_decideOnboarding:()=>{},_syncPending:false,_setSyncState:()=>{},renderCloudSection:()=>{},scheduleCloudSave:()=>{},_householdOwner:null,_doCloudSave:async()=>{},_DEBUG:false});
   await ctx._loadFromCloud(true);
   assert.deepEqual(Array.from(ctx.userSettings.customCats||[]),['תקציב מותאם']);
   assert.equal(ctx.userSettings.incomeSources[0].amount,4000);
@@ -1717,7 +1717,7 @@ test('a client save with newer local settings keeps the average month the adviso
   const row={user_id:'alice',updated_at:'2026-11-01T00:00:00Z',settings:{name:'דנה',avgMonths}};
   const query={eq:()=>query,select:()=>query,maybeSingle:async()=>({data:{user_id:'alice'},error:null})};
   const db={from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:row,error:null})})}),update:p=>{payloads.push(p);return query;}})};
-  const ctx=functions(['_writeBudgetVersion','_doCloudSave'],{
+  const ctx=functions(['_settingsBase','_saveSettingsBase','_mergeSettings3','_writeBudgetVersion','_doCloudSave'],{
     _sb:db,_cloudUser:{id:'alice'},_activeMode:'personal',_localAccountReady:true,_canWriteLocalData:()=>true,
     localStorage:storage({budget_local_owner:'alice',budget_settings_ts:String(Date.parse('2026-11-02T00:00:00Z'))}),_modeKey:k=>k,_getDataUserId:()=>'alice',
     _cloudSaveInFlight:false,_cloudSaveQueued:false,_syncPending:true,_localSaveVersion:0,_syncFailedNotified:false,
@@ -1749,4 +1749,16 @@ test('two income sources cannot share a name',()=>{
   assert.ok(ctx._incomeDailyError([{name:'משכורת',amount:1}],{name:' משכורת ',amount:2},-1));
   assert.equal(ctx._incomeDailyError([{name:'משכורת',amount:1}],{name:'משכורת',amount:2},0),'');
   assert.equal(ctx._incomeDailyError([{name:'',amount:1}],{name:'',amount:2},-1),'');
+});
+test('settings sync keeps both sides edits, key by key and month by month',()=>{
+  const ctx=functions(['_mergeSettings3'],{_stableStr:v=>JSON.stringify(v)});
+  const base={name:'a',carry:false,incomeHistory:{'2026-11':[{amount:1}]}};
+  const mine={name:'a',carry:true,incomeHistory:{'2026-11':[{amount:1}]}};
+  const theirs={name:'a',carry:false,creditCards:[1],incomeHistory:{'2026-11':[{amount:1}],'2026-12':[{amount:9}]}};
+  const out=ctx._mergeSettings3(base,mine,theirs);
+  assert.equal(out.carry,true);
+  assert.equal(JSON.stringify(out.creditCards),'[1]');
+  assert.equal(out.incomeHistory['2026-12'][0].amount,9);
+  const stale=ctx._mergeSettings3(base,{...base,incomeHistory:{'2026-11':[{amount:1}],'2026-12':[{amount:1}]}},theirs);
+  assert.equal(stale.incomeHistory['2026-12'][0].amount,9);
 });

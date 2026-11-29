@@ -4990,6 +4990,27 @@ function scheduleCloudSave(){
   _cloudSaveTimer = setTimeout(_doCloudSave, 2000);
 }
 function _stableStr(v){if(Array.isArray(v))return '['+v.map(_stableStr).join(',')+']';if(v&&typeof v==='object')return '{'+Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+_stableStr(v[k])).join(',')+'}';return JSON.stringify(v);}
+function _settingsBase(){try{return JSON.parse(localStorage.getItem(_modeKey('budget_settings_base'))||'null');}catch(e){return null;}}
+function _saveSettingsBase(value){localStorage.setItem(_modeKey('budget_settings_base'),JSON.stringify(value));}
+function _mergeSettings3(base,local,cloud){
+  const pick=(was,mine,theirs)=>mine!==undefined&&_stableStr(mine)!==_stableStr(was)?mine:theirs!==undefined?theirs:mine;
+  const out={};
+  for(const key of new Set([...Object.keys(local||{}),...Object.keys(cloud||{})])){
+    if(key==='incomeHistory'||key==='incomeSources')continue;
+    const value=pick(base?.[key],local?.[key],cloud?.[key]);
+    if(value!==undefined)out[key]=value;
+  }
+  if(local?.incomeHistory||cloud?.incomeHistory){
+    const was=base?.incomeHistory||{};
+    const inherited=month=>{const keys=Object.keys(was).filter(k=>k<=month).sort();return keys.length?was[keys[keys.length-1]]:base?.incomeSources;};
+    out.incomeHistory={};
+    for(const month of new Set([...Object.keys(local?.incomeHistory||{}),...Object.keys(cloud?.incomeHistory||{})]))
+      out.incomeHistory[month]=pick(inherited(month),local?.incomeHistory?.[month],cloud?.incomeHistory?.[month]);
+  }
+  const sources=pick(base?.incomeSources,local?.incomeSources,cloud?.incomeSources);
+  if(sources!==undefined)out.incomeSources=sources;
+  return out;
+}
 async function _writeBudgetVersion(payload,previous){
   let query;
   if(previous){
@@ -5020,7 +5041,12 @@ async function _doCloudSave(){
       const merged=_buildMerged(bundle,localBu,cloudMeta&&cloudMeta.bu);
       changed=_applyMerged(merged)||changed;
       const cloudSettings=bundle.settings;
-      if(cloudSettings&&cloudSettings.name!==undefined){
+      const base=_settingsBase();
+      if(base&&cloudSettings&&cloudSettings.name!==undefined){
+        const next=_mergeSettings3(base,userSettings,cloudSettings);
+        if(_stableStr(next)!==_stableStr(userSettings)){userSettings=next;changed=true;_syncCurrentIncome();}
+        localStorage.setItem(_modeKey('budget_settings'),JSON.stringify(userSettings));
+      }else if(cloudSettings&&cloudSettings.name!==undefined){
         const cloudTs=row&&row.updated_at?new Date(row.updated_at).getTime():0;
         const localTs=parseInt(localStorage.getItem(_modeKey('budget_settings_ts'))||'0');
         const cloudNewer=cloudTs>localTs||(!userSettings.name&&!!cloudSettings.name);
@@ -5051,6 +5077,7 @@ async function _doCloudSave(){
       if(conflict){if(attempt===3)throw new Error('sync conflict');continue;}
       if(error)throw error;
       if(_cloudUser?.id!==account||_activeMode!==mode||_getDataUserId()!==uid)return;
+      _saveSettingsBase(isBiz?payload.business.settings:payload.settings);
       if(_localSaveVersion!==savingVersion)_cloudSaveQueued=true;
       break;
     }
@@ -5095,9 +5122,11 @@ async function _loadFromCloud(silent){
       if(cloudSettings&&typeof cloudSettings==='object'&&!Array.isArray(cloudSettings)){
         const cloudTs=data.updated_at?new Date(data.updated_at).getTime():0;
         const localTs=parseInt(localStorage.getItem(_modeKey('budget_settings_ts'))||'0');
-        if(cloudTs>=localTs||(!userSettings.name&&cloudSettings.name)){
+        const base=_settingsBase();
+        if(base||cloudTs>=localTs||(!userSettings.name&&cloudSettings.name)){
           const before=JSON.stringify(userSettings);
-          userSettings={...userSettings,...cloudSettings};
+          userSettings=base?_mergeSettings3(base,userSettings,cloudSettings):{...userSettings,...cloudSettings};
+          _saveSettingsBase(cloudSettings);
           if(!cloudSettings.incomeHistory){delete userSettings.incomeHistory;_seedIncomeHistory();}
           _syncCurrentIncome();
           changed=changed||before!==JSON.stringify(userSettings);

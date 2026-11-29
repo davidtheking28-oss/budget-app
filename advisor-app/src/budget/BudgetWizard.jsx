@@ -330,19 +330,22 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
       const nextBudgets = { ...(cur.budgets || {}) };
       Object.keys(categoryRenames).forEach(name => { delete nextBudgets[name]; });
       const knownNames = new Set([...baseline.fixed, ...baseline.variable].map(row => row[0]));
-      const mergedFixed = mergeFixedRows(cur.fixed_expenses, cleanFixed, categoryRenames, knownNames);
-      Object.keys(nextBudgets).forEach(c => { if (!FIXED_CATS.includes(c) && knownNames.has(c)) delete nextBudgets[c]; });
+      const openedWith = new Map([...baseline.fixed, ...baseline.variable]);
+      const untouched = new Set([...fixed, ...variable].filter(row => openedWith.get(row.name) === String(row.amount ?? '')).map(row => row.name.trim()));
+      const mergedFixed = mergeFixedRows(cur.fixed_expenses, cleanFixed, categoryRenames, knownNames, untouched);
+      const keptNames = new Set(cleanVar.map(row => row.name.trim()));
+      Object.keys(nextBudgets).forEach(c => { if (!FIXED_CATS.includes(c) && knownNames.has(c) && !untouched.has(c) && !keptNames.has(c)) delete nextBudgets[c]; });
       // keep the Budget tab's per-category budgets in sync with this fixed-expenses list,
       // so the two screens don't show different numbers for the same fixed category
       (cur.fixed_expenses || []).forEach(f => { if (!mergedFixed.some(r => r.id === f.id)) delete nextBudgets[f.id]; });
-      cleanFixed.forEach(r => { nextBudgets[r.id] = r.amount; });
-      cleanVar.forEach(r => { nextBudgets[r.name.trim()] = parseFloat(r.amount); });
+      mergedFixed.forEach(r => { nextBudgets[r.id] = r.amount; });
+      cleanVar.filter(r => !untouched.has(r.name.trim())).forEach(r => { nextBudgets[r.name.trim()] = parseFloat(r.amount); });
       return {
         settings: {
           ...(cur.settings || {}),
           customCats: [...new Set([...(cur.settings?.customCats || []).map(name => categoryRenames[name] || name), ...cleanVar.map(row => row.name.trim()).filter(name => !budgetCatsFor(mode).includes(name))])],
           customFixedCats: [...new Set([...(cur.settings?.customFixedCats || []).map(name => categoryRenames[name] || name), ...cleanFixed.map(row => row.id).filter(name => !FIXED_CATS.includes(name))])],
-          ...(incomeChanged || !automatic || cleanIncomes.length ? incomeSourcePatch(cur.settings, cleanIncomes, year, month) : {})
+          ...(incomeChanged ? incomeSourcePatch(cur.settings, cleanIncomes, year, month) : {})
         },
         fixed_expenses: mergedFixed,
         budgets: nextBudgets,

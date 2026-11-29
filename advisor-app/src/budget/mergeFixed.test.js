@@ -18,3 +18,15 @@ describe('saving the wizard keeps what the form does not edit', () => {
     expect(mergeFixedRows(current, [], {}, new Set(['דיור']))).toEqual([{ id: 'חדש', amount: 50 }]);
   });
 });
+
+describe('rows the advisor did not touch follow the client', () => {
+  const known = new Set(['דיור', 'ארנונה', 'מים']);
+
+  it('keeps the amount the client changed meanwhile', () => {
+    expect(mergeFixedRows([{ id: 'דיור', amount: 4500 }], [{ id: 'דיור', amount: 4000 }], {}, known, new Set(['דיור']))).toEqual([{ id: 'דיור', amount: 4500 }]);
+  });
+
+  it('keeps a row the client filled and drops one the client removed', () => {
+    expect(mergeFixedRows([{ id: 'מים', amount: 80 }], [{ id: 'ארנונה', amount: 600 }], {}, known, new Set(['ארנונה', 'מים']))).toEqual([{ id: 'מים', amount: 80 }]);
+  });
+});
