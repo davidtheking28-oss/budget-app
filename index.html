@@ -5505,6 +5505,7 @@ function _docsMonthLabel(mo){const [y,m]=mo.split('-');return DOCS_MONTHS_HE[+m-
 let _docsRows=[];
 let _docsBusy=false;
 let _docsMissingCount=0;
+let _docsMissingNames='';
 async function _applyDocsLock(){
   const need=!!_cloudUser&&_docsRequired(_advisorLink);
   const el=document.getElementById('docsLock');
@@ -5518,7 +5519,9 @@ async function _applyDocsLock(){
   if(error){return;}
   _docsRows=data||[];
   const months=_docsMonths(_advisorLink.created_at);
-  _docsMissingCount=_docsMissing(_docsRows,months).length;
+  const missing=_docsMissing(_docsRows,months);
+  _docsMissingCount=missing.length;
+  _docsMissingNames=months.filter(mo=>missing.some(k=>k.endsWith('|'+mo))).map(_docsMonthLabel).join(', ');
   if(el){if(_docsMissingCount)_renderDocsLock(el,months);else el.remove();}
   renderTasksPage();_updateTasksBadge();
 }
@@ -5536,7 +5539,7 @@ function openDocsTask(){
 function _autoTasks(){
   const out=[];
   if(_agreementRequired)out.push({title:'לחתום על הסכם ההתקשרות',action:'openAgreementTask()',button:'לחתימה'});
-  if(_docsMissingCount>0)out.push({title:'להעלות דפי עו"ש ופירוט חיובי אשראי עבור שלושת החודשים האחרונים',action:'openDocsTask()',button:'להעלאת מסמכים'});
+  if(_docsMissingCount>0)out.push({title:'להעלות דפי עו"ש ופירוט חיובי אשראי עבור '+_docsMissingNames,action:'openDocsTask()',button:'להעלאת מסמכים'});
   return out;
 }
 function _renderDocsLock(el,months){

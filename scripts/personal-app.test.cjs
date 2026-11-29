@@ -1372,7 +1372,7 @@ test('signature gate offers an unchecked copy-by-email box and asks for the copy
   assert.ok(gate.includes("_requestAgreementCopy(copyWanted)"));
 });
 test('unsigned agreement and missing documents become automatic client tasks',()=>{
-  const ctx=functions(['_autoTasks'],{_agreementRequired:false,_docsMissingCount:0});
+  const ctx=functions(['_autoTasks'],{_agreementRequired:false,_docsMissingCount:0,_docsMissingNames:'x'});
   assert.equal(ctx._autoTasks().length,0);
   ctx._agreementRequired=true;
   assert.equal(JSON.stringify(ctx._autoTasks().map(t=>t.action)),JSON.stringify(['openAgreementTask()']));
