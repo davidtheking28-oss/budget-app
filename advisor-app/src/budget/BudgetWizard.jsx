@@ -4,7 +4,9 @@ import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } fro
 import { Chart as ChartJS, BarElement, CategoryScale, LinearScale, Tooltip } from 'chart.js';
 import { Bar } from 'react-chartjs-2';
 import { FIXED_CATS, CHART_PALETTE, chartTheme, fixedCatsFor, expenseCatsFor, budgetCatsFor } from '../categories.js';
-import { getMonthTx } from './monthUtils.js';
+import { getMonthTx, MONTH_NAMES } from './monthUtils.js';
+import { avgMonthFromPlan, avgMonthTotals } from './avgMonth.js';
+import AvgMonthEditor from './AvgMonthEditor.jsx';
 import { monthKeyOf, incomeSourcesFor, incomeActualsBySource, budgetActuals, averageMonthSummary, renameExpenseCategories, incomeSourcePatch } from './budgetMath.js';
 import { getCategoryIcon } from '../categoryIcons.jsx';
 import Button from '../components/Button.jsx';
@@ -188,14 +190,19 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
   });
   const periodMul = flowPeriod === 'year' ? 12 : 1;
   const avg = useMemo(() => averageMonthSummary(data), [data]);
-  const actualCard = flowPeriod === 'avg' && avg
+  const avgSnap = data?.settings?.avgMonth?.rows ? data.settings.avgMonth : null;
+  const avgSnapTotals = avgSnap ? avgMonthTotals(avgSnap) : null;
+  const avgSnapFrom = avgSnap?.from ? MONTH_NAMES[Number(avgSnap.from.slice(5, 7)) - 1] + ' ' + avgSnap.from.slice(0, 4) : '';
+  const actualCard = flowPeriod === 'avg' && avgSnapTotals
+    ? { sub: 'הועתק מהתקציב של ' + avgSnapFrom + ' · אפשר לשנות ולהוריד שורות', income: avgSnapTotals.income, expenses: avgSnapTotals.fixed + avgSnapTotals.variable, flow: avgSnapTotals.flow, savings: avgSnapTotals.savings, fixed: avgSnapTotals.fixed, variable: avgSnapTotals.variable }
+    : flowPeriod === 'avg' && avg
     ? { sub: avg.mappedFixed ? 'קבועות מהמיפוי ומהמחשבונים · יתר התנועות בממוצע בפועל' : `ממוצע חודשי על פני ${avg.months === 1 ? 'חודש אחד' : `${avg.months} חודשים`}`, income: avg.income, expenses: avg.fixed + avg.variable, flow: avg.income - avg.fixed - avg.variable, savings: avg.savings, fixed: avg.fixed, variable: avg.variable }
     : { sub: 'מה קרה בפועל', income: totalIncomeActual, expenses: totalFixedActual + totalVarActual, flow: actualFlow, savings: actualSavings, fixed: totalFixedActual, variable: totalVarActual };
   const planCategories = [...fixed.filter(r => !isSavingsRow(r)), ...variable].map(r => ({ label: r.name, value: parseFloat(r.amount) || 0 }));
   const actualCategories = [...Object.entries(fixedActualFinal), ...Object.entries(variableActual)].map(([label, value]) => ({ label, value }));
   const summaryCards = [
     { key: 'plan', title: 'תכנון', sub: 'מה תוכנן לחודש הזה', income: totalIncome, expenses: totalFixed + totalVar, flow: left, flowNoSavings: left + plannedSavings, breakdown: breakdownOf(totalFixed, totalVar, left), categories: planCategories },
-    { key: 'actual', title: flowPeriod === 'avg' ? 'חודש ממוצע' : 'ביצוע', sub: actualCard.sub, income: actualCard.income, expenses: actualCard.expenses, flow: actualCard.flow, flowNoSavings: actualCard.flow + actualCard.savings, breakdown: breakdownOf(actualCard.fixed, actualCard.variable, actualCard.flow), categories: flowPeriod === 'avg' ? null : actualCategories }
+    { key: 'actual', title: flowPeriod === 'avg' ? 'חודש ממוצע' : 'ביצוע', sub: actualCard.sub, income: actualCard.income, expenses: actualCard.expenses, flow: actualCard.flow, flowNoSavings: actualCard.flow + actualCard.savings, breakdown: breakdownOf(actualCard.fixed, actualCard.variable, actualCard.flow), categories: flowPeriod === 'avg' ? (avgSnap ? avgSnap.rows.filter(r => r.kind !== 'income' && !r.savings).map(r => ({ label: r.name, value: r.amount })) : null) : actualCategories }
   ];
   const [years, setYears] = useState(5);
   const [breakdownBy, setBreakdownBy] = useState('type');
@@ -343,6 +350,20 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
     });
     if (!automatic) toast('התקציב נשמר ועבר לאפליקציה של הלקוח', 'success');
     return true;
+  }
+
+  async function copyToAvgMonth() {
+    if (avgSnap && !window.confirm('להחליף את החודש הממוצע שכבר הועתק בתקציב הנוכחי?')) return;
+    const snapshot = avgMonthFromPlan(incomes, fixed, variable, monthKeyOf(year, month));
+    const ok = await save(cur => ({ settings: { ...(cur.settings || {}), avgMonth: snapshot } }));
+    if (ok !== false) toast('התקציב הועתק לחודש הממוצע. אפשר להוריד ממנו שורות.', 'success');
+  }
+  function saveAvgRows(rows) {
+    save(cur => ({ settings: { ...(cur.settings || {}), avgMonth: { ...cur.settings?.avgMonth, rows } } }));
+  }
+  async function resetAvgMonth() {
+    if (!window.confirm('לחזור לחודש הממוצע שמחושב מהתנועות? העותק של התקציב יימחק.')) return;
+    await save(cur => ({ settings: { ...(cur.settings || {}), avgMonth: null } }));
   }
 
   function requestSave(automatic = false) {
@@ -655,6 +676,7 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
                 <div className={styles.sumCard} key={c.key}>
                   <div className={styles.sumTitle}>{c.title}</div>
                   <div className={styles.sumSub}>{c.sub}</div>
+                  {flowPeriod === 'avg' && c.key === 'plan' && <Button variant="ghost" onClick={copyToAvgMonth}>{avgSnap ? 'העתק שוב לחודש הממוצע' : 'העתק לחודש הממוצע'}</Button>}
                   <div className={styles.summaryChart} role="img" aria-label={`${c.title}: הכנסות ${fmt(c.income * periodMul)}, הוצאות ${fmt(c.expenses * periodMul)}`}>
                     <Bar aria-hidden="true" data={chartDataOf(c.income * periodMul, c.expenses * periodMul)} plugins={[topLabels]} options={summaryChartOptions} />
                   </div>
@@ -710,6 +732,7 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
               ))}
             </div>
 
+            {flowPeriod === 'avg' && avgSnap && <AvgMonthEditor snapshot={avgSnap} onChange={saveAvgRows} onReset={resetAvgMonth} />}
             <div className={styles.summaryNote}>השמירה תעדכן את התקציב, ההוצאות הקבועות ומקורות ההכנסה באפליקציה של הלקוח.</div>
           </div>
 
