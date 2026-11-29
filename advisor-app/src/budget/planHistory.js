@@ -1,0 +1,149 @@
+import { loanAt } from './loanMath.js';
+import { mk, currentInstallments, isLoanEnded } from './monthUtils.js';
+
+const START = '0000-00';
+
+const round = value => Math.round(value * 100) / 100;
+
+export function valueAt(series, key) {
+  const keys = Object.keys(series || {}).filter(k => k <= key).sort();
+  return keys.length ? Number(series[keys[keys.length - 1]]) || 0 : 0;
+}
+
+export function liveAmounts(data) {
+  return {
+    fixed: Object.fromEntries((data?.fixed_expenses || []).map(row => [row.id, Number(row.amount) || 0])),
+    budgets: Object.fromEntries(Object.entries(data?.budgets || {}).map(([cat, amount]) => [cat, Number(amount) || 0])),
+    savings: Object.fromEntries((data?.fixed_expenses || []).filter(row => row.savings).map(row => [row.id, true]))
+  };
+}
+
+export function recordPlan(history, live, key) {
+  const out = {};
+  for (const kind of ['fixed', 'budgets']) {
+    const series = { ...(history?.[kind] || {}) };
+    for (const cat of new Set([...Object.keys(series), ...Object.keys(live[kind])])) {
+      const value = live[kind][cat] || 0;
+      if (!history) { series[cat] = { [START]: value }; continue; }
+      const own = series[cat] || { [START]: 0 };
+      series[cat] = valueAt(own, key) === value ? own : { ...own, [key]: value };
+    }
+    out[kind] = series;
+  }
+  const savings = { ...history?.savings, ...live.savings };
+  if (Object.keys(savings).length) out.savings = savings;
+  return out;
+}
+
+const nextKey = key => { const [y, m] = key.split('-').map(Number); return mk(m === 12 ? y + 1 : y, m === 12 ? 0 : m); };
+
+export function editPlanMonth(history, data, kind, cat, month, value, today = new Date()) {
+  const current = mk(today.getFullYear(), today.getMonth());
+  const out = recordPlan(history, liveAmounts(data), current);
+  const series = { ...(out[kind][cat] || { [START]: 0 }) };
+  if (month < current) {
+    const after = nextKey(month);
+    if (!(after in series)) series[after] = valueAt(series, after);
+  }
+  series[month] = value;
+  return { ...out, [kind]: { ...out[kind], [cat]: series } };
+}
+
+function applySeries(data, history, pick) {
+  const rows = new Map((data.fixed_expenses || []).map(row => [row.id, row]));
+  const budgets = { ...(data.budgets || {}) };
+  for (const [cat, series] of Object.entries(history?.fixed || {})) {
+    const amount = pick(series);
+    if (amount === null) continue;
+    const row = rows.get(cat);
+    if (amount > 0 || row?.savings) rows.set(cat, { ...row, id: cat, amount, ...(history.savings?.[cat] ? { savings: true } : {}) });
+    else rows.delete(cat);
+  }
+  for (const [cat, series] of Object.entries(history?.budgets || {})) {
+    const amount = pick(series);
+    if (amount === null) continue;
+    if (amount > 0) budgets[cat] = amount;
+    else delete budgets[cat];
+  }
+  return { fixed_expenses: [...rows.values()], budgets };
+}
+
+const SOURCE_AMOUNT = {
+  loans: (data, key) => (data.loans || []).filter(row => !row.closed && !row.hidden && !isLoanEnded(row, key))
+    .reduce((sum, row) => sum + loanAt(row, key).monthly, 0),
+  payments: (data, key) => (data.payments || []).filter(row => !row.closed && !row.hidden && Number(row.total) > 0 && currentInstallments(row, Number(row.total), key) < Number(row.total))
+    .reduce((sum, row) => sum + (Number(row.amount) || 0), 0)
+};
+
+export function planView(data, year, month, today = new Date()) {
+  if (!data) return data;
+  const current = mk(today.getFullYear(), today.getMonth());
+  const key = mk(year, month);
+  if (key === current) { const rolled = rollPlan(data, today); return rolled ? { ...data, ...rolled } : data; }
+  const history = data.settings?.planHistory;
+  if (key < current) return history ? { ...data, ...applySeries(data, history, series => valueAt(series, key)) } : data;
+  const planned = applySeries(data, history, series => Object.keys(series).some(k => k > current && k <= key) ? valueAt(series, key) : null);
+  const fixed = planned.fixed_expenses.flatMap(row => {
+    if (!SOURCE_AMOUNT[row.linkedSource]) return [row];
+    const amount = round(SOURCE_AMOUNT[row.linkedSource](data, key));
+    if (amount > 0) { planned.budgets[row.id] = amount; return [{ ...row, amount }]; }
+    delete planned.budgets[row.id];
+    return [];
+  });
+  return { ...data, fixed_expenses: fixed, budgets: planned.budgets };
+}
+
+export function renamePlanHistory(history, renames) {
+  return Object.fromEntries(Object.entries(history).map(([kind, entries]) => [kind, Object.fromEntries(Object.entries(entries).map(([cat, series]) => [Object.hasOwn(renames, cat) ? renames[cat] : cat, series]))]));
+}
+
+export function monthEdits(rows, opened, kind) {
+  const names = new Set(rows.map(row => row.name.trim()));
+  return [
+    ...rows.filter(row => row.name.trim() && !row.linked && (opened.get(row.name) ?? '') !== String(row.amount ?? '')).map(row => ({ kind, cat: row.name.trim(), value: Number(row.amount) || 0 })),
+    ...[...opened.keys()].filter(name => name.trim() && !names.has(name.trim())).map(cat => ({ kind, cat, value: 0 }))
+  ];
+}
+
+export function editPlanMonths(data, edits, month, today = new Date()) {
+  const current = mk(today.getFullYear(), today.getMonth());
+  const history = edits.reduce((out, { kind, cat, value }) => {
+    const base = { ...data, settings: { ...data.settings, planHistory: out } };
+    const next = editPlanMonth(out, base, 'budgets', cat, month, value, today);
+    return kind === 'fixed' ? editPlanMonth(next, base, 'fixed', cat, month, value, today) : next;
+  }, data.settings?.planHistory);
+  return history ? { planHistory: history, planApplied: current } : {};
+}
+
+export function rollPlan(data, today = new Date()) {
+  const current = mk(today.getFullYear(), today.getMonth());
+  const history = data?.settings?.planHistory;
+  const applied = data?.settings?.planApplied || current;
+  if (!history || applied >= current) return null;
+  let planHistory = history;
+  for (let month = nextKey(applied); month < current; month = nextKey(month)) {
+    for (const row of data.fixed_expenses || []) {
+      if (!SOURCE_AMOUNT[row.linkedSource]) continue;
+      const amount = round(SOURCE_AMOUNT[row.linkedSource](data, month));
+      for (const kind of ['fixed', 'budgets']) {
+        const series = planHistory[kind]?.[row.id] || { [START]: Number(row.amount) || 0 };
+        if (valueAt(series, month) !== amount) planHistory = { ...planHistory, [kind]: { ...planHistory[kind], [row.id]: { ...series, [month]: amount } } };
+      }
+    }
+  }
+  return {
+    ...applySeries(data, history, series => Object.keys(series).some(k => k > applied && k <= current) ? valueAt(series, current) : null),
+    settings: { ...data.settings, planHistory, planApplied: current }
+  };
+}
+
+export function withPlan(base, patch, today = new Date()) {
+  const current = mk(today.getFullYear(), today.getMonth());
+  const rolled = rollPlan(base, today);
+  const start = { ...base, ...rolled };
+  const full = { ...rolled, ...patch, ...(rolled && patch.settings ? { settings: { ...rolled.settings, ...patch.settings } } : {}) };
+  if (!full.budgets && !full.fixed_expenses && !full.settings?.planHistory) return full;
+  const settings = { ...start.settings, ...full.settings };
+  const history = recordPlan(recordPlan(settings.planHistory, liveAmounts(start), current), liveAmounts({ ...start, ...full }), current);
+  return { ...full, settings: { ...settings, planHistory: history, planApplied: current } };
+}

@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { useClientBudget } from './useClientBudget.js';
 import { monthSummary } from './budgetMath.js';
+import { isLoanEnded, loansNow } from './monthUtils.js';
 import Skeleton from '../components/Skeleton.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import styles from './Mortgage.module.css';
@@ -75,7 +76,7 @@ export default function Mortgage({ clientUserId, advisorId, year, month }) {
   const scenario = data.mortgage_scenario || {};
   const patch = change => save({ mortgage_scenario: { ...scenario, ...change } });
 
-  const loansMonthly = (data.loans || []).filter(l => !l.closed && !l.hidden).reduce((s, l) => s + num(l.monthly), 0);
+  const loansMonthly = loansNow((data.loans || []).filter(l => !l.closed && !l.hidden && !isLoanEnded(l))).reduce((s, l) => s + num(l.monthly), 0);
   const income = scenario.income !== undefined && scenario.income !== '' ? num(scenario.income) : monthSummary(data, year, month).income;
 
   const elapsed = monthsBetween(scenario.asOf, year, month);

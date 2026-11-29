@@ -1,31 +1,32 @@
 import { fixedCatsFor } from '../categories.js';
 import { getMonthTx } from './monthUtils.js';
+import { planView } from './planHistory.js';
 
 // Mirrors _budgetCarry in the client app (index.html): when the client has budget rollover
 // enabled, an unused surplus carries into the next month and compounds, and the carry is
 // computed off the previous month's EFFECTIVE limit so an overspend isn't charged twice.
 // Without this the advisor flags "over budget" on clients who are actually within limit.
 export function budgetCarry(data, cat, year, month) {
-  const budgets = data?.budgets || {};
-  if (!data?.settings?.budgetRollover || !budgets[cat]) return 0;
+  const limitIn = (y, m) => Number(planView(data, y, m)?.budgets?.[cat]) || 0;
+  if (!data?.settings?.budgetRollover || !limitIn(year, month)) return 0;
   const prior = [];
   let m = month, y = year;
   for (let i = 0; i < 24; i++) {
     if (m === 0) { m = 11; y--; } else { m--; }
     const mTx = getMonthTx(data?.transactions, y, m);
     if (!mTx.length) break;
-    prior.unshift(mTx);
+    prior.unshift({ mTx, limit: limitIn(y, m) });
   }
   let carry = 0;
-  prior.forEach(mTx => {
+  prior.forEach(({ mTx, limit }) => {
     const spent = mTx.filter(t => t.type === 'expense' && t.cat === cat).reduce((s, t) => s + t.amount, 0);
-    carry = Math.max(0, budgets[cat] + carry) - spent;
+    carry = limit ? Math.max(0, limit + carry) - spent : 0;
   });
   return carry;
 }
 
 export function effectiveLimit(data, cat, year, month) {
-  const base = (data?.budgets || {})[cat];
+  const base = planView(data, year, month)?.budgets?.[cat];
   if (!base) return 0;
   return Math.max(0, base + budgetCarry(data, cat, year, month));
 }
@@ -75,7 +76,7 @@ export function monthSummary(data, year, month) {
   const isCurrent = year === now.getFullYear() && month === now.getMonth();
   const { income } = !isCurrent && !monthTx.length ? { income: 0 } : effectiveIncome(monthTx, incomeSourcesFor(data?.settings, year, month));
   const expense = monthTx.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
-  const budgets = data?.budgets || {};
+  const budgets = planView(data, year, month)?.budgets || {};
   const spentByCat = {};
   monthTx.filter(t => t.type === 'expense').forEach(t => {
     spentByCat[t.cat] = (spentByCat[t.cat] || 0) + t.amount;

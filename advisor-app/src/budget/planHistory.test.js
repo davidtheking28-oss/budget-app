@@ -1,0 +1,116 @@
+import { describe, it, expect } from 'vitest';
+import { recordPlan, planView, rollPlan, editPlanMonth, liveAmounts, withPlan, monthEdits, editPlanMonths, renamePlanHistory } from './planHistory.js';
+
+const today = new Date(2026, 10, 29);
+const data = (extra = {}) => ({ budgets: { food: 2000 }, fixed_expenses: [{ id: 'rent', amount: 3000 }], settings: {}, ...extra });
+const history = (before, after) => recordPlan(recordPlan(undefined, liveAmounts(before), '2026-11'), liveAmounts(after), '2026-12');
+
+describe('recordPlan', () => {
+  it('freezes earlier months when a later month changes', () => {
+    const after = data({ budgets: { food: 1500 }, settings: { planHistory: history(data(), data({ budgets: { food: 1500 } })) } });
+    expect(planView(after, 2026, 10, new Date(2026, 11, 1)).budgets.food).toBe(2000);
+    expect(planView(after, 2026, 11, new Date(2026, 11, 1)).budgets.food).toBe(1500);
+  });
+  it('keeps a deleted row in earlier months and hides it later', () => {
+    const next = data({ fixed_expenses: [] });
+    const after = { ...next, settings: { planHistory: history(data(), next) } };
+    expect(planView(after, 2026, 10, new Date(2026, 11, 1)).fixed_expenses).toEqual([{ id: 'rent', amount: 3000 }]);
+    expect(planView(after, 2026, 11, new Date(2026, 11, 1)).fixed_expenses).toEqual([]);
+  });
+  it('does not show a new category in earlier months', () => {
+    const next = data({ budgets: { food: 2000, pets: 100 } });
+    const after = { ...next, settings: { planHistory: history(data(), next) } };
+    expect(planView(after, 2026, 10, new Date(2026, 11, 1)).budgets.pets).toBeUndefined();
+  });
+});
+
+describe('editPlanMonth', () => {
+  it('applies a future edit from that month onward only', () => {
+    const planHistory = editPlanMonth(undefined, data(), 'budgets', 'food', '2026-12', 1500, today);
+    const next = data({ settings: { planHistory } });
+    expect(planView(next, 2026, 10, today).budgets.food).toBe(2000);
+    expect(planView(next, 2026, 11, today).budgets.food).toBe(1500);
+    expect(planView(next, 2027, 0, today).budgets.food).toBe(1500);
+  });
+  it('corrects a past month without touching the months after it', () => {
+    const planHistory = editPlanMonth(undefined, data(), 'budgets', 'food', '2026-09', 900, today);
+    const next = data({ settings: { planHistory } });
+    expect(planView(next, 2026, 8, today).budgets.food).toBe(900);
+    expect(planView(next, 2026, 9, today).budgets.food).toBe(2000);
+    expect(planView(next, 2026, 7, today).budgets.food).toBe(2000);
+  });
+});
+
+describe('rollPlan', () => {
+  it('moves a due future amount into the live budget once', () => {
+    const planHistory = editPlanMonth(undefined, data(), 'budgets', 'food', '2026-12', 1500, today);
+    const start = data({ settings: { planHistory, planApplied: '2026-11' } });
+    expect(rollPlan(start, today)).toBe(null);
+    const patch = rollPlan(start, new Date(2026, 11, 1));
+    expect(patch.budgets.food).toBe(1500);
+    expect(patch.settings.planApplied).toBe('2026-12');
+    expect(rollPlan({ ...start, ...patch }, new Date(2026, 11, 2))).toBe(null);
+  });
+});
+
+describe('withPlan', () => {
+  it('seeds the old values before the first change and records the new ones', () => {
+    const patch = withPlan(data(), { budgets: { food: 1500 } }, new Date(2026, 11, 5));
+    expect(patch.settings.planHistory.budgets.food).toEqual({ '0000-00': 2000, '2026-12': 1500 });
+    expect(patch.settings.planApplied).toBe('2026-12');
+  });
+  it('leaves settings alone for a save that cannot change the plan', () => {
+    expect(withPlan(data(), { goals: [] }, today)).toEqual({ goals: [] });
+  });
+});
+
+describe('rollPlan after a skipped month', () => {
+  it('keeps the loan payment of a month nobody opened', () => {
+    const name = 'החזר הלוואות + חיוב קבוע';
+    const start = {
+      budgets: { [name]: 2000 }, fixed_expenses: [{ id: name, amount: 2000, linkedSource: 'loans' }],
+      loans: [{ id: 'l', monthly: 2000, remaining: 9000, asOf: '2026-11-10', schedule: { '2026-12': 1500, '2027-01': 1000 } }],
+      settings: { planApplied: '2026-11', planHistory: { fixed: { [name]: { '0000-00': 2000 } }, budgets: { [name]: { '0000-00': 2000 } } } }
+    };
+    const patch = rollPlan(start, new Date(2027, 0, 3));
+    expect(patch.settings.planHistory.fixed[name]['2026-12']).toBe(1500);
+    expect(patch.settings.planHistory.budgets[name]['2026-12']).toBe(1500);
+  });
+});
+
+describe('month edits from the wizard', () => {
+  it('collects changed, added and removed rows only', () => {
+    const opened = new Map([['food', '2000'], ['fuel', '300'], ['gym', '90']]);
+    const rows = [{ name: 'food', amount: '1500' }, { name: 'fuel', amount: '300' }, { name: 'pets', amount: '50' }];
+    expect(monthEdits(rows, opened, 'budgets')).toEqual([
+      { kind: 'budgets', cat: 'food', value: 1500 }, { kind: 'budgets', cat: 'pets', value: 50 }, { kind: 'budgets', cat: 'gym', value: 0 }
+    ]);
+  });
+  it('writes a fixed row to both the plan and the budget of that month onward', () => {
+    const settings = editPlanMonths(data(), [{ kind: 'fixed', cat: 'rent', value: 3200 }], '2026-12', today);
+    const next = data({ settings });
+    expect(planView(next, 2026, 10, today).fixed_expenses[0].amount).toBe(3000);
+    expect(planView(next, 2026, 11, today).fixed_expenses[0].amount).toBe(3200);
+    expect(planView(next, 2026, 11, today).budgets.rent).toBe(3200);
+  });
+});
+
+describe('renamePlanHistory', () => {
+  it('moves the earlier months of a renamed category to its new name', () => {
+    const renamed = renamePlanHistory({ fixed: { rent: { '0000-00': 3000 } }, budgets: { food: { '0000-00': 2000 } } }, { food: 'groceries' });
+    expect(renamed).toEqual({ fixed: { rent: { '0000-00': 3000 } }, budgets: { groceries: { '0000-00': 2000 } } });
+  });
+});
+
+describe('planView loans', () => {
+  const loans = [{ id: 'l', monthly: 2000, remaining: 4000, asOf: '2026-11-10', schedule: { '2026-12': 1500 } }];
+  const name = 'החזר הלוואות + חיוב קבוע';
+  const start = { budgets: { [name]: 2000 }, fixed_expenses: [{ id: name, amount: 2000, linkedSource: 'loans' }], loans, settings: {} };
+  const amount = (y, m) => planView(start, y, m, today).fixed_expenses.find(row => row.id === name)?.amount;
+  it('projects each future month from the loan schedule and balance', () => {
+    expect(amount(2026, 10)).toBe(2000);
+    expect(amount(2026, 11)).toBe(1500);
+    expect(amount(2027, 1)).toBe(1000);
+    expect(amount(2027, 2)).toBeUndefined();
+  });
+});

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../supabaseClient.js';
 import { monthSummary, effectiveLimit } from './budgetMath.js';
+import { planView } from './planHistory.js';
 import { catLabel } from '../categories.js';
 import { computeInsights } from './insights.js';
 import { initials } from '../clientIdentity.js';
@@ -44,7 +45,8 @@ export default function SharedReport({ token }) {
   const { year, month, client_email: email, advisor_display_name: advisorName, advisor_logo_url: logoUrl, advisor_brand_color: brandColor, data } = payload;
   const summary = monthSummary(data, year, month);
   const insights = computeInsights(data, year, month);
-  const cats = Object.keys(data.budgets || {}).filter(c => data.budgets[c]).sort();
+  const budgets = planView(data, year, month).budgets || {};
+  const cats = Object.keys(budgets).filter(c => budgets[c]).sort();
 
   return (
     <div className={styles.page} dir="rtl" style={brandStyle(brandColor)}>

@@ -4,11 +4,13 @@ import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } fro
 import { Chart as ChartJS, BarElement, CategoryScale, LinearScale, Tooltip } from 'chart.js';
 import { Bar } from 'react-chartjs-2';
 import { FIXED_CATS, CHART_PALETTE, chartTheme, fixedCatsFor, expenseCatsFor, budgetCatsFor } from '../categories.js';
-import { getMonthTx, MONTH_NAMES } from './monthUtils.js';
+import { getMonthTx, MONTH_NAMES, isLoanEnded } from './monthUtils.js';
 import { avgMonthFromPlan, avgMonthTotals, avgMonthFor, withAvgMonth } from './avgMonth.js';
 import AvgMonthEditor from './AvgMonthEditor.jsx';
 import { mergeFixedRows } from './mergeFixed.js';
 import { linkedItems } from './linkedItems.js';
+import { monthEdits, editPlanMonths, renamePlanHistory } from './planHistory.js';
+import { loanAt, scheduleLoanMonthly } from './loanMath.js';
 import { monthKeyOf, incomeSourcesFor, incomeActualsBySource, budgetActuals, averageMonthSummary, renameExpenseCategories, incomeSourcePatch } from './budgetMath.js';
 import { getCategoryIcon } from '../categoryIcons.jsx';
 import Button from '../components/Button.jsx';
@@ -96,6 +98,20 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
     const existing = data?.budgets || {};
     return expenseCatsFor(mode, data).map(name => trackRow({ name, amount: existing[name] ?? '' }));
   });
+
+  const monthKey = monthKeyOf(year, month);
+  const currentKey = monthKeyOf(new Date().getFullYear(), new Date().getMonth());
+  const linkedAmounts = JSON.stringify((data?.fixed_expenses || []).filter(row => row.linkedSource).map(row => [row.id, row.amount]));
+  useEffect(() => {
+    const amounts = new Map(JSON.parse(linkedAmounts));
+    setFixed(rows => rows.some(row => amounts.has(row.name) && String(row.amount) !== String(amounts.get(row.name)))
+      ? rows.map(row => amounts.has(row.name) ? trackRow({ ...row, amount: amounts.get(row.name) }) : row)
+      : rows);
+    setSavedDraft(draft => {
+      const saved = JSON.parse(draft);
+      return JSON.stringify({ ...saved, fixed: saved.fixed.map(([name, amount]) => [name, amounts.has(name) ? String(amounts.get(name) ?? '') : amount]) });
+    });
+  }, [linkedAmounts]);
 
   const categoryRenames = useMemo(() => Object.fromEntries([...fixed, ...variable]
     .filter(row => row._before?.name && row.name.trim() && row._before.name !== row.name.trim())
@@ -308,6 +324,26 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
     setSaving(true);
     setSaveStatus('saving');
     const ok = await save(cur => {
+      if (monthKey !== currentKey) {
+        const linked = new Set((data?.fixed_expenses || []).filter(row => row.linkedSource).map(row => row.id));
+        const edits = [
+          ...monthEdits(fixed.map(row => ({ ...row, linked: linked.has(row.name) })), new Map(baseline.fixed), 'fixed'),
+          ...monthEdits(variable, new Map(baseline.variable), 'budgets')
+        ];
+        const added = (list, known) => list.map(row => row.name.trim()).filter(name => name && !known.includes(name));
+        const funds = fixed.filter(row => row.savings && row.name.trim() && !(cur.fixed_expenses || []).some(item => item.id === row.name.trim()));
+        return {
+          settings: {
+            ...(cur.settings || {}),
+            customCats: [...new Set([...(cur.settings?.customCats || []), ...added(variable, budgetCatsFor(mode))])],
+            customFixedCats: [...new Set([...(cur.settings?.customFixedCats || []), ...added(fixed, FIXED_CATS)])],
+            ...(incomeChanged ? incomeSourcePatch(cur.settings, cleanIncomes, year, month) : {}),
+            ...editPlanMonths(cur, edits, monthKey)
+          },
+          ...(funds.length ? { fixed_expenses: [...(cur.fixed_expenses || []), ...funds.map(row => ({ id: row.name.trim(), amount: 0, savings: true }))] } : {}),
+          ...(adjustments.length ? { transactions: [...adjustments, ...(cur.transactions || [])] } : {})
+        };
+      }
       if (amountOnly) {
         const nextBudgets = { ...(cur.budgets || {}) };
         [...changedFixed, ...changedVariable].forEach(row => {
@@ -346,7 +382,8 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
           ...(cur.settings || {}),
           customCats: [...new Set([...(cur.settings?.customCats || []).map(name => categoryRenames[name] || name), ...cleanVar.map(row => row.name.trim()).filter(name => !budgetCatsFor(mode).includes(name))])],
           customFixedCats: [...new Set([...(cur.settings?.customFixedCats || []).map(name => categoryRenames[name] || name), ...cleanFixed.map(row => row.id).filter(name => !FIXED_CATS.includes(name))])],
-          ...(incomeChanged ? incomeSourcePatch(cur.settings, cleanIncomes, year, month) : {})
+          ...(incomeChanged ? incomeSourcePatch(cur.settings, cleanIncomes, year, month) : {}),
+          ...(cur.settings?.planHistory && Object.keys(categoryRenames).length ? { planHistory: renamePlanHistory(cur.settings.planHistory, categoryRenames) } : {})
         },
         fixed_expenses: mergedFixed,
         budgets: nextBudgets,
@@ -458,9 +495,49 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
     );
   }
 
+  async function saveLoanMonthly(loan, value) {
+    const amount = Number(value);
+    if (value === '' || !Number.isFinite(amount) || amount < 0 || amount === loanAt(loan, monthKey).monthly) return;
+    const ok = await save(cur => ({ loans: (cur.loans || []).map(item => item.id === loan.id ? { ...item, ...scheduleLoanMonthly(item, monthKey, amount) } : item) }));
+    if (ok !== false) toast('ההחזר עודכן מ' + MONTH_NAMES[month] + ' ' + year, 'success');
+  }
+
+  function loanDetails(row) {
+    const loans = (data?.loans || []).filter(loan => !loan.closed && !loan.hidden && !isLoanEnded(loan, monthKey));
+    if (!loans.length) return null;
+    return (
+      <details className={styles.transactionDetails} data-budget-transactions>
+        <summary aria-label={'פירוט · ' + row.name}>פירוט ושינוי החזר · {loans.length}</summary>
+        <div className={styles.transactionPanel}>
+          {loans.map(loan => {
+            const state = loanAt(loan, monthKey);
+            return (
+              <div className={styles.flowLine + ' ' + styles.loanLine} key={loan.id}>
+                <span>{loan.name || 'הלוואה'}{monthKey >= currentKey && state.remaining !== null && <> · יתרה אחרי החודש {fmt(state.remaining)}</>}</span>
+                {monthKey < currentKey ? <span>{fmt(state.monthly)}</span> : <input
+                  key={state.monthly}
+                  className={styles.tblInput + ' ' + styles.loanInput}
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  aria-label={'החזר חודשי · ' + (loan.name || 'הלוואה')}
+                  defaultValue={state.monthly}
+                  onBlur={event => saveLoanMonthly(loan, event.target.value)}
+                  onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+                />}
+              </div>
+            );
+          })}
+          {monthKey >= currentKey && <p className={styles.incomeHint}>שינוי כאן חל מ{MONTH_NAMES[month]} {year} והלאה. חודשים קודמים לא משתנים.</p>}
+        </div>
+      </details>
+    );
+  }
+
   function sourceDetails(row) {
     const source = data?.fixed_expenses?.find(item => item.id === (row._before?.name || row.name))?.linkedSource;
-    const items = linkedItems(data, source);
+    if (source === 'loans' && monthKey >= currentKey) return loanDetails(row);
+    const items = monthKey < currentKey ? [] : linkedItems(data, source);
     if (!items.length) return null;
     return (
       <details className={styles.transactionDetails} data-budget-transactions>
@@ -499,8 +576,8 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
                     className={styles.itemName}
                     aria-label="שם"
                     onBlur={() => { if (r.name !== r.name.trim()) updateRow(setter, i, { name: r.name.trim() }); }}
-                    readOnly={!!data?.fixed_expenses?.find(item => item.id === (r._before?.name || r.name))?.linkedSource}
-                    title={data?.fixed_expenses?.find(item => item.id === (r._before?.name || r.name))?.linkedSource ? 'שם ההוצאה מסונכרן מהמקור שלה' : undefined}
+                    readOnly={!!data?.fixed_expenses?.find(item => item.id === (r._before?.name || r.name))?.linkedSource || (monthKey !== currentKey && !!r._before?.name)}
+                    title={data?.fixed_expenses?.find(item => item.id === (r._before?.name || r.name))?.linkedSource ? 'שם ההוצאה מסונכרן מהמקור שלה' : monthKey !== currentKey && r._before?.name ? 'שינוי שם אפשרי מהחודש הנוכחי' : undefined}
                     placeholder={placeholder}
                     data-changed={String(r.name ?? '') !== String(r._before?.name ?? '')}
                     value={r.name}
@@ -679,6 +756,8 @@ export default function BudgetWizard({ data, save, year, month, focusCategory, o
   return (
     <div ref={wizardRef} className={styles.wrap} onChangeCapture={event => { if (!saving && !event.target.closest('[data-budget-transactions]')) setSaveStatus('dirty'); }}>
       <p className={styles.changeHint}>הנתונים בתקציב, כולל ההכנסות, נשמרים אוטומטית לאחר ההקלדה. שדות ששונו מסומנים עד לשמירה מוצלחת.</p>
+      {monthKey > currentKey && <p className={styles.changeHint}>שינוי כאן חל מ{MONTH_NAMES[month]} {year} והלאה. חודשים קודמים לא משתנים.</p>}
+      {monthKey < currentKey && <p className={styles.changeHint}>זה חודש שעבר: שינוי כאן חל על {MONTH_NAMES[month]} {year} בלבד.</p>}
 
       <div className={styles.body}>
           {period == null && <div className={styles.viewPills} role="group" aria-label="תצוגת תקופה">

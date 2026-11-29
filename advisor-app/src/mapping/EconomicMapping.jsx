@@ -10,7 +10,7 @@ import { EXPENSE_CATS, INCOME_CATS, chartTheme } from '../categories.js';
 import { useClientBudget } from '../budget/useClientBudget.js';
 import { addItem } from '../budget/itemHelpers.js';
 import { monthlyEquivalent } from '../budget/Subscriptions.jsx';
-import { isLoanEnded } from '../budget/monthUtils.js';
+import { isLoanEnded, loansNow, localISODate } from '../budget/monthUtils.js';
 import { currentInstallments } from '../budget/Credit.jsx';
 import MerchantRules from './MerchantRules.jsx';
 import MappingTable from './MappingTable.jsx';
@@ -506,7 +506,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
     if (!linkForm.name.trim() || !amount || amount <= 0) { toast(kind === 'loan' ? 'הזן שם ויתרה תקינה' : 'הזן שם וסכום תקין', 'error'); return; }
     setLinking(true);
     const ok = kind === 'loan'
-      ? await addItem(saveBudget, 'loans', { name: linkForm.name.trim(), remaining: amount, monthly: linkForm.monthly })
+      ? await addItem(saveBudget, 'loans', { name: linkForm.name.trim(), remaining: amount, monthly: linkForm.monthly, asOf: localISODate() })
       : await addItem(saveBudget, 'assets', { name: linkForm.name.trim(), category: 'חיסכון', amount });
     setLinking(false);
     if (ok === false) return;
@@ -530,7 +530,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
   const monthlyOf = (list, key) => (list || []).reduce((s, x) => s + (Number(x[key]) || 0), 0);
   const autoFixedAmounts = budgetData && !data?.skip_auto ? {
     'משכנתא': mortgageMappingAmount(budgetData, data?.transactions || []),
-    [LOAN_CATEGORY]: monthlyOf((budgetData.loans || []).filter(x => !x.closed && !x.hidden && !isLoanEnded(x)), 'monthly'),
+    [LOAN_CATEGORY]: monthlyOf(loansNow((budgetData.loans || []).filter(x => !x.closed && !x.hidden && !isLoanEnded(x))), 'monthly'),
     'עסקאות בתשלומים': (budgetData.payments || []).filter(x => !x.closed && !x.hidden && !((parseFloat(x.total) || 0) > 0 && (parseFloat(x.total) || 0) - currentInstallments(x, parseFloat(x.total) || 0) <= 0)).reduce((s, x) => s + (Number(x.amount) || 0), 0),
     'ביטוחים': monthlyOf((budgetData.insurances || []).filter(x => !x.closed), 'monthly'),
     'מנויים ושירותים': (budgetData.subscriptions || []).reduce((s, x) => s + (x.active ? monthlyEquivalent(x.cycle, x.amount || 0) : 0), 0),

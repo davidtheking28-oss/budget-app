@@ -11,7 +11,8 @@ import ActionMenu from '../components/ActionMenu.jsx';
 import EditButton from '../components/EditButton.jsx';
 import { toast } from '../toast.js';
 import { addItem, updateItem, removeItem } from './itemHelpers.js';
-import { localISODate, formatDate } from './monthUtils.js';
+import { localISODate, formatDate, loansNow } from './monthUtils.js';
+import { loanMoneyPatch } from './loanMath.js';
 import CreditCards from './CreditCards.jsx';
 import CollapsibleSection from '../components/CollapsibleSection.jsx';
 import styles from './Credit.module.css';
@@ -63,13 +64,12 @@ export default function Credit({ clientUserId, advisorId, focus }) {
     if (loanForm.monthsLeft !== '' && !(monthsLeft >= 0)) { setLoanError('מספר התשלומים שנותרו חייב להיות 0 או יותר.'); return; }
     setLoanError('');
     const now = new Date();
+    const prior = editingLoanId != null ? (data.loans || []).find(l => l.id === editingLoanId) : null;
     const patch = {
       name: loanForm.name.trim(),
-      monthly,
-      remaining: loanForm.remaining === '' ? null : Math.max(0, parseFloat(loanForm.remaining) || 0),
+      ...loanMoneyPatch(prior, loanForm, localISODate()),
       original: Math.max(0, parseFloat(loanForm.original) || 0),
       rate: parseFloat(loanForm.rate) || 0,
-      asOf: loanForm.asOf || localISODate(),
       monthsLeft: monthsLeft > 0 ? monthsLeft : null,
       monthsLeftAnchor: monthsLeft > 0 ? monthKey(now.getFullYear(), now.getMonth()) : null
     };
@@ -88,7 +88,7 @@ export default function Credit({ clientUserId, advisorId, focus }) {
       setSaving('');
     }
   }
-  function startEditLoan(l) { setLoanError(''); setEditingLoanId(l.id); setLoanForm({ name: l.name || '', monthly: l.monthly ?? '', remaining: l.remaining ?? '', original: l.original ?? '', rate: l.rate ?? '', asOf: l.asOf || '', monthsLeft: loanMonthsLeft(l) ?? '' }); }
+  function startEditLoan(stored) { const [l] = loansNow([stored]); setLoanError(''); setEditingLoanId(l.id); setLoanForm({ name: l.name || '', monthly: l.monthly ?? '', remaining: l.remaining ?? '', original: l.original ?? '', rate: l.rate ?? '', asOf: l.asOf || '', monthsLeft: loanMonthsLeft(l) ?? '' }); }
 
   function resetPaymentForm() { setPaymentForm(EMPTY_PAYMENT); setEditingPaymentId(null); }
   async function submitPayment() {
@@ -129,8 +129,10 @@ export default function Credit({ clientUserId, advisorId, focus }) {
   if (focus === 'cards') return <CreditCards settings={data.settings} save={save} />;
 
   const cards = data.settings?.creditCards || [];
-  const loans = (data.loans || []).filter(l => !l.closed && !isLoanEnded(l));
+  const loans = loansNow((data.loans || []).filter(l => !l.closed && !isLoanEnded(l)));
   const activeLoans = loans.filter(l => !l.hidden);
+  const storedLoan = l => (data.loans || []).find(item => item.id === l.id) || l;
+  const upcoming = l => Object.entries(l.schedule || {}).filter(([key]) => key > localISODate().slice(0, 7)).sort();
   const loansMonthly = activeLoans.reduce((s, l) => s + (l.monthly || 0), 0);
   const loansBalance = activeLoans.reduce((s, l) => s + (l.remaining || 0), 0);
   const loansLeft = activeLoans.reduce((s, l) => { const n = loanPayoffMonths(l.remaining, l.monthly, l.rate); return s + (n && n !== Infinity ? n * l.monthly : l.remaining || 0); }, 0);
@@ -206,17 +208,17 @@ export default function Credit({ clientUserId, advisorId, focus }) {
                 {loans.map(l => {
                   const left = loanMonthsLeft(l) ?? loanPayoffMonths(l.remaining, l.monthly, l.rate);
                   return (
-                    <tr key={l.id} className={styles.loanTr + (l.hidden ? ' ' + styles.rowHidden : '')} onClick={() => startEditLoan(l)}>
+                    <tr key={l.id} className={styles.loanTr + (l.hidden ? ' ' + styles.rowHidden : '')} onClick={() => startEditLoan(storedLoan(l))}>
                       <td><div className={styles.name}>{l.name || 'הלוואה'}</div>{l.lender && <div className={styles.meta}>{l.lender}</div>}</td>
                       <td>{l.original ? fmt(l.original) : '—'}</td>
                       <td>{l.remaining != null && l.remaining !== '' ? fmt(l.remaining) : '—'}</td>
                       <td>{l.asOf ? formatDate(l.asOf) : '—'}</td>
                       <td>{l.rate || '—'}</td>
                       <td>{left === null ? '—' : left === Infinity ? '∞' : left}</td>
-                      <td className={styles.loanMonthly}>{fmt(l.monthly || 0)}</td>
+                      <td className={styles.loanMonthly}>{fmt(l.monthly || 0)}{upcoming(storedLoan(l)).map(([key, amount]) => <div className={styles.meta} key={key}>מ־{key.slice(5)}/{key.slice(0, 4)}: {fmt(amount)}</div>)}</td>
                       <td><StatusToggle hidden={!!l.hidden} name={l.name || 'הלוואה'} onToggle={() => updateItem(save, 'loans', l.id, { hidden: !l.hidden })} /></td>
                       <td className={styles.loanActions}>
-                        <ActionMenu><EditButton title={`ערוך · ${l.name || 'ההלוואה'}`} onClick={e => { e.stopPropagation(); startEditLoan(l); }} /><DeleteButton title={`מחק · ${l.name || 'ההלוואה'}`} onClick={e => { e.stopPropagation(); removeItem(save, 'loans', l.id, `${l.name || 'ההלוואה'} נמחקה`); }} /></ActionMenu>
+                        <ActionMenu><EditButton title={`ערוך · ${l.name || 'ההלוואה'}`} onClick={e => { e.stopPropagation(); startEditLoan(storedLoan(l)); }} /><DeleteButton title={`מחק · ${l.name || 'ההלוואה'}`} onClick={e => { e.stopPropagation(); removeItem(save, 'loans', l.id, `${l.name || 'ההלוואה'} נמחקה`); }} /></ActionMenu>
                       </td>
                     </tr>
                   );

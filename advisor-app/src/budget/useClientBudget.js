@@ -1,7 +1,8 @@
 import { computeMappingRows } from '../mapping/mappingMath.js';
 import { FIXED_KEYS } from '../mapping/mappingTemplates.js';
 import { useEconomicMapping } from '../mapping/useEconomicMapping.js';
-import { currentInstallments, isLoanEnded } from './monthUtils.js';
+import { currentInstallments, isLoanEnded, loansNow } from './monthUtils.js';
+import { rollPlan, withPlan } from './planHistory.js';
 import { createContext, useCallback, useContext, useEffect, useReducer, useRef } from 'react';
 import { supabase } from '../supabaseClient.js';
 import { toast } from '../toast.js';
@@ -115,7 +116,7 @@ export function linkedFixedBudgetPatch(data, mapping) {
   const sum = (rows, field) => (rows || []).reduce((total, row) => total + (Number(row[field]) || 0), 0);
   const automatic = {
     'ביטוחים': ['insurances', sum((data?.insurances || []).filter(row => !row.closed), 'monthly'), !!data?.insurances?.length],
-    'החזר הלוואות + חיוב קבוע': ['loans', sum((data?.loans || []).filter(row => !row.closed && !row.hidden && !isLoanEnded(row)), 'monthly'), !!data?.loans?.length],
+    'החזר הלוואות + חיוב קבוע': ['loans', sum(loansNow((data?.loans || []).filter(row => !row.closed && !row.hidden && !isLoanEnded(row))), 'monthly'), !!data?.loans?.length],
     'משכנתא': ['mortgage_scenario', data?.mortgage_scenario?.hidden ? 0 : Number(data?.mortgage_scenario?.monthly) || 0, !!data?.mortgage_scenario],
     'עסקאות בתשלומים': ['payments', sum((data?.payments || []).filter(row => !row.closed && !row.hidden && Number(row.total) > 0 && currentInstallments(row, Number(row.total)) < Number(row.total)), 'amount'), !!data?.payments?.length],
     'מנויים ושירותים': ['subscriptions', (data?.subscriptions || []).reduce((total, row) => total + (row.active ? ({ annual: (Number(row.amount) || 0) / 12, weekly: (Number(row.amount) || 0) * 4.33 }[row.cycle] ?? (Number(row.amount) || 0)) : 0), 0), !!data?.subscriptions?.length],
@@ -297,10 +298,16 @@ async function doSave(k, clientUserId, mode, advisorId, patchOrFn) {
   const previousEntry = cache.get(k);
   const prev = previousEntry?.data || { user_id: clientUserId, ...EMPTY };
   const baseRow = previousEntry?.row;
-  const rawPatch = typeof patchOrFn === 'function' ? patchOrFn(prev) : patchOrFn;
-  if (!rawPatch) return true;
-  const linkedPatch = linkedFixedBudgetPatch({ ...prev, ...rawPatch });
-  let patch = stampSync(prev, { ...rawPatch, ...linkedPatch });
+  const planned = current => {
+    const rolled = rollPlan(current);
+    const start = { ...current, ...rolled };
+    const raw = typeof patchOrFn === 'function' ? patchOrFn(start) : patchOrFn;
+    if (!raw) return rolled ? withPlan(current, {}) : null;
+    return withPlan(current, { ...raw, ...linkedFixedBudgetPatch({ ...start, ...raw }) });
+  };
+  const first = planned(prev);
+  if (!first) return true;
+  let patch = stampSync(prev, first);
   const next = { ...prev, ...patch };
   invalidate(k);
   setEntry(k, { data: next, row: baseRow, error: null, ts: Date.now() });
@@ -318,8 +325,8 @@ async function doSave(k, clientUserId, mode, advisorId, patchOrFn) {
       const freshBundle = mode === 'business' ? (freshRow?.business || {}) : (freshRow || {});
       if (attempt > 0 && typeof patchOrFn === 'function') {
         const current = { ...EMPTY, ...unwrap(freshRow, clientUserId, mode) };
-        const again = patchOrFn(current);
-        if (again) patch = stampSync(current, { ...again, ...linkedFixedBudgetPatch({ ...current, ...again }) });
+        const again = planned(current);
+        if (again) patch = stampSync(current, again);
       }
       const merged = mergeBudgetPatch(freshBundle, patch);
       const linked = linkedFixedBudgetPatch({ ...freshBundle, ...merged });
@@ -391,16 +398,18 @@ export function useClientBudget(clientUserId, advisorId) {
   const syncAttempt = useRef(null);
   const sourceData = entry?.data;
   const mappingData = mode === 'personal' && !mapping.loading && !mapping.error ? mapping.data : undefined;
-  const linkedPatch = sourceData ? linkedFixedBudgetPatch(sourceData, mappingData) : null;
-  const syncSignature = linkedPatch ? JSON.stringify([key, sourceData.loans, sourceData.insurances, linkedPatch]) : null;
+  const rolled = sourceData ? rollPlan(sourceData) : null;
+  const rolledData = rolled ? { ...sourceData, ...rolled } : sourceData;
+  const linkedPatch = rolledData ? linkedFixedBudgetPatch(rolledData, mappingData) : null;
+  const syncSignature = linkedPatch || rolled ? JSON.stringify([key, sourceData.loans, sourceData.insurances, linkedPatch, rolled?.settings.planApplied]) : null;
   useEffect(() => {
     if (!syncSignature || syncAttempt.current === syncSignature) return;
     syncAttempt.current = syncSignature;
-    save(current => linkedFixedBudgetPatch(current, mappingData));
+    save(current => linkedFixedBudgetPatch(current, mappingData) || {});
   }, [syncSignature, save, mappingData]);
 
   return {
-    data: sourceData && linkedPatch ? { ...sourceData, ...linkedPatch } : sourceData ?? null,
+    data: linkedPatch ? { ...rolledData, ...linkedPatch } : rolledData ?? null,
     loading: !!clientUserId && (!entry || (mode === 'personal' && mapping.loading)),
     error: entry?.error ?? null,
     save,

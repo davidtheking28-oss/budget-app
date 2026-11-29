@@ -107,7 +107,7 @@ function cloudContext(onWrite=()=>{}) {
   const row=()=>({user_id:'alice',updated_at:'2026-01-01T00:00:00Z',transactions:reads===1?[{id:'a',u:1}]:[{id:'a',u:1},{id:'b',u:2}]});
   const query={eq:()=>query,select:()=>query,maybeSingle:async()=>{writes++;onWrite(ctx);return {data:writes===1?null:{user_id:'alice'},error:null};}};
   const db={from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>{reads++;return {data:row(),error:null};}})}),update:payload=>{payloads.push(payload);return query;}})};
-  const ctx=functions(['_mergeArrays','_settingsBase','_saveSettingsBase','_mergeSettings3','_writeBudgetVersion','_doCloudSave'],{
+  const ctx=functions(['_mergeArrays','_settingsBase','_saveSettingsBase','_mergePlanHistory','_mergeSettings3','_writeBudgetVersion','_doCloudSave'],{
     _sb:db,_cloudUser:{id:'alice'},_activeMode:'personal',_localAccountReady:true,_canWriteLocalData:()=>true,
     localStorage:storage({budget_local_owner:'alice'}),_modeKey:k=>k,_getDataUserId:()=> 'alice',
     _cloudSaveInFlight:false,_cloudSaveQueued:false,_syncPending:true,_localSaveVersion:0,_syncFailedNotified:false,
@@ -536,7 +536,7 @@ test('cloud name fills an empty local name even when local settings look newer',
   const cloudRow={updated_at:'2026-10-15T07:00:00.000Z',sync_meta:{},settings:{name:'David',partnerName:'',incomeSources:[]}};
   const query={select:()=>query,eq:()=>query,maybeSingle:async()=>({data:cloudRow,error:null})};
   const localStorage=storage({budget_local_owner:'u1',budget_settings_ts:String(Date.parse('2026-10-15T08:00:00.000Z'))});
-  const ctx=functions(['_settingsBase','_saveSettingsBase','_mergeSettings3','_loadFromCloud'],{localStorage,_cloudUser:{id:'u1'},_sb:{from:()=>query},_localAccountReady:true,_getDataUserId:()=>'u1',_activeMode:'personal',_modeKey:k=>k,_syncMeta:{},_mergeMeta:a=>a,_buildMerged:()=>({}),_applyMerged:()=>false,_advisorAssets:[],_advisorOverdraft:{},userSettings:{name:'',partnerName:'',incomeSources:[]},_seedIncomeHistory:()=>{},_syncCurrentIncome:()=>{},refreshAll:()=>{},_decideOnboarding:()=>{},_syncPending:false,_setSyncState:()=>{},renderCloudSection:()=>{},scheduleCloudSave:()=>{},_householdOwner:null,_doCloudSave:async()=>{},_DEBUG:false});
+  const ctx=functions(['_settingsBase','_saveSettingsBase','_mergeSettings3','_loadFromCloud'],{localStorage,_cloudUser:{id:'u1'},_sb:{from:()=>query},_localAccountReady:true,_getDataUserId:()=>'u1',_activeMode:'personal',_modeKey:k=>k,_syncMeta:{},_mergeMeta:a=>a,_buildMerged:()=>({}),_applyMerged:()=>false,_advisorAssets:[],_advisorOverdraft:{},userSettings:{name:'',partnerName:'',incomeSources:[]},_seedIncomeHistory:()=>{},_syncCurrentIncome:()=>{},refreshAll:()=>{},_decideOnboarding:()=>{},_syncPlan:()=>false,_mergePlanHistory:()=>undefined,_syncPending:false,_setSyncState:()=>{},renderCloudSection:()=>{},scheduleCloudSave:()=>{},_householdOwner:null,_doCloudSave:async()=>{},_DEBUG:false});
   await ctx._loadFromCloud(true);
   assert.equal(ctx.userSettings.name,'David');
   assert.equal(JSON.parse(localStorage.getItem('budget_settings')).name,'David');
@@ -871,8 +871,8 @@ test('summary figures keep savings out of expenses and split fixed from variable
   const ctx=functions(['_sumFigures','_sumFlowOf'],{
     currentYear:2026,currentMonth:10,getMonthTx:()=>tx,isFixed:t=>t.fixed,
     _incomeSourcesFor:()=>[{amount:'11000'}],monthlyIncomeFor:()=>10000,
-    _savingCats:()=>['הוראת קבע לחסכון'],_isSavingCat:c=>c==='הוראת קבע לחסכון',_fundPostsTx:()=>true,getEffectiveFixedCats:()=>['דיור','הוראת קבע לחסכון'],
-    _fxMonthly:c=>c==='דיור'?3500:1000,getEffectiveExpenseCats:()=>['מזון לבית','פארם'],budgets:{'מזון לבית':1500}
+    mk:(y,m)=>y+'-'+String(m+1).padStart(2,'0'),_savingCatsFor:()=>['הוראת קבע לחסכון'],_fundPostsTx:()=>true,_fixedCatsFor:()=>['דיור','הוראת קבע לחסכון'],
+    _fxFor:c=>c==='דיור'?3500:1000,getEffectiveExpenseCats:()=>['מזון לבית','פארם'],_budgetsFor:()=>({'מזון לבית':1500})
   });
   const f=ctx._sumFigures();
   assert.equal(f.planInc,11000);assert.equal(f.planExp,5000);
@@ -887,8 +887,8 @@ test('yearly summary adds the months up to the cutoff and merges categories',()=
   const ctx=functions(['_sumFigures','_sumAddCats','_sumAddSide','_sumFiguresYear'],{
     currentYear:2026,currentMonth:10,transactions:[{date:'2026-01-05'}],getMonthTx:()=>tx,isFixed:t=>t.fixed,
     _incomeSourcesFor:()=>[{amount:'11000'}],monthlyIncomeFor:()=>10000,
-    _savingCats:()=>[],_isSavingCat:()=>false,_fundPostsTx:()=>true,getEffectiveFixedCats:()=>['דיור'],
-    _fxMonthly:()=>3500,getEffectiveExpenseCats:()=>['מזון לבית'],budgets:{'מזון לבית':1500}
+    mk:(y,m)=>y+'-'+String(m+1).padStart(2,'0'),_savingCatsFor:()=>[],_fundPostsTx:()=>true,_fixedCatsFor:()=>['דיור'],
+    _fxFor:()=>3500,getEffectiveExpenseCats:()=>['מזון לבית'],_budgetsFor:()=>({'מזון לבית':1500})
   });
   const y=ctx._sumFiguresYear(2026,2);
   assert.equal(y.planInc,33000);assert.equal(y.planExp,15000);
@@ -996,7 +996,7 @@ test('cash flow expansion restores keyboard focus without changing the scroll po
 test('advisor budget settings without a profile name are applied and refresh the client',async()=>{
   const cloudRow={updated_at:'2026-11-04T08:00:00Z',sync_meta:{},settings:{customCats:['תקציב מותאם'],incomeSources:[{name:'שכר',amount:4000}]}};
   const query={select:()=>query,eq:()=>query,maybeSingle:async()=>({data:cloudRow,error:null})};let refreshes=0;
-  const ctx=functions(['_settingsBase','_saveSettingsBase','_mergeSettings3','_loadFromCloud'],{localStorage:storage({budget_local_owner:'u1'}),_cloudUser:{id:'u1'},_sb:{from:()=>query},_localAccountReady:true,_getDataUserId:()=>'u1',_activeMode:'personal',_modeKey:k=>k,_syncMeta:{},_mergeMeta:a=>a,_buildMerged:()=>({}),_applyMerged:()=>false,userSettings:{},_seedIncomeHistory:()=>{},_syncCurrentIncome:()=>{},refreshAll:()=>{refreshes++;},_decideOnboarding:()=>{},_syncPending:false,_setSyncState:()=>{},renderCloudSection:()=>{},scheduleCloudSave:()=>{},_householdOwner:null,_doCloudSave:async()=>{},_DEBUG:false});
+  const ctx=functions(['_settingsBase','_saveSettingsBase','_mergeSettings3','_loadFromCloud'],{localStorage:storage({budget_local_owner:'u1'}),_cloudUser:{id:'u1'},_sb:{from:()=>query},_localAccountReady:true,_getDataUserId:()=>'u1',_activeMode:'personal',_modeKey:k=>k,_syncMeta:{},_mergeMeta:a=>a,_buildMerged:()=>({}),_applyMerged:()=>false,userSettings:{},_seedIncomeHistory:()=>{},_syncCurrentIncome:()=>{},refreshAll:()=>{refreshes++;},_decideOnboarding:()=>{},_syncPlan:()=>false,_mergePlanHistory:()=>undefined,_syncPending:false,_setSyncState:()=>{},renderCloudSection:()=>{},scheduleCloudSave:()=>{},_householdOwner:null,_doCloudSave:async()=>{},_DEBUG:false});
   await ctx._loadFromCloud(true);
   assert.deepEqual(Array.from(ctx.userSettings.customCats||[]),['תקציב מותאם']);
   assert.equal(ctx.userSettings.incomeSources[0].amount,4000);
@@ -1182,10 +1182,10 @@ test('index.html contains no raw control characters that corrupt inline scripts'
 test('a loan with remaining payments counts down monthly and leaves the cashflow when it ends',()=>{
   const key=n=>{const d=new Date();d.setMonth(d.getMonth()-n,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');};
   const loans=[{id:1,monthly:500,monthsLeft:6,monthsLeftAnchor:key(2)},{id:2,monthly:300,monthsLeft:3,monthsLeftAnchor:key(3)},{id:3,monthly:200},{id:4,monthly:100,monthsLeft:9}];
-  const ctx=functions(['_monthsElapsed','_loanMonthsLeft','_loanEnded'],{_curMonthKey:()=>key(0)});
+  const ctx=functions(['mk','_monthsElapsed','_nextMonthKey','_loanScheduled','_loanAt','_loanMonthsLeft','_loanEnded'],{_curMonthKey:()=>key(0)});
   assert.equal(ctx._loanMonthsLeft(loans[0]),4);
   assert.equal(ctx._loanEnded(loans[1]),true);
-  assert.deepEqual(loans.filter(l=>!ctx._loanEnded(l)).map(l=>l.id),[1,3,4]);assert.ok(html.includes('function activeLoans(){ return loans.filter(l=>!l.closed&&!_loanEnded(l)); }'))
+  assert.deepEqual(loans.filter(l=>!ctx._loanEnded(l)).map(l=>l.id),[1,3,4]);assert.ok(html.includes('function activeLoans(){ return loans.filter(l=>!l.closed&&!_loanEnded(l)).map(_loanNow); }'))
   assert.equal(ctx._loanMonthsLeft(loans[3]),9);
 });
 
@@ -1717,7 +1717,7 @@ test('a client save with newer local settings keeps the average month the adviso
   const row={user_id:'alice',updated_at:'2026-11-01T00:00:00Z',settings:{name:'דנה',avgMonths}};
   const query={eq:()=>query,select:()=>query,maybeSingle:async()=>({data:{user_id:'alice'},error:null})};
   const db={from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:row,error:null})})}),update:p=>{payloads.push(p);return query;}})};
-  const ctx=functions(['_settingsBase','_saveSettingsBase','_mergeSettings3','_writeBudgetVersion','_doCloudSave'],{
+  const ctx=functions(['_settingsBase','_saveSettingsBase','_mergePlanHistory','_mergeSettings3','_writeBudgetVersion','_doCloudSave'],{
     _sb:db,_cloudUser:{id:'alice'},_activeMode:'personal',_localAccountReady:true,_canWriteLocalData:()=>true,
     localStorage:storage({budget_local_owner:'alice',budget_settings_ts:String(Date.parse('2026-11-02T00:00:00Z'))}),_modeKey:k=>k,_getDataUserId:()=>'alice',
     _cloudSaveInFlight:false,_cloudSaveQueued:false,_syncPending:true,_localSaveVersion:0,_syncFailedNotified:false,
@@ -1751,7 +1751,7 @@ test('two income sources cannot share a name',()=>{
   assert.equal(ctx._incomeDailyError([{name:'',amount:1}],{name:'',amount:2},-1),'');
 });
 test('settings sync keeps both sides edits, key by key and month by month',()=>{
-  const ctx=functions(['_mergeSettings3'],{_stableStr:v=>JSON.stringify(v)});
+  const ctx=functions(['_mergePlanHistory','_mergeSettings3'],{_stableStr:v=>JSON.stringify(v)});
   const base={name:'a',carry:false,incomeHistory:{'2026-11':[{amount:1}]}};
   const mine={name:'a',carry:true,incomeHistory:{'2026-11':[{amount:1}]}};
   const theirs={name:'a',carry:false,creditCards:[1],incomeHistory:{'2026-11':[{amount:1}],'2026-12':[{amount:9}]}};
@@ -1761,4 +1761,62 @@ test('settings sync keeps both sides edits, key by key and month by month',()=>{
   assert.equal(out.incomeHistory['2026-12'][0].amount,9);
   const stale=ctx._mergeSettings3(base,{...base,incomeHistory:{'2026-11':[{amount:1}],'2026-12':[{amount:1}]}},theirs);
   assert.equal(stale.incomeHistory['2026-12'][0].amount,9);
+});
+
+const mkApp=(y,m)=>y+'-'+String(m+1).padStart(2,'0');
+const planFns=['_nextMonthKey','_loanScheduled','_loanAt','_loanNow','_loanMoneyPatch','_loanMonthsLeft','_loanEnded','_monthsElapsed','_payCalc','_planValueAt','_planRecord','_planLive','_recordPlan','_planSource','_planFor','_fxFor','_budgetFor','_budgetsFor','_setPlanAmount','_rollPlan','_mergePlanHistory'];
+function planCtx(month,extra={}){
+  const state={key:month};
+  const ctx=functions(planFns,{mk:mkApp,_curMonthKey:()=>state.key,_stableStr:v=>JSON.stringify(v),localISO:()=>state.key+'-05',userSettings:{},budgets:{food:2000},fixedExpenses:[],loans:[],payments:[],subscriptions:[],insurances:[],FIXED_AUTO:{},...extra});
+  ctx._fxRow=c=>ctx.fixedExpenses.find(r=>r.id===c);
+  ctx._fxMonthly=c=>ctx.FIXED_AUTO[c]?ctx.FIXED_AUTO[c]():Number(ctx._fxRow(c)?.amount)||0;
+  ctx.go=key=>{state.key=key;};
+  return ctx;
+}
+test('a budget change in a later month leaves the earlier month as it was',()=>{
+  const ctx=planCtx('2026-11');
+  assert.equal(ctx._recordPlan(),true);
+  assert.equal(ctx._recordPlan(),false);
+  ctx.go('2026-12');ctx._rollPlan();ctx.budgets.food=1500;ctx._recordPlan();
+  assert.equal(ctx._budgetFor('food','2026-11'),2000);
+  assert.equal(ctx._budgetFor('food','2026-12'),1500);
+  assert.equal(ctx._budgetFor('food','2027-01'),1500);
+});
+test('a planned future amount takes over when its month arrives',()=>{
+  const ctx=planCtx('2026-11',{userSettings:{planApplied:'2026-11',planHistory:{fixed:{},budgets:{food:{'0000-00':2000,'2026-12':1500}}}}});
+  assert.equal(ctx._budgetFor('food','2026-12'),1500);
+  assert.equal(ctx._rollPlan(),false);
+  ctx.go('2026-12');
+  assert.equal(ctx._recordPlan(),false);
+  assert.equal(ctx._rollPlan(),true);
+  assert.equal(ctx.budgets.food,1500);
+  assert.equal(ctx._budgetFor('food','2026-11'),2000);
+});
+test('loan payments follow the monthly plan and the balance walks down',()=>{
+  const name='החזר הלוואות + חיוב קבוע';
+  const loan={id:1,monthly:2000,remaining:4000,asOf:'2026-11-10',schedule:{'2026-12':1500}};
+  const ctx=planCtx('2026-11',{loans:[loan],FIXED_AUTO:{[name]:()=>0}});
+  const monthly=key=>ctx._planSource(name,key);
+  assert.equal(monthly('2026-12'),1500);assert.equal(monthly('2027-01'),1500);assert.equal(monthly('2027-02'),1000);assert.equal(monthly('2027-03'),0);
+  assert.equal(ctx._loanAt(loan,'2026-12').remaining,2500);
+  ctx.go('2027-01');
+  assert.equal(ctx._loanNow(loan).remaining,1000);
+  assert.equal(JSON.stringify(ctx._loanMoneyPatch(loan,1500,1000)),'{}');
+  assert.equal(ctx._loanMoneyPatch(loan,500,1000).remaining,2000);
+  assert.equal(ctx._loanMoneyPatch(loan,1500,900).asOf,'2027-01-05');
+});
+test('plan history merge keeps months from both sides and trusts the cloud for new ones',()=>{
+  const ctx=planCtx('2026-11');
+  const base={fixed:{},budgets:{food:{'0000-00':2000}}};
+  const stale={fixed:{},budgets:{food:{'0000-00':2000,'2026-11':2000}}};
+  const cloud={fixed:{},budgets:{food:{'0000-00':2000,'2026-11':1800,'2026-12':1500}}};
+  const out=ctx._mergePlanHistory(base,stale,cloud);
+  assert.equal(out.budgets.food['2026-11'],1800);assert.equal(out.budgets.food['2026-12'],1500);
+  const edited=ctx._mergePlanHistory(cloud,{fixed:{},budgets:{food:{...cloud.budgets.food,'2026-11':1700}}},cloud);
+  assert.equal(edited.budgets.food['2026-11'],1700);
+});
+test('a typed amount in an automatic category without source items is kept in the history',()=>{
+  const ctx=planCtx('2026-11',{fixedExpenses:[{id:'ביטוחים',amount:385}],FIXED_AUTO:{'ביטוחים':()=>0}});
+  ctx._recordPlan();
+  assert.equal(ctx.userSettings.planHistory.fixed['ביטוחים']['0000-00'],385);
 });

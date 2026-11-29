@@ -1,0 +1,58 @@
+import { describe, it, expect } from 'vitest';
+import { loanAt, scheduleLoanMonthly, loanMoneyPatch } from './loanMath.js';
+
+const loan = { id: 'l', monthly: 2000, remaining: 4000, asOf: '2026-11-10', schedule: { '2026-12': 1500 } };
+
+describe('loanAt', () => {
+  it('keeps the entered month and walks the balance down by each month payment', () => {
+    expect(loanAt(loan, '2026-11')).toEqual({ monthly: 2000, remaining: 4000, ended: false });
+    expect(loanAt(loan, '2026-12')).toEqual({ monthly: 1500, remaining: 2500, ended: false });
+    expect(loanAt(loan, '2027-01')).toEqual({ monthly: 1500, remaining: 1000, ended: false });
+    expect(loanAt(loan, '2027-02')).toEqual({ monthly: 1000, remaining: 0, ended: false });
+    expect(loanAt(loan, '2027-03')).toEqual({ monthly: 0, remaining: 0, ended: true });
+  });
+  it('takes interest out of the payment before lowering the balance', () => {
+    const result = loanAt({ monthly: 1000, remaining: 12000, rate: 12, asOf: '2026-11-01' }, '2026-12');
+    expect(result.remaining).toBe(11120);
+  });
+  it('leaves a loan without a reported balance flat', () => {
+    expect(loanAt({ monthly: 700, remaining: null }, '2027-06')).toEqual({ monthly: 700, remaining: null, ended: false });
+  });
+  it('starts counting down only after November 2026 for older balances', () => {
+    expect(loanAt({ monthly: 500, remaining: 3000, asOf: '2025-03-01' }, '2026-11').remaining).toBe(3000);
+    expect(loanAt({ monthly: 500, remaining: 3000, asOf: '2025-03-01' }, '2026-12').remaining).toBe(2500);
+  });
+});
+
+describe('loanMoneyPatch', () => {
+  const prior = { monthly: 2000, remaining: 4000, asOf: '2026-11-10', schedule: { '2026-12': 1500 } };
+  const january = '2027-01-05';
+  const shown = { monthly: '1500', remaining: '1000', asOf: '2026-11-10' };
+  it('keeps the stored anchor when no money field changed', () => {
+    expect(loanMoneyPatch(prior, shown, january)).toEqual({});
+  });
+  it('restarts from a new balance reported by the bank', () => {
+    expect(loanMoneyPatch(prior, { ...shown, remaining: '900' }, january))
+      .toEqual({ monthly: 1500, remaining: 900, asOf: january, schedule: {} });
+  });
+  it('recomputes the balance when only the current payment changes', () => {
+    expect(loanMoneyPatch(prior, { ...shown, monthly: '500' }, january))
+      .toEqual({ monthly: 500, remaining: 2000, asOf: january, schedule: {} });
+  });
+  it('stamps a new loan with today', () => {
+    expect(loanMoneyPatch(null, { monthly: '300', remaining: '', asOf: '' }, january))
+      .toEqual({ monthly: 300, remaining: null, asOf: january });
+  });
+});
+
+describe('scheduleLoanMonthly', () => {
+  const today = new Date(2026, 10, 29);
+  it('records a future month without touching the current payment', () => {
+    expect(scheduleLoanMonthly({ monthly: 2000, remaining: 4000, asOf: '2026-11-10' }, '2026-12', 1500, today))
+      .toEqual({ schedule: { '2026-12': 1500 } });
+  });
+  it('re-anchors the balance when the current month changes', () => {
+    expect(scheduleLoanMonthly({ monthly: 2000, remaining: 4000, asOf: '2026-11-10' }, '2026-11', 1800, today))
+      .toEqual({ monthly: 1800, remaining: 4000, asOf: '2026-11-29', schedule: {} });
+  });
+});

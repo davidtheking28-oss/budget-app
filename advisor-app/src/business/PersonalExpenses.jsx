@@ -6,6 +6,7 @@ import MonthNav from '../components/MonthNav.jsx';
 import Skeleton from '../components/Skeleton.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import { addMonths, getMonthTx, localISODate } from '../budget/monthUtils.js';
+import { planView } from '../budget/planHistory.js';
 import { addItem } from '../budget/itemHelpers.js';
 import { budgetCatsFor, expenseCatsFor, transactionCatsFor, catLabel } from '../categories.js';
 import { toast } from '../toast.js';
@@ -30,9 +31,10 @@ export default function PersonalExpenses({ userId }) {
   const byCat = {};
   for (const t of month) if (t.type === 'expense') byCat[t.cat || 'שונות'] = (byCat[t.cat || 'שונות'] || 0) + (Number(t.amount) || 0);
 
-  const tileCats = expenseCatsFor(MODE, data);
-  const budgetTotal = tileCats.reduce((sum, cat) => sum + (Number(data.budgets?.[cat]) || 0), 0)
-    + (data.fixed_expenses || []).reduce((sum, f) => sum + (Number(f.amount) || 0), 0);
+  const plan = planView(data, ym.year, ym.month);
+  const tileCats = expenseCatsFor(MODE, plan);
+  const budgetTotal = tileCats.reduce((sum, cat) => sum + (Number(plan.budgets?.[cat]) || 0), 0)
+    + (plan.fixed_expenses || []).reduce((sum, f) => sum + (Number(f.amount) || 0), 0);
 
   async function submit(e) {
     e.preventDefault();
@@ -93,7 +95,7 @@ export default function PersonalExpenses({ userId }) {
       <div className={styles.tileGrid}>
         {tileCats.map(cat => {
           const value = byCat[cat] || 0;
-          const budget = Number(data.budgets?.[cat]) || 0;
+          const budget = Number(plan.budgets?.[cat]) || 0;
           const pct = budget > 0 ? Math.min(value / budget, 1) : value > 0 ? 1 : 0;
           const over = budget > 0 && value > budget;
           return (

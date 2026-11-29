@@ -3422,16 +3422,57 @@ let payments      = _readStored(_modeKey('budget_payments'),[]);
 // history and the advisor's before/after comparison survive — every display and
 // total must read through these instead of the raw arrays, or a closed item
 // keeps counting toward balances after it was folded into a new consolidated loan.
-function _loanMonthsLeft(l){
+function _loanMonthsLeft(l,key=_curMonthKey()){
   const n=parseInt(l&&l.monthsLeft,10);
   if(!(n>0))return null;
   if(!l.monthsLeftAnchor)return n;
-  return Math.max(0,n-_monthsElapsed(l.monthsLeftAnchor,_curMonthKey()));
+  return Math.max(0,n-_monthsElapsed(l.monthsLeftAnchor,key));
 }
-function _loanEnded(l){
-  return _loanMonthsLeft(l)===0;
+function _nextMonthKey(key){
+  const [y,m]=key.split('-').map(Number);
+  return mk(m===12?y+1:y,m===12?0:m);
 }
-function activeLoans(){ return loans.filter(l=>!l.closed&&!_loanEnded(l)); }
+function _loanScheduled(loan,key){
+  const keys=Object.keys(loan.schedule||{}).filter(k=>k<=key).sort();
+  return Number(keys.length?loan.schedule[keys[keys.length-1]]:loan.monthly)||0;
+}
+function _loanAt(loan,key){
+  const round=v=>Math.round(v*100)/100;
+  const asOf=String(loan?.asOf||'').slice(0,7);
+  const anchor=asOf>'2026-11'?asOf:'2026-11';
+  const tracked=Number(loan?.remaining)>0;
+  let balance=tracked?Number(loan.remaining):null;
+  if(key<=anchor)return {monthly:_loanScheduled(loan||{},key),remaining:balance,ended:false};
+  let monthly=0,before=balance;
+  for(let m=_nextMonthKey(anchor);m<=key;m=_nextMonthKey(m)){
+    const payment=_loanScheduled(loan,m);
+    if(!tracked){monthly=payment;continue;}
+    before=balance;
+    const interest=balance*(Number(loan.rate)||0)/1200;
+    monthly=balance>0?round(Math.min(payment,balance+interest)):0;
+    balance=round(Math.max(0,balance-Math.max(0,monthly-interest)));
+  }
+  return {monthly,remaining:balance,ended:tracked&&before===0};
+}
+function _loanNow(l){
+  const s=_loanAt(l,_curMonthKey());
+  return {...l,monthly:s.monthly,...(s.remaining===null?{}:{remaining:s.remaining})};
+}
+function _loanMoneyPatch(prior,monthly,remaining){
+  if(!prior)return {monthly,remaining,asOf:localISO()};
+  const current=_curMonthKey(),shown=_loanAt(prior,current);
+  const shownRemaining=shown.remaining??(Number(prior.remaining)||0);
+  const later=Object.fromEntries(Object.entries(prior.schedule||{}).filter(([k])=>k>current));
+  if(remaining!==shownRemaining)return {monthly,remaining,asOf:localISO(),schedule:later};
+  if(monthly===shown.monthly)return {};
+  const changed=_loanAt({...prior,schedule:{...prior.schedule,[current]:monthly}},current).remaining;
+  if(changed===0)return {schedule:{...prior.schedule,[current]:monthly}};
+  return {monthly,schedule:later,...(changed===null?{}:{remaining:changed,asOf:localISO()})};
+}
+function _loanEnded(l,key=_curMonthKey()){
+  return _loanMonthsLeft(l,key)===0||_loanAt(l,key).ended;
+}
+function activeLoans(){ return loans.filter(l=>!l.closed&&!_loanEnded(l)).map(_loanNow); }
 function activePayments(){ return payments.filter(p=>!p.closed); }
 let fixedExpenses = _readStored(_modeKey('budget_fixed'),[]);
 let insurances    = _readStored(_modeKey('budget_insurances'),[]);
@@ -3498,6 +3539,7 @@ let catChart=null, barChart=null;
 function saveData(){
   if(!_canWriteLocalData())return;
   _stampChanges();
+  if(_recordPlan())_persistPlan();
   localStorage.setItem(_modeKey('budget_tx'),    JSON.stringify(transactions));
   localStorage.setItem(_modeKey('budget_goals'), JSON.stringify(goals));
   localStorage.setItem(_modeKey('budget_subs'),  JSON.stringify(subscriptions));
@@ -4511,14 +4553,15 @@ function _cfSectionHtml(title,total,inner){
 }
 function renderTxCategorized(byCat){
   let html='';
-  const allFixed=getEffectiveFixedCats();
+  const vk=mk(currentYear,currentMonth),locked=vk!==_curMonthKey();
+  const allFixed=_fixedCatsFor(vk);
   const past=_viewingPastMonth();
   if(txListFilter!=='variable'){
     const savingEntries=[];
-    _funds().forEach(row=>{
-      const cat=row.id,amount=_fxMonthly(cat),posts=_fundPostsTx(cat);
+    (locked?_savingCatsFor(vk).map(id=>_fxRow(id)||{id,savings:true}).filter(r=>_fxFor(r.id,vk)>0):_funds()).forEach(row=>{
+      const cat=row.id,amount=_fxFor(cat,vk),posts=_fundPostsTx(cat);
       const key='sv:'+cat;
-      const rowHtml=_expRowHtml({key,cat,label:cat,iconCat:'הוראת קבע לחסכון',badge:posts?'':'מהמשכורת',amount,editable:!past,
+      const rowHtml=_expRowHtml({key,cat,label:cat,iconCat:'הוראת קבע לחסכון',badge:posts?'':'מהמשכורת',amount,editable:!locked,
         onEdit:'editFund(\''+attrArg(cat)+'\')',
         onDelete:'deleteFund(\''+attrArg(cat)+'\')',
         body:_expTxListHtml(cat,byCat)+(past?'':'<button type="button" class="exp-add-row" onclick="event.stopPropagation();editFund(\''+attrArg(cat)+'\')">+ עדכן חיסכון או השקעה</button>')});
@@ -4541,14 +4584,15 @@ function renderTxCategorized(byCat){
   if(txListFilter==='all')html+=_expIncomeSectionHtml();
   if(txListFilter!=='variable'){
     const fxEntries=[];
-    const nonSavingFixed=allFixed.filter(cat=>!_isSavingCat(cat));
-    nonSavingFixed.filter(cat=>FIXED_AUTO[cat]||_fxMonthly(cat)>0).forEach(cat=>{
+    const savingNames=_savingCatsFor(vk);
+    const nonSavingFixed=allFixed.filter(cat=>!savingNames.includes(cat));
+    nonSavingFixed.filter(cat=>locked?_fxFor(cat,vk)>0:FIXED_AUTO[cat]||_fxMonthly(cat)>0).forEach(cat=>{
       const auto=!!FIXED_AUTO[cat];
-      const amount=_fxMonthly(cat);
+      const amount=_fxFor(cat,vk);
       const key='fx:'+cat;
       const rowHtml=auto
         ?_expRowHtml({key,cat,amount,auto:true,body:_expStructListHtml(_EXP_AUTO_KIND[cat])})
-        :_expRowHtml({key,cat,amount,planned:true,editable:!past,
+        :_expRowHtml({key,cat,amount,planned:true,editable:!locked,
             onEdit:'_expEditManual(\''+attrArg(cat)+'\')',
             onDelete:'_expDeleteManual(\''+attrArg(cat)+'\')',
             body:_expTxListHtml(cat,byCat)});
@@ -4566,10 +4610,10 @@ function renderTxCategorized(byCat){
     // Same fix as renderBudget: list every category that has spending this period,
     // not just the ones with a budget defined.
     const _spentCats=Object.keys(byCat).filter(c=>(byCat[c]||[]).some(t=>!t.fx));
-    [...new Set([...Object.keys(budgets),..._spentCats])].filter(c=>_varCats.includes(c)).forEach(cat=>{
+    [...new Set([...Object.keys(_budgetsFor(vk)),..._spentCats])].filter(c=>_varCats.includes(c)).forEach(cat=>{
       const amount=(byCat[cat]||[]).filter(t=>!t.fx).reduce((s,t)=>s+t.amount,0);
       const key='var:'+cat;
-      const rowHtml=_expRowHtml({key,cat,amount,editable:true,
+      const rowHtml=_expRowHtml({key,cat,amount,editable:!locked,
         onEdit:'editBudgetCat(\''+attrArg(cat)+'\')',
         onDelete:'deleteBudget(\''+attrArg(cat)+'\')',
         body:_expTxListHtml(cat,byCat)});
@@ -5006,7 +5050,7 @@ function _mergeSettings3(base,local,cloud){
   const pick=(was,mine,theirs)=>mine!==undefined&&_stableStr(mine)!==_stableStr(was)?mine:theirs!==undefined?theirs:mine;
   const out={};
   for(const key of new Set([...Object.keys(local||{}),...Object.keys(cloud||{})])){
-    if(key==='incomeHistory'||key==='incomeSources')continue;
+    if(key==='incomeHistory'||key==='incomeSources'||key==='planHistory'||key==='planApplied')continue;
     const value=pick(base?.[key],local?.[key],cloud?.[key]);
     if(value!==undefined)out[key]=value;
   }
@@ -5017,6 +5061,10 @@ function _mergeSettings3(base,local,cloud){
     for(const month of new Set([...Object.keys(local?.incomeHistory||{}),...Object.keys(cloud?.incomeHistory||{})]))
       out.incomeHistory[month]=pick(inherited(month),local?.incomeHistory?.[month],cloud?.incomeHistory?.[month]);
   }
+  const plan=_mergePlanHistory(base?.planHistory,local?.planHistory,cloud?.planHistory);
+  if(plan)out.planHistory=plan;
+  const applied=[local?.planApplied,cloud?.planApplied].filter(Boolean).sort().pop();
+  if(applied)out.planApplied=applied;
   const sources=pick(base?.incomeSources,local?.incomeSources,cloud?.incomeSources);
   if(sources!==undefined)out.incomeSources=sources;
   return out;
@@ -5063,6 +5111,7 @@ async function _doCloudSave(){
         const hist=cloudNewer?{...(userSettings.incomeHistory||{}),...(cloudSettings.incomeHistory||{})}:{...(cloudSettings.incomeHistory||{}),...(userSettings.incomeHistory||{})};
         if(cloudNewer&&_stableStr(cloudSettings)!==_stableStr({...userSettings,incomeHistory:cloudSettings.incomeHistory})){userSettings={...userSettings,...cloudSettings};changed=true;}
         if(Object.keys(hist).length){userSettings.incomeHistory=hist;_syncCurrentIncome();}
+        if(cloudSettings.planHistory)userSettings.planHistory=_mergePlanHistory(undefined,userSettings.planHistory,cloudSettings.planHistory);
         localStorage.setItem(_modeKey('budget_settings'),JSON.stringify(userSettings));
         if(cloudNewer)localStorage.setItem(_modeKey('budget_settings_ts'),String(cloudTs));
       }
@@ -5144,6 +5193,7 @@ async function _loadFromCloud(silent){
           localStorage.setItem(_modeKey('budget_settings_ts'),String(cloudTs||Date.now()));
         }
       }
+      if(_syncPlan())changed=true;
       if(!silent||changed){refreshAll();}
       _decideOnboarding();
     } else {
@@ -7471,13 +7521,14 @@ function renderDashGoals(){
   if(bigNum){bigNum.textContent=fmt(total);bigNum.style.color='var(--accent)';}
   if(bigLabel)bigLabel.textContent=_dashPeriod==='week'?'הוצאות ב-7 הימים האחרונים':_dashPeriod==='all'?'סך כל ההוצאות':'הוצאות מתחילת החודש';
   const _dashCats=getEffectiveExpenseCats();
-  const limitFor=cat=>(_dashPeriod==='month'&&budgets[cat])?Math.max(0,budgets[cat]+_budgetCarry(cat)):(budgets[cat]||0);
+  const view=_dashPeriod==='month'?_budgetsFor(mk(currentYear,currentMonth)):budgets;
+  const limitFor=cat=>(_dashPeriod==='month'&&view[cat])?Math.max(0,view[cat]+_budgetCarry(cat)):(view[cat]||0);
   const priority=cat=>{const spent=spentByCat[cat]||0;const limit=limitFor(cat);return _dashPeriod==='month'?(limit>0?spent/limit:(spent>0?Infinity:0)):spent;};
-  const cats=Object.keys(budgets).filter(c=>_dashCats.includes(c)).sort((a,b)=>priority(b)-priority(a)||a.localeCompare(b,'he')).slice(0,8);
+  const cats=Object.keys(view).filter(c=>_dashCats.includes(c)).sort((a,b)=>priority(b)-priority(a)||a.localeCompare(b,'he')).slice(0,8);
   const R=34,C=2*Math.PI*R;
   grid.innerHTML=cats.length?cats.map(cat=>{
     const s=spentByCat[cat]||0;
-    const lim=(_dashPeriod==='month'&&budgets[cat])?Math.max(0,budgets[cat]+_budgetCarry(cat)):(budgets[cat]||0);
+    const lim=limitFor(cat);
     const pct=lim?Math.min(s/lim,1):(s>0?1:0);
     const state=progState(Math.round(pct*100),[[90,'danger'],[70,'warn'],[0,'']]);
     return '<button type="button" class="dash-ring-item" data-cat="'+esc(cat)+'" title="'+esc(cat)+'">'
@@ -7691,9 +7742,10 @@ function renderTxPage(){
   let dispInc=inc, dispExp=exp, dispSav=mTx.filter(t=>t.type==='saving').reduce((s,t)=>s+t.amount,0);
   if(!hasRange&&_txFlowView==='plan'){
     dispInc=_incomeSourcesFor(currentYear,currentMonth).reduce((a,s)=>a+(parseFloat(s.amount)||0),0);
-    let plannedFixed=0;getEffectiveFixedCats().filter(c=>!_isSavingCat(c)).forEach(c=>plannedFixed+=_fxMonthly(c));
-    dispSav=_savingCats().filter(_fundPostsTx).reduce((a,c)=>a+_fxMonthly(c),0);
-    let plannedVar=0;getEffectiveExpenseCats().forEach(c=>{if(budgets[c])plannedVar+=budgets[c];});
+    const vk=mk(currentYear,currentMonth),savingNames=_savingCatsFor(vk),view=_budgetsFor(vk);
+    let plannedFixed=0;_fixedCatsFor(vk).filter(c=>!savingNames.includes(c)).forEach(c=>plannedFixed+=_fxFor(c,vk));
+    dispSav=savingNames.filter(_fundPostsTx).reduce((a,c)=>a+_fxFor(c,vk),0);
+    let plannedVar=0;getEffectiveExpenseCats().forEach(c=>{if(view[c])plannedVar+=view[c];});
     dispExp=plannedFixed+plannedVar;
   }
   const incEl=document.getElementById('txPageIncome');const expEl=document.getElementById('txPageExpense');const rngEl=document.getElementById('txRangeExpense');const flowEl=document.getElementById('txPageFlow');
@@ -7889,7 +7941,7 @@ function toggleBudgetRollover(on){
   showToast(on?'♻️ גלגול תקציב פעיל — יתרה שלא נוצלה עוברת לחודש הבא':'✓ גלגול תקציב כובה');
 }
 function _budgetCarry(cat){
-  if(!userSettings.budgetRollover||!budgets[cat])return 0;
+  if(!userSettings.budgetRollover||!_budgetFor(cat,mk(currentYear,currentMonth)))return 0;
   // צוברים אחורה על חודשים רצופים עם פעילות, כדי שעודף יצטבר וחריגה לא תיענש פעמיים
   const prior=[];
   let m=currentMonth,y=currentYear;
@@ -7897,12 +7949,12 @@ function _budgetCarry(cat){
     if(m===0){m=11;y--;}else{m--;}
     const mTx=getMonthTx(y,m);
     if(!mTx.length)break;
-    prior.unshift(mTx);
+    prior.unshift({mTx,limit:_budgetFor(cat,mk(y,m))});
   }
   let carry=0;
-  prior.forEach(mTx=>{
+  prior.forEach(({mTx,limit})=>{
     const spent=mTx.filter(t=>t.type==='expense'&&t.cat===cat).reduce((s,t)=>s+t.amount,0);
-    carry=Math.max(0,budgets[cat]+carry)-spent;
+    carry=limit?Math.max(0,limit+carry)-spent:0;
   });
   return carry;
 }
@@ -7917,9 +7969,10 @@ function _sumFigures(y=currentYear,m=currentMonth){
   const byCat=(list)=>{const o={};list.forEach(t=>{o[t.cat]=(o[t.cat]||0)+(+t.amount||0);});return Object.entries(o).map(([label,value])=>({label,value}));};
   const actFixedCats=byCat(expTx.filter(t=>isFixed(t))),actVarCats=byCat(expTx.filter(t=>!isFixed(t)));
   const srcInc=_incomeSourcesFor(y,m).reduce((s,x)=>s+(parseFloat(x.amount)||0),0);
-  const planFixedCats=getEffectiveFixedCats().filter(c=>!_isSavingCat(c)).map(c=>({label:c,value:_fxMonthly(c)})).filter(c=>c.value>0);
-  const planVarCats=getEffectiveExpenseCats().filter(c=>budgets[c]).map(c=>({label:c,value:budgets[c]}));
-  const planSav=_savingCats().filter(_fundPostsTx).reduce((s,c)=>s+_fxMonthly(c),0);
+  const vk=mk(y,m),savingNames=_savingCatsFor(vk),view=_budgetsFor(vk);
+  const planFixedCats=_fixedCatsFor(vk).filter(c=>!savingNames.includes(c)).map(c=>({label:c,value:_fxFor(c,vk)})).filter(c=>c.value>0);
+  const planVarCats=getEffectiveExpenseCats().filter(c=>view[c]).map(c=>({label:c,value:view[c]}));
+  const planSav=savingNames.filter(_fundPostsTx).reduce((s,c)=>s+_fxFor(c,vk),0);
   const add=l=>l.reduce((s,c)=>s+c.value,0);
   const planFixed=add(planFixedCats),planVar=add(planVarCats),actFixed=add(actFixedCats),actVar=add(actVarCats);
   const planInc=srcInc||monthlyIncomeFor(y,m);
@@ -8143,10 +8196,10 @@ function _monthsElapsed(fromKey,toKey){
   const[fy,fm]=fromKey.split('-').map(Number),[ty,tm]=toKey.split('-').map(Number);
   return (ty-fy)*12+(tm-fm);
 }
-function _payCalc(p){
+function _payCalc(p,key=_curMonthKey()){
   const total=parseFloat(p.total)||0, amt=parseFloat(p.amount)||0;
   const base=parseFloat(p.current)||0;
-  const cur=p.currentAnchor?Math.max(0,Math.min(total,base+_monthsElapsed(p.currentAnchor,_curMonthKey()))):base;
+  const cur=p.currentAnchor?Math.max(0,Math.min(total,base+_monthsElapsed(p.currentAnchor,key))):base;
   const left=Math.max(0,total-cur);
   return {left,sum:left*amt,current:cur};
 }
@@ -8381,6 +8434,136 @@ function _funds(){
   return _savingCats().map(id=>_fxRow(id)||{id}).filter(r=>r.savings||_fxMonthly(r.id)>0);
 }
 function _fxTxId(mkey,cat){return 'fx|'+mkey+'|'+cat;}
+function _planValueAt(series,key){
+  const keys=Object.keys(series||{}).filter(k=>k<=key).sort();
+  return keys.length?Number(series[keys[keys.length-1]])||0:0;
+}
+function _planRecord(history,live,key){
+  const out={};
+  for(const kind of ['fixed','budgets']){
+    const series={...(history?.[kind]||{})};
+    for(const cat of new Set([...Object.keys(series),...Object.keys(live[kind])])){
+      const value=live[kind][cat]||0;
+      if(!history){series[cat]={'0000-00':value};continue;}
+      const own=series[cat]||{'0000-00':0};
+      series[cat]=_planValueAt(own,key)===value?own:{...own,[key]:value};
+    }
+    out[kind]=series;
+  }
+  const savings={...history?.savings,...live.savings};
+  if(Object.keys(savings).length)out.savings=savings;
+  return out;
+}
+function _planLive(){
+  const fixed={},limits={},savings={};
+  const sources={'החזר הלוואות + חיוב קבוע':loans,'עסקאות בתשלומים':payments,'מנויים ושירותים':subscriptions,'ביטוחים':insurances};
+  new Set([...fixedExpenses.map(r=>r.id),...Object.keys(FIXED_AUTO)]).forEach(c=>{
+    const row=_fxRow(c),manual=FIXED_AUTO[c]&&row&&!row.linkedSource&&!sources[c]?.length;
+    fixed[c]=Number(manual?row.amount:_fxMonthly(c))||0;
+  });
+  Object.entries(budgets).forEach(([c,v])=>{limits[c]=Number(v)||0;});
+  fixedExpenses.forEach(r=>{if(r.savings)savings[r.id]=true;});
+  return {fixed,budgets:limits,savings};
+}
+function _recordPlan(){
+  const key=_curMonthKey();
+  if(userSettings.planApplied&&userSettings.planApplied<key)return false;
+  const next=_planRecord(userSettings.planHistory,_planLive(),key);
+  if(userSettings.planApplied===key&&_stableStr(next)===_stableStr(userSettings.planHistory))return false;
+  userSettings.planHistory=next;userSettings.planApplied=key;
+  return true;
+}
+function _planSource(cat,key){
+  if(_fxRow(cat)?.linkedSource==='mapping')return null;
+  if(cat==='החזר הלוואות + חיוב קבוע'&&loans.length)return Math.round(loans.filter(l=>!l.closed&&!l.hidden&&!_loanEnded(l,key)).reduce((s,l)=>s+_loanAt(l,key).monthly,0)*100)/100;
+  if(cat==='עסקאות בתשלומים'&&payments.length)return payments.filter(p=>!p.closed&&!p.hidden&&Number(p.total)>0&&_payCalc(p,key).left>0).reduce((s,p)=>s+(Number(p.amount)||0),0);
+  return null;
+}
+function _planFor(kind,cat,key,live){
+  const current=_curMonthKey(),series=userSettings.planHistory?.[kind]?.[cat];
+  if(key===current)return live;
+  if(key<current)return series?_planValueAt(series,key):live;
+  const computed=_planSource(cat,key);
+  if(computed!==null)return computed;
+  return series&&Object.keys(series).some(k=>k>current&&k<=key)?_planValueAt(series,key):live;
+}
+function _fxFor(cat,key){
+  return _planFor('fixed',cat,key,_fxMonthly(cat));
+}
+function _budgetFor(cat,key){
+  return _planFor('budgets',cat,key,Number(budgets[cat])||0);
+}
+function _budgetsFor(key){
+  const out={};
+  new Set([...Object.keys(budgets),...Object.keys(userSettings.planHistory?.budgets||{})]).forEach(c=>{const v=_budgetFor(c,key);if(v>0)out[c]=v;});
+  return out;
+}
+function _fixedCatsFor(key){
+  if(key===_curMonthKey())return getEffectiveFixedCats();
+  return [...new Set([...getEffectiveFixedCats(),...Object.keys(userSettings.planHistory?.fixed||{})])];
+}
+function _savingCatsFor(key){
+  if(key>=_curMonthKey())return _savingCats();
+  return [...new Set([..._savingCats(),...Object.keys(userSettings.planHistory?.savings||{})])];
+}
+function _setPlanAmount(cat,amount){
+  const row=fixedExpenses.find(r=>r.id===cat);
+  if(amount>0){if(row)row.amount=amount;else fixedExpenses.push({id:cat,amount,...(userSettings.planHistory?.savings?.[cat]?{savings:true}:{})});}
+  else if(row?.savings)row.amount=0;
+  else if(row)fixedExpenses=fixedExpenses.filter(f=>f.id!==cat);
+}
+function _rollPlan(){
+  const current=_curMonthKey(),history=userSettings.planHistory,applied=userSettings.planApplied;
+  if(!history||!applied||applied>=current)return false;
+  const due=series=>Object.keys(series).some(k=>k>applied&&k<=current);
+  let next=history;
+  for(let m=_nextMonthKey(applied);m<current;m=_nextMonthKey(m)){
+    for(const row of fixedExpenses){
+      const amount=_planSource(row.id,m);
+      if(amount===null)continue;
+      for(const kind of ['fixed','budgets']){
+        const series=next[kind]?.[row.id]||{'0000-00':Number(row.amount)||0};
+        if(_planValueAt(series,m)!==amount)next={...next,[kind]:{...next[kind],[row.id]:{...series,[m]:amount}}};
+      }
+    }
+  }
+  Object.entries(history.fixed||{}).forEach(([cat,series])=>{if(due(series))_setPlanAmount(cat,_planValueAt(series,current));});
+  Object.entries(history.budgets||{}).forEach(([cat,series])=>{
+    if(!due(series))return;
+    const v=_planValueAt(series,current);
+    if(v>0)budgets[cat]=v;else delete budgets[cat];
+  });
+  userSettings.planHistory=next;userSettings.planApplied=current;
+  return true;
+}
+function _persistPlan(){
+  localStorage.setItem(_modeKey('budget_settings'),JSON.stringify(userSettings));
+}
+function _syncPlan(){
+  const rolled=_rollPlan(),recorded=_recordPlan();
+  if(!rolled&&!recorded)return false;
+  _persistPlan();
+  saveData();
+  return true;
+}
+function _mergePlanHistory(base,local,cloud){
+  if(!local||!cloud)return local||cloud;
+  const out={};
+  for(const kind of ['fixed','budgets']){
+    out[kind]={};
+    for(const cat of new Set([...Object.keys(local[kind]||{}),...Object.keys(cloud[kind]||{})])){
+      const was=base?.[kind]?.[cat]||{},mine=local[kind]?.[cat]||{},theirs=cloud[kind]?.[cat]||{};
+      out[kind][cat]={};
+      for(const m of new Set([...Object.keys(mine),...Object.keys(theirs)])){
+        const changedHere=was[m]!==undefined&&mine[m]!==undefined&&mine[m]!==was[m];
+        out[kind][cat][m]=changedHere?mine[m]:theirs[m]??mine[m];
+      }
+    }
+  }
+  const savings={...local.savings,...cloud.savings};
+  if(Object.keys(savings).length)out.savings=savings;
+  return out;
+}
 function _curMonthKey(){const n=new Date();return mk(n.getFullYear(),n.getMonth());}
 function _fxUpsert(mkey,cat,amount,overwrite){
   const id=_fxTxId(mkey,cat);
@@ -8915,8 +9098,9 @@ function editLoan(id){
   const l=loans.find(x=>x.id===id);if(!l)return;
   _editingLoanId=id;
   document.getElementById('loanName').value=l.name||'';
-  document.getElementById('loanMonthly').value=l.monthly||'';
-  document.getElementById('loanRemaining').value=l.remaining||'';
+  const shown=_loanNow(l);
+  document.getElementById('loanMonthly').value=shown.monthly||'';
+  document.getElementById('loanRemaining').value=shown.remaining||'';
   document.getElementById('loanLender').value=l.lender||'';
   document.getElementById('loanOriginal').value=l.original||'';
   document.getElementById('loanRate').value=l.rate||'';
@@ -8937,23 +9121,22 @@ function saveLoan(){
     name,
     lender:document.getElementById('loanLender').value.trim(),
     original:parseFloat(document.getElementById('loanOriginal').value)||0,
-    remaining:parseFloat(document.getElementById('loanRemaining').value)||0,
-    monthly,
     rate:parseFloat(document.getElementById('loanRate').value)||0,
     monthsLeft:parseInt(document.getElementById('loanMonthsLeft').value)||0,monthsLeftAnchor:(parseInt(document.getElementById('loanMonthsLeft').value)||0)>0?_curMonthKey():null,
     notes:document.getElementById('loanNotes').value.trim()
   };
+  const remaining=parseFloat(document.getElementById('loanRemaining').value)||0;
   const editingId=_editingLoanId;
   if(editingId!=null){
     const l=loans.find(x=>x.id===editingId);
-    if(l)Object.assign(l,patch);
+    if(l)Object.assign(l,patch,_loanMoneyPatch(l,monthly,remaining));
   }else{
-    loans.push({id:Date.now(),...patch});
+    loans.push({id:Date.now(),...patch,..._loanMoneyPatch(null,monthly,remaining)});
   }
   saveData();
   _clearLoanForm();
   _editingLoanId=null;
-  const needsOriginal=patch.remaining>0&&patch.original===0;
+  const needsOriginal=remaining>0&&patch.original===0;
   const _lb=document.querySelector('#addLoanSheet .btn-primary');if(_lb){_lb.textContent='✓';_lb.disabled=true;}
   setTimeout(()=>{
     closeSheet('addLoanSheet');renderLoans();renderTxPage();
@@ -9577,6 +9760,8 @@ function init(){
   const _catsMigrated=_migrateCats();         // remap locally-stored data from the old category list
   const _paysMigrated=_migratePayments();     // anchor legacy payment progress to the current month
   const _refineFixed=_fixRefinedCats();       // repair rows the AI guessed before the dictionary knew the word
+  if(_localStorageOwner==='guest')_syncPlan();
+  else if(_recordPlan())_persistPlan();
   if(_fxApply()||_catsMigrated||_paysMigrated||_refineFixed)saveData();  // materialize this month's fixed expenses
   var _tmode=localStorage.getItem('budget_theme');
   if(!_tmode){ var _od=localStorage.getItem('budget_dark'); _tmode=_od==='1'?'dark':(_od==='0'?'light':'system'); }

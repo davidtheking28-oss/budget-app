@@ -1,3 +1,5 @@
+import { loanAt } from './loanMath.js';
+
 export const MONTH_NAMES = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
 
 export function mk(y, m) {
@@ -51,19 +53,26 @@ function monthsElapsed(fromKey, toKey) {
   return (ty - fy) * 12 + (tm - fm);
 }
 
-export function loanMonthsLeft(l) {
+const thisMonth = () => { const now = new Date(); return mk(now.getFullYear(), now.getMonth()); };
+
+export function loanMonthsLeft(l, key = thisMonth()) {
   const n = parseInt(l?.monthsLeft, 10);
   if (!(n > 0)) return null;
   if (!l.monthsLeftAnchor) return n;
-  const now = new Date();
-  return Math.max(0, n - monthsElapsed(l.monthsLeftAnchor, mk(now.getFullYear(), now.getMonth())));
+  return Math.max(0, n - monthsElapsed(l.monthsLeftAnchor, key));
 }
 
-export function isLoanEnded(l) { return loanMonthsLeft(l) === 0; }
+export function isLoanEnded(l, key = thisMonth()) { return loanMonthsLeft(l, key) === 0 || loanAt(l, key).ended; }
 
-export function currentInstallments(p, total) {
+export function loansNow(loans, key = thisMonth()) {
+  return (loans || []).map(loan => {
+    const { monthly, remaining } = loanAt(loan, key);
+    return { ...loan, monthly, ...(remaining === null ? {} : { remaining }) };
+  });
+}
+
+export function currentInstallments(p, total, key = thisMonth()) {
   const base = parseFloat(p.current) || 0;
   if (!p.currentAnchor) return base;
-  const now = new Date();
-  return Math.max(0, Math.min(total, base + monthsElapsed(p.currentAnchor, mk(now.getFullYear(), now.getMonth()))));
+  return Math.max(0, Math.min(total, base + monthsElapsed(p.currentAnchor, key)));
 }
