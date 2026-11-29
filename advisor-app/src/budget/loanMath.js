@@ -39,7 +39,8 @@ export function loanMoneyPatch(prior, form, todayISO) {
   const shown = loanAt(prior, current);
   const shownRemaining = shown.remaining ?? (prior.remaining == null || prior.remaining === '' ? null : Number(prior.remaining));
   const asOfChanged = (form.asOf || '') !== (prior.asOf || '');
-  if (remaining === shownRemaining && !asOfChanged) {
+  const rated = (Number(form.rate) || 0) !== (Number(prior.rate) || 0) && remaining > 0;
+  if (remaining === shownRemaining && !asOfChanged && !rated) {
     if (monthly === shown.monthly) return {};
     const [y, m, d] = todayISO.split('-').map(Number);
     return scheduleLoanMonthly(prior, current, monthly, new Date(y, m - 1, d));

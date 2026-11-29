@@ -39,6 +39,9 @@ describe('loanMoneyPatch', () => {
     expect(loanMoneyPatch(prior, { ...shown, monthly: '500' }, january))
       .toEqual({ monthly: 500, remaining: 2000, asOf: january, schedule: {} });
   });
+  it('re-anchors at the shown balance when only the rate changes', () => {
+    expect(loanMoneyPatch(prior, { ...shown, rate: '12' }, january)).toMatchObject({ remaining: 1000, asOf: january });
+  });
   it('stamps a new loan with today', () => {
     expect(loanMoneyPatch(null, { monthly: '300', remaining: '', asOf: '' }, january))
       .toEqual({ monthly: 300, remaining: null, asOf: january });

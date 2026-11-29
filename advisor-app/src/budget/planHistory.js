@@ -14,7 +14,7 @@ export function liveAmounts(data) {
   return {
     fixed: Object.fromEntries((data?.fixed_expenses || []).map(row => [row.id, Number(row.amount) || 0])),
     budgets: Object.fromEntries(Object.entries(data?.budgets || {}).map(([cat, amount]) => [cat, Number(amount) || 0])),
-    savings: Object.fromEntries((data?.fixed_expenses || []).filter(row => row.savings).map(row => [row.id, true]))
+    savings: Object.fromEntries((data?.fixed_expenses || []).filter(row => row.savings).map(row => [row.id, row.fromSalary ? 'salary' : true]))
   };
 }
 

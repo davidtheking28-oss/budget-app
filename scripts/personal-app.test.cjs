@@ -872,7 +872,7 @@ test('summary figures keep savings out of expenses and split fixed from variable
     currentYear:2026,currentMonth:10,getMonthTx:()=>tx,isFixed:t=>t.fixed,
     _incomeSourcesFor:()=>[{amount:'11000'}],monthlyIncomeFor:()=>10000,
     mk:(y,m)=>y+'-'+String(m+1).padStart(2,'0'),_savingCatsFor:()=>['הוראת קבע לחסכון'],_fundPostsTx:()=>true,_fixedCatsFor:()=>['דיור','הוראת קבע לחסכון'],
-    _fxFor:c=>c==='דיור'?3500:1000,getEffectiveExpenseCats:()=>['מזון לבית','פארם'],_budgetsFor:()=>({'מזון לבית':1500})
+    _fxFor:c=>c==='דיור'?3500:1000,getEffectiveExpenseCats:()=>['מזון לבית','פארם'],_varCatsFor:()=>['מזון לבית','פארם'],_budgetsFor:()=>({'מזון לבית':1500})
   });
   const f=ctx._sumFigures();
   assert.equal(f.planInc,11000);assert.equal(f.planExp,5000);
@@ -888,7 +888,7 @@ test('yearly summary adds the months up to the cutoff and merges categories',()=
     currentYear:2026,currentMonth:10,transactions:[{date:'2026-01-05'}],getMonthTx:()=>tx,isFixed:t=>t.fixed,
     _incomeSourcesFor:()=>[{amount:'11000'}],monthlyIncomeFor:()=>10000,
     mk:(y,m)=>y+'-'+String(m+1).padStart(2,'0'),_savingCatsFor:()=>[],_fundPostsTx:()=>true,_fixedCatsFor:()=>['דיור'],
-    _fxFor:()=>3500,getEffectiveExpenseCats:()=>['מזון לבית'],_budgetsFor:()=>({'מזון לבית':1500})
+    _fxFor:()=>3500,getEffectiveExpenseCats:()=>['מזון לבית'],_varCatsFor:()=>['מזון לבית'],_budgetsFor:()=>({'מזון לבית':1500})
   });
   const y=ctx._sumFiguresYear(2026,2);
   assert.equal(y.planInc,33000);assert.equal(y.planExp,15000);
@@ -1603,7 +1603,8 @@ test('a fund sums its opening balance and saving deposits',()=>{
 });
 
 test('a from-salary fund grows by its amount every month since it started',()=>{
-  const s=fundContext([])._fundStats({id:'G',amount:300,fromSalary:true,since:'2026-09',opening:0,savings:true},new Date(2026,10,26));
+  const ctx=fundContext([]);Object.assign(ctx,{userSettings:{},_curMonthKey:()=>'2026-11',mk:(y,m)=>y+'-'+String(m+1).padStart(2,'0')});
+  const s=ctx._fundStats({id:'G',amount:300,fromSalary:true,since:'2026-09',opening:0,savings:true},new Date(2026,10,26));
   assert.equal(s.deposited,900);
 });
 
@@ -1853,4 +1854,51 @@ test('a renamed category does not come back from a stale device',()=>{
   const out=ctx._mergePlanHistory(base,base,cloud);
   assert.equal(JSON.stringify(out.budgets.food),JSON.stringify({'0000-00':0}));
   assert.equal(out.budgets.groceries['2026-12'],500);
+});
+function monthCtx(month,extra={}){
+  const ctx=planCtx(month,{transactions:[],_syncMeta:{del:{tx:{}}},navigator:{onLine:true},...extra});
+  for(const name of ['_fxApply','_fxUpsert','_fxTxId','_fundPostsTx','_varCatsFor','_fundStats']){
+    const match=html.match(new RegExp('function '+name+'\\([^]*?\\n\\}'));
+    assert.ok(match,'missing '+name);
+    require('node:vm').runInContext(match[0],ctx);
+  }
+  ctx._isSavingCat=()=>false;ctx._persistPlan=()=>{};
+  ctx.getEffectiveFixedCats=()=>ctx.fixedExpenses.map(r=>r.id);
+  return ctx;
+}
+const rentPlan=()=>({planApplied:'2026-11',planHistory:{fixed:{rent:{'0000-00':3000,'2026-12':3500}},budgets:{}}});
+test('a signed-in app does not post a new month before the plan for it arrived',()=>{
+  const ctx=monthCtx('2026-12',{_localStorageOwner:'u1',fixedExpenses:[{id:'rent',amount:3000}],userSettings:rentPlan()});
+  assert.equal(ctx._fxApply(),false);
+  assert.equal(ctx.transactions.length,0);
+});
+test('offline the app moves to the new month and posts the planned amount',()=>{
+  const ctx=monthCtx('2026-12',{_localStorageOwner:'u1',navigator:{onLine:false},fixedExpenses:[{id:'rent',amount:3000}],userSettings:rentPlan()});
+  assert.equal(ctx._fxApply(),true);
+  assert.equal(ctx.transactions[0].amount,3500);
+});
+test('rolling the month corrects a standing expense already posted with the old amount',()=>{
+  const ctx=monthCtx('2026-12',{fixedExpenses:[{id:'rent',amount:3000}],userSettings:rentPlan(),transactions:[{id:'fx|2026-12|rent',cat:'rent',amount:3000}]});
+  ctx._rollPlan();
+  assert.equal(ctx.transactions[0].amount,3500);
+});
+test('a category removed later stays in the earlier month',()=>{
+  const ctx=monthCtx('2026-12',{userSettings:{planHistory:{fixed:{},budgets:{pets:{'0000-00':700,'2026-12':0},rent:{'0000-00':3000}}}},budgets:{}});
+  ctx.getEffectiveExpenseCats=()=>['food'];ctx._fixedCatsFor=()=>['rent'];
+  assert.equal(JSON.stringify(ctx._varCatsFor('2026-11')),JSON.stringify(['food','pets']));
+  assert.equal(JSON.stringify(ctx._varCatsFor('2026-12')),JSON.stringify(['food']));
+});
+test('a removed salary fund keeps counting as salary deducted',()=>{
+  const ctx=monthCtx('2026-12',{userSettings:{planHistory:{fixed:{},budgets:{},savings:{gemel:'salary'}}}});
+  assert.equal(ctx._fundPostsTx('gemel'),false);
+});
+test('a salary fund counts each past month at its own amount',()=>{
+  const ctx=monthCtx('2026-12',{userSettings:{planHistory:{fixed:{gemel:{'0000-00':800,'2026-12':1000}},budgets:{}}}});
+  const stats=ctx._fundStats({id:'gemel',fromSalary:true,since:'2026-01',amount:1000},new Date(2026,11,5));
+  assert.equal(stats.deposited,11*800+1000);
+});
+test('adding an interest rate does not rewrite the months already paid',()=>{
+  const ctx=planCtx('2027-03');
+  const patch=ctx._loanMoneyPatch({monthly:1000,remaining:20000,asOf:'2026-11-10'},1000,16000,12);
+  assert.equal(patch.remaining,16000);assert.equal(patch.asOf,'2027-03-05');
 });
