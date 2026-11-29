@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { mergeDoc, saveDoc } from './mergeDoc.js';
 import { supabase } from '../supabaseClient.js';
 import { toast } from '../toast.js';
 import Button from '../components/Button.jsx';
@@ -128,6 +129,7 @@ export default function ContentPlan({ advisorId }) {
   const saveChain = useRef(Promise.resolve());
   const fileInput = useRef(null);
   const latestDone = useRef(null);
+  const baseDone = useRef(undefined);
   const importingRef = useRef(false);
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState('');
@@ -143,6 +145,7 @@ export default function ContentPlan({ advisorId }) {
       for (const row of data || []) if (!byKind[row.kind]) byKind[row.kind] = row;
       ids.current = { [PROGRESS]: byKind[PROGRESS]?.id || null, [DOC]: byKind[DOC]?.id || null };
       setStored(byKind[PROGRESS]?.data?.done || null);
+      baseDone.current = byKind[PROGRESS]?.data;
       setDoc(validDoc(byKind[DOC]?.data) ? byKind[DOC].data : null);
     } catch {
       setError(true);
@@ -153,6 +156,14 @@ export default function ContentPlan({ advisorId }) {
 
   const save = useCallback(async (kind, payload) => {
     try {
+      if (ids.current[kind] && kind === PROGRESS) {
+        const merged = await saveDoc(supabase, TABLE, advisorId, ids.current[kind], baseDone.current, payload);
+        if (!merged) return false;
+        baseDone.current = merged;
+        latestDone.current = mergeDoc(payload.done, latestDone.current, merged.done);
+        if (JSON.stringify(merged.done) !== JSON.stringify(payload.done)) setStored(latestDone.current);
+        return true;
+      }
       if (ids.current[kind]) {
         const { error: err } = await supabase.from(TABLE).update({ data: payload, updated_at: new Date().toISOString() }).eq('id', ids.current[kind]).eq('advisor_id', advisorId);
         return !err;
@@ -160,6 +171,7 @@ export default function ContentPlan({ advisorId }) {
       const { data, error: err } = await supabase.from(TABLE).insert({ advisor_id: advisorId, kind, period: null, data: payload }).select().single();
       if (err) return false;
       ids.current[kind] = data.id;
+      if (kind === PROGRESS) baseDone.current = payload;
       return true;
     } catch {
       return false;

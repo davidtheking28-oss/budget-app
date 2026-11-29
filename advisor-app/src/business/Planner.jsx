@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { mergeDoc, saveDoc } from './mergeDoc.js';
 import { supabase } from '../supabaseClient.js';
 import Modal from './Modal.jsx';
 import Skeleton from '../components/Skeleton.jsx';
@@ -149,6 +150,7 @@ export default function Planner({ advisorId }) {
   const [now, setNow] = useState(() => new Date());
   const recordId = useRef(null);
   const latest = useRef(EMPTY);
+  const base = useRef(EMPTY);
   const saveTimer = useRef(null);
   const saveChain = useRef(Promise.resolve());
 
@@ -161,6 +163,7 @@ export default function Planner({ advisorId }) {
     const stored = rows?.[0]?.data;
     const next = { events: stored?.events || {}, notes: stored?.notes || {}, ...(stored?.availability ? { availability: stored.availability } : {}) };
     latest.current = next;
+    base.current = next;
     setData(next);
   }, [advisorId]);
 
@@ -171,12 +174,17 @@ export default function Planner({ advisorId }) {
     const payload = latest.current;
     try {
       if (recordId.current) {
-        const { error: err } = await supabase.from(TABLE).update({ data: payload, updated_at: new Date().toISOString() }).eq('id', recordId.current).eq('advisor_id', advisorId);
-        return !err;
+        const merged = await saveDoc(supabase, TABLE, advisorId, recordId.current, base.current, payload);
+        if (!merged) return false;
+        base.current = merged;
+        latest.current = mergeDoc(payload, latest.current, merged);
+        setData(latest.current);
+        return true;
       }
       const { data: row, error: err } = await supabase.from(TABLE).insert({ advisor_id: advisorId, kind: KIND, period: null, data: payload }).select().single();
       if (err) return false;
       recordId.current = row.id;
+      base.current = payload;
       return true;
     } catch {
       return false;
