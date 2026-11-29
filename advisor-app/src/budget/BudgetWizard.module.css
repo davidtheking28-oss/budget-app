@@ -15,16 +15,6 @@
 .positive { color: var(--green); }
 .negative { color: var(--red); }
 
-.warn {
-  background: rgba(var(--red-rgb), 0.1);
-  border: 1px solid rgba(var(--red-rgb), 0.28);
-  color: var(--red);
-  border-radius: var(--radius-sm);
-  padding: var(--space-3) var(--space-4);
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-
 .body { min-height: 220px; display: flex; flex-direction: column; gap: var(--space-4); }
 
 .summarySection { display: flex; flex-direction: column; gap: var(--space-3); }
