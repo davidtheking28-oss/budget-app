@@ -11,8 +11,8 @@ import ActionMenu from '../components/ActionMenu.jsx';
 import EditButton from '../components/EditButton.jsx';
 import { toast } from '../toast.js';
 import { addItem, updateItem, removeItem } from './itemHelpers.js';
-import { localISODate, formatDate, loansNow } from './monthUtils.js';
-import { loanMoneyPatch } from './loanMath.js';
+import { localISODate, formatDate, loansNow, mk, MONTH_NAMES } from './monthUtils.js';
+import { loanEditPatch } from './loanMath.js';
 import CreditCards from './CreditCards.jsx';
 import CollapsibleSection from '../components/CollapsibleSection.jsx';
 import styles from './Credit.module.css';
@@ -42,7 +42,12 @@ function StatusToggle({ hidden, name, onToggle }) {
   );
 }
 
-export default function Credit({ clientUserId, advisorId, focus }) {
+export default function Credit({ clientUserId, advisorId, focus, year, month }) {
+  const currentKey = localISODate().slice(0, 7);
+  const selectedKey = year === undefined ? currentKey : mk(year, month);
+  const editKey = selectedKey > currentKey ? selectedKey : currentKey;
+  const ahead = editKey > currentKey;
+  const monthName = key => MONTH_NAMES[Number(key.slice(5)) - 1] + ' ' + key.slice(0, 4);
   const { data, loading, error, reload, save } = useClientBudget(clientUserId, advisorId);
   const [loanForm, setLoanForm] = useState(EMPTY_LOAN);
   const [editingLoanId, setEditingLoanId] = useState(null);
@@ -67,11 +72,13 @@ export default function Credit({ clientUserId, advisorId, focus }) {
     const prior = editingLoanId != null ? (data.loans || []).find(l => l.id === editingLoanId) : null;
     const patch = {
       name: loanForm.name.trim(),
-      ...loanMoneyPatch(prior, loanForm, localISODate()),
+      ...loanEditPatch(prior, loanForm, editKey, localISODate()),
       original: Math.max(0, parseFloat(loanForm.original) || 0),
-      rate: parseFloat(loanForm.rate) || 0,
-      monthsLeft: monthsLeft > 0 ? monthsLeft : null,
-      monthsLeftAnchor: monthsLeft > 0 ? monthKey(now.getFullYear(), now.getMonth()) : null
+      ...(ahead && prior ? {} : {
+        rate: parseFloat(loanForm.rate) || 0,
+        monthsLeft: monthsLeft > 0 ? monthsLeft : null,
+        monthsLeftAnchor: monthsLeft > 0 ? (ahead ? editKey : monthKey(now.getFullYear(), now.getMonth())) : null
+      })
     };
     savingRef.current = true;
     setSaving('loan');
@@ -88,7 +95,7 @@ export default function Credit({ clientUserId, advisorId, focus }) {
       setSaving('');
     }
   }
-  function startEditLoan(stored) { const [l] = loansNow([stored]); setLoanError(''); setEditingLoanId(l.id); setLoanForm({ name: l.name || '', monthly: l.monthly ?? '', remaining: l.remaining ?? '', original: l.original ?? '', rate: l.rate ?? '', asOf: l.asOf || '', monthsLeft: loanMonthsLeft(l) ?? '' }); }
+  function startEditLoan(stored) { const [l] = loansNow([stored], editKey); setLoanError(''); setEditingLoanId(l.id); setLoanForm({ name: l.name || '', monthly: l.monthly ?? '', remaining: l.remaining ?? '', original: l.original ?? '', rate: l.rate ?? '', asOf: l.asOf || '', monthsLeft: loanMonthsLeft(l, editKey) ?? '' }); }
 
   function resetPaymentForm() { setPaymentForm(EMPTY_PAYMENT); setEditingPaymentId(null); }
   async function submitPayment() {
@@ -129,10 +136,11 @@ export default function Credit({ clientUserId, advisorId, focus }) {
   if (focus === 'cards') return <CreditCards settings={data.settings} save={save} />;
 
   const cards = data.settings?.creditCards || [];
-  const loans = loansNow((data.loans || []).filter(l => !l.closed && !isLoanEnded(l)));
+  const loans = loansNow((data.loans || []).filter(l => !l.closed && !isLoanEnded(l, editKey)), editKey);
   const activeLoans = loans.filter(l => !l.hidden);
   const storedLoan = l => (data.loans || []).find(item => item.id === l.id) || l;
-  const upcoming = l => Object.entries(l.schedule || {}).filter(([key]) => key > localISODate().slice(0, 7)).sort();
+  const upcoming = l => Object.entries(l.schedule || {}).filter(([key]) => key > editKey).sort();
+  const locked = ahead && editingLoanId != null;
   const loansMonthly = activeLoans.reduce((s, l) => s + (l.monthly || 0), 0);
   const loansBalance = activeLoans.reduce((s, l) => s + (l.remaining || 0), 0);
   const loansLeft = activeLoans.reduce((s, l) => { const n = loanPayoffMonths(l.remaining, l.monthly, l.rate); return s + (n && n !== Infinity ? n * l.monthly : l.remaining || 0); }, 0);
@@ -194,6 +202,9 @@ export default function Credit({ clientUserId, advisorId, focus }) {
   return (
     <div className={styles.section}>
       <CollapsibleSection title={<>חובות והלוואות<span className={styles.countBadge}>{loans.length}</span></>}>
+        {selectedKey !== currentKey && <p className={styles.monthNotice} role="status">{ahead
+          ? `מוצג ${monthName(editKey)}. שינוי בהחזר החודשי חל מ${monthName(editKey)} והלאה, והחודשים שלפניו לא משתנים.`
+          : `מוצג המצב של ${monthName(currentKey)}. שינוי כאן חל מ${monthName(currentKey)} והלאה.`}</p>}
         <div className={styles.loanSummary} aria-label="סיכום הלוואות">
           <div><span>החזר חודשי</span><strong>{fmt(loansMonthly)}</strong></div>
           <div><span>יתרת קרן שדווחה</span><strong>{activeLoans.some(l => l.remaining != null && l.remaining !== '') ? fmt(loansBalance) : 'לא הוזנה'}</strong></div>
@@ -206,7 +217,7 @@ export default function Credit({ clientUserId, advisorId, focus }) {
               <thead><tr><th>שם החוב</th><th>סכום מקורי</th><th>יתרת קרן</th><th>נכון לתאריך</th><th>ריבית %</th><th>תשלומים שנותרו</th><th>החזר חודשי</th><th>מצב</th><th><span className={styles.srOnly}>פעולות</span></th></tr></thead>
               <tbody>
                 {loans.map(l => {
-                  const left = loanMonthsLeft(l) ?? loanPayoffMonths(l.remaining, l.monthly, l.rate);
+                  const left = loanMonthsLeft(l, editKey) ?? loanPayoffMonths(l.remaining, l.monthly, l.rate);
                   return (
                     <tr key={l.id} className={styles.loanTr + (l.hidden ? ' ' + styles.rowHidden : '')} onClick={() => startEditLoan(storedLoan(l))}>
                       <td><div className={styles.name}>{l.name || 'הלוואה'}</div>{l.lender && <div className={styles.meta}>{l.lender}</div>}</td>
@@ -216,9 +227,9 @@ export default function Credit({ clientUserId, advisorId, focus }) {
                       <td>{l.rate || '—'}</td>
                       <td>{left === null ? '—' : left === Infinity ? '∞' : left}</td>
                       <td className={styles.loanMonthly}>{fmt(l.monthly || 0)}{upcoming(storedLoan(l)).map(([key, amount]) => <div className={styles.meta} key={key}>מ־{key.slice(5)}/{key.slice(0, 4)}: {fmt(amount)}</div>)}</td>
-                      <td><StatusToggle hidden={!!l.hidden} name={l.name || 'הלוואה'} onToggle={() => updateItem(save, 'loans', l.id, { hidden: !l.hidden })} /></td>
+                      <td>{!ahead && <StatusToggle hidden={!!l.hidden} name={l.name || 'הלוואה'} onToggle={() => updateItem(save, 'loans', l.id, { hidden: !l.hidden })} />}</td>
                       <td className={styles.loanActions}>
-                        <ActionMenu><EditButton title={`ערוך · ${l.name || 'ההלוואה'}`} onClick={e => { e.stopPropagation(); startEditLoan(storedLoan(l)); }} /><DeleteButton title={`מחק · ${l.name || 'ההלוואה'}`} onClick={e => { e.stopPropagation(); removeItem(save, 'loans', l.id, `${l.name || 'ההלוואה'} נמחקה`); }} /></ActionMenu>
+                        <ActionMenu><EditButton title={`ערוך · ${l.name || 'ההלוואה'}`} onClick={e => { e.stopPropagation(); startEditLoan(storedLoan(l)); }} />{!ahead && <DeleteButton title={`מחק · ${l.name || 'ההלוואה'}`} onClick={e => { e.stopPropagation(); removeItem(save, 'loans', l.id, `${l.name || 'ההלוואה'} נמחקה`); }} />}</ActionMenu>
                       </td>
                     </tr>
                   );
@@ -230,11 +241,11 @@ export default function Credit({ clientUserId, advisorId, focus }) {
         <AddForm label="הוספת הלוואה" open={editingLoanId != null} className={styles.form + ' ' + styles.loanForm}>
           <label className={styles.formField}>שם החוב<input className={styles.input} placeholder="שם החוב" aria-label="שם החוב" value={loanForm.name} onChange={e => setLoanForm({ ...loanForm, name: e.target.value })} /></label>
           <label className={styles.formField}>סכום מקורי<input className={styles.input} type="number" inputMode="decimal" placeholder="סכום מקורי" aria-label="סכום מקורי" value={loanForm.original} onChange={e => setLoanForm({ ...loanForm, original: e.target.value })} /></label>
-          <label className={styles.formField}>יתרת קרן<input className={styles.input} type="number" inputMode="decimal" placeholder="יתרת קרן" aria-label="יתרת קרן" value={loanForm.remaining} onChange={e => setLoanForm({ ...loanForm, remaining: e.target.value })} /></label>
-          <label className={styles.formField}>נכון לתאריך<input className={styles.input} type="date" aria-label="נכון לתאריך" value={loanForm.asOf} onChange={e => setLoanForm({ ...loanForm, asOf: e.target.value })} /></label>
-          <label className={styles.formField}>ריבית שנתית באחוזים<input className={styles.input} type="number" inputMode="decimal" placeholder="ריבית %" aria-label="ריבית שנתית באחוזים" value={loanForm.rate} onChange={e => setLoanForm({ ...loanForm, rate: e.target.value })} /></label>
+          <label className={styles.formField}>יתרת קרן<input className={styles.input} type="number" inputMode="decimal" placeholder="יתרת קרן" aria-label="יתרת קרן" disabled={locked} value={loanForm.remaining} onChange={e => setLoanForm({ ...loanForm, remaining: e.target.value })} /></label>
+          <label className={styles.formField}>נכון לתאריך<input className={styles.input} type="date" aria-label="נכון לתאריך" disabled={locked} value={loanForm.asOf} onChange={e => setLoanForm({ ...loanForm, asOf: e.target.value })} /></label>
+          <label className={styles.formField}>ריבית שנתית באחוזים<input className={styles.input} type="number" inputMode="decimal" placeholder="ריבית %" aria-label="ריבית שנתית באחוזים" disabled={locked} value={loanForm.rate} onChange={e => setLoanForm({ ...loanForm, rate: e.target.value })} /></label>
           <label className={styles.formField}>החזר חודשי (לא חובה)<input className={styles.input} type="number" inputMode="decimal" min="0" placeholder="0 — ללא החזר קבוע" aria-label="החזר חודשי" aria-describedby="loan-payment-hint" value={loanForm.monthly} onChange={e => setLoanForm({ ...loanForm, monthly: e.target.value })} /></label>
-          <label className={styles.formField}>תשלומים שנותרו (לא חובה)<input className={styles.input} type="number" inputMode="numeric" min="0" step="1" placeholder="מספר חודשים" aria-label="תשלומים שנותרו" aria-describedby="loan-payment-hint" value={loanForm.monthsLeft} onChange={e => setLoanForm({ ...loanForm, monthsLeft: e.target.value })} /></label>
+          <label className={styles.formField}>תשלומים שנותרו (לא חובה)<input className={styles.input} type="number" inputMode="numeric" min="0" step="1" placeholder="מספר חודשים" aria-label="תשלומים שנותרו" aria-describedby="loan-payment-hint" disabled={locked} value={loanForm.monthsLeft} onChange={e => setLoanForm({ ...loanForm, monthsLeft: e.target.value })} /></label>
           <p id="loan-payment-hint" className={styles.loanHint}>אין החזר חודשי קבוע? אפשר להשאיר ריק או להזין 0. החוב יופיע ביתרת החובות בלי להוסיף הוצאה חודשית. כשמזינים תשלומים שנותרו, הם יורדים לבד כל חודש, וכשהם נגמרים ההלוואה יורדת מהחישוב ומהתזרים באפליקציה.</p>
           {loanError && <p className={styles.saveError} role="alert">{loanError}</p>}
           {saveError === 'loan' && <p className={styles.saveError} role="alert">ההלוואה לא נשמרה. הפרטים נשארו בטופס — אפשר לנסות שוב.</p>}

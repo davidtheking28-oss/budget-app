@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { loanAt, scheduleLoanMonthly, loanMoneyPatch } from './loanMath.js';
+import { loanAt, scheduleLoanMonthly, loanMoneyPatch, loanEditPatch } from './loanMath.js';
 
 const loan = { id: 'l', monthly: 2000, remaining: 4000, asOf: '2026-11-10', schedule: { '2026-12': 1500 } };
 
@@ -42,6 +42,29 @@ describe('loanMoneyPatch', () => {
   it('stamps a new loan with today', () => {
     expect(loanMoneyPatch(null, { monthly: '300', remaining: '', asOf: '' }, january))
       .toEqual({ monthly: 300, remaining: null, asOf: january });
+  });
+});
+
+describe('loanEditPatch from a future month', () => {
+  const prior = { monthly: 2000, remaining: 4000, asOf: '2026-11-29', schedule: {} };
+  const today = '2026-11-29';
+  it('changes the payment from that month without touching the current one', () => {
+    const patch = loanEditPatch(prior, { monthly: '1500', remaining: '2500', asOf: '2026-11-29' }, '2026-12', today);
+    expect(patch).toEqual({ schedule: { '2026-12': 1500 } });
+    expect(loanAt({ ...prior, ...patch }, '2026-11').monthly).toBe(2000);
+    expect(loanAt({ ...prior, ...patch }, '2026-12')).toMatchObject({ monthly: 1500, remaining: 2500 });
+  });
+  it('writes nothing when the payment of that month did not change', () => {
+    expect(loanEditPatch(prior, { monthly: '2000', remaining: '2000', asOf: '2026-11-29' }, '2026-12', today)).toEqual({});
+  });
+  it('starts a new loan only from that month', () => {
+    const patch = loanEditPatch(null, { monthly: '300', remaining: '900', asOf: '' }, '2026-12', today);
+    expect(loanAt(patch, '2026-11').monthly).toBe(0);
+    expect(loanAt(patch, '2026-12').monthly).toBe(300);
+  });
+  it('edits the current month as before', () => {
+    expect(loanEditPatch(prior, { monthly: '1800', remaining: '4000', asOf: '2026-11-29' }, '2026-11', today))
+      .toEqual({ monthly: 1800, remaining: 4000, asOf: today, schedule: {} });
   });
 });
 

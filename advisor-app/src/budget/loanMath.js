@@ -48,6 +48,13 @@ export function loanMoneyPatch(prior, form, todayISO) {
   return { monthly, remaining, asOf: asOfChanged && form.asOf ? form.asOf : todayISO, schedule: later };
 }
 
+export function loanEditPatch(prior, form, monthKey, todayISO) {
+  if (monthKey <= todayISO.slice(0, 7)) return loanMoneyPatch(prior, form, todayISO);
+  const monthly = Math.max(0, Number(form.monthly) || 0);
+  if (!prior) return { ...loanMoneyPatch(null, form, todayISO), monthly: 0, schedule: { [monthKey]: monthly } };
+  return monthly === loanAt(prior, monthKey).monthly ? {} : { schedule: { ...prior.schedule, [monthKey]: monthly } };
+}
+
 export function scheduleLoanMonthly(loan, key, amount, today = new Date()) {
   const current = todayKey(today);
   if (key > current) return { schedule: { ...loan.schedule, [key]: amount } };

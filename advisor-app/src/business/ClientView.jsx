@@ -199,6 +199,8 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
                 </div>
               )}
               {view !== 'budget' && chipBar}
+              {(view === 'subs' || view === 'credit') && chip !== 'cards' && monthModeBar}
+              {(view === 'subs' || chip === 'installments') && (ym.year > now.getFullYear() || (ym.year === now.getFullYear() && ym.month > now.getMonth())) && <p className={styles.cardSub} role="status">שינוי במסך הזה חל מהחודש הנוכחי, גם כשנבחר חודש עתידי.</p>}
             </div>
           )}
           {view === 'mapping' && suspense(<EconomicMapping key={clientIdOrNull} clientUserId={clientIdOrNull} advisorId={advisorId} />)}
@@ -226,7 +228,7 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
               <ClientAgreement key={`agreement:${clientIdOrNull}`} clientId={clientIdOrNull} advisorId={advisorId} />
             </div>
           )}
-          {view === 'credit' && <Credit key={chip} focus={CHIPS.find(c => c.key === chip)?.focus} clientUserId={clientIdOrNull} advisorId={advisorId} />}
+          {view === 'credit' && <Credit key={`${chip}:${ym.year}:${ym.month}`} focus={CHIPS.find(c => c.key === chip)?.focus} clientUserId={clientIdOrNull} advisorId={advisorId} year={ym.year} month={ym.month} />}
           {view === 'subs' && <ObligationTiles clientUserId={clientIdOrNull} advisorId={advisorId} keys={tab === 'budget' ? ['insurances', 'subs', 'education', 'grooming', 'events', 'annual'] : ['insurances', 'annual', 'subs', 'education']} />}
           {view === 'mortgage' && (
             <div className={styles.stack}>
