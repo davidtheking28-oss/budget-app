@@ -29,19 +29,21 @@ const PAGES = {
   access: {
     label: 'נגישות',
     sections: [
-      ['מחויבות', 'אנו שואפים שהשירות יהיה נגיש לכלל המשתמשים, כולל אנשים עם מוגבלות, ופועלים בהתאם להנחיות נגישות מקובלות לאתרי אינטרנט.'],
-      ['מה קיים', 'ניווט במקלדת, תוויות לקוראי מסך, ניגודיות צבעים והתאמה לגדלים שונים של מסך.'],
-      ['נתקלת בבעיה?', 'אם נתקלת בקושי בנגישות, פנה אלינו ונטפל בכך בהקדם.']
+      ['מחויבות', 'אנו פועלים להנגיש את השירות לפי תקן ישראלי 5568 ברמה AA. ההתאמה כרגע חלקית.'],
+      ['מה קיים', 'ניווט במקלדת, תוויות לקוראי מסך, ניגודיות צבעים, הגדלת טקסט וניגודיות גבוהה בכפתור התאמות הנגישות לאחר הכניסה, והפחתת תנועה לפי הגדרת המכשיר.'],
+      ['מגבלות ידועות', 'כפתור התאמות הנגישות לא מופיע במסך הכניסה. לא בוצעה בדיקה מלאה עם קורא מסך.'],
+      ['פנייה בנושא נגישות', 'davidtheking27@gmail.com'],
+      ['עדכון אחרון', '29.11.2026']
     ]
   }
 };
 
-export default function LegalLinks() {
+export default function LegalLinks({ onLight }) {
   const [open, setOpen] = useState(null);
   const page = open ? PAGES[open] : null;
   return (
     <>
-      <div className={styles.links}>
+      <div className={onLight ? `${styles.links} ${styles.light}` : styles.links}>
         {Object.entries(PAGES).map(([key, p]) => <button key={key} type="button" className={styles.link} onClick={() => setOpen(key)}>{p.label}</button>)}
       </div>
       {page && (

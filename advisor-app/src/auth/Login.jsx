@@ -193,7 +193,7 @@ export default function Login({ recovery, onRecoveryDone }) {
             )}
           </>
         )}
-        <LegalLinks />
+        <LegalLinks onLight />
       </div>
     </div>
   );

@@ -25,7 +25,7 @@ export default function LegalGate({ onAccepted }) {
         <p style={{ margin: 0, color: 'var(--text2)', lineHeight: 1.7 }}>
           הפלטפורמה מעבדת נתונים פיננסיים של לקוחות. כיועץ, אתה מתחייב לשמור עליהם בסודיות ולהשתמש בהם רק לצורך הטיפול בלקוח. כדי להמשיך יש לאשר את התנאים והמדיניות.
         </p>
-        <LegalLinks />
+        <LegalLinks onLight />
         <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', textAlign: 'start', color: 'var(--text)', lineHeight: 1.6, cursor: 'pointer' }}>
           <input type="checkbox" checked={checked} onChange={e => setChecked(e.target.checked)} style={{ marginTop: 4, width: 18, height: 18, flex: 'none' }} />
           <span>קראתי ואני מסכים/ה לתנאי השימוש ולמדיניות הפרטיות, מתחייב/ת לשמור בסודיות את נתוני הלקוחות, ואני בן/בת 18 ומעלה.</span>

@@ -30,7 +30,7 @@ export default function AccessibilityButton() {
   return createPortal(
     <div className={styles.wrap}>
       {open && (
-        <div className={styles.panel} role="dialog" aria-label="התאמות תצוגה">
+        <div className={styles.panel} role="dialog" aria-label="התאמות תצוגה" ref={node => { if (node && !node.contains(document.activeElement)) node.querySelector('button')?.focus(); }} onKeyDown={event => { if (event.key !== 'Escape') return; event.currentTarget.parentElement.querySelector('[aria-expanded]')?.focus(); setOpen(false); }}>
           <div className={styles.row}>
             <span>גודל טקסט</span>
             <div className={styles.group}>

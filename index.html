@@ -392,6 +392,9 @@
     .goal-card{background:var(--surface);border-radius:var(--radius);padding:16px;margin-bottom:10px;box-shadow:0 2px 12px rgba(0,0,0,0.06);border:1px solid var(--border);}
     .goal-card-header{display:flex;justify-content:space-between;align-items:flex-start;}
     .goal-name-text{font-weight:800;font-size:1rem;}
+    .goal-open{flex:1;min-width:0;background:none;border:0;padding:0;font:inherit;color:inherit;text-align:right;cursor:pointer;}
+    input::placeholder,textarea::placeholder{color:var(--text3)!important;opacity:1;}
+    #authEmailInput:focus-visible{outline:2px solid var(--accent)!important;outline-offset:2px;}
     .goal-actions{display:flex;gap:6px;}
     .goal-actions .btn-sm{width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:0.95rem;font-weight:700;}
     .goal-actions .btn-success{background:var(--surface2);border:1px solid var(--border);color:var(--green);}
@@ -791,7 +794,7 @@
     .wiz-pill-outer{display:flex;align-items:center;margin:12px 0 0;position:relative;z-index:10;flex-shrink:0;background:rgba(255,255,255,0.15);border-radius:50px;border:1.5px solid rgba(255,255,255,0.22);padding:5px;transition:background 0.15s;}
     .wiz-pill-outer:focus-within{background:rgba(255,255,255,0.22);}
     .wiz-pill{flex:1;min-width:0;padding:13px 16px;background:transparent!important;border:none;font-size:16px;font-family:inherit;color:white!important;box-shadow:none!important;direction:rtl;display:block;text-align:right;outline:none;}
-    .wiz-pill::placeholder{color:rgba(255,255,255,0.55)!important;}
+    .wiz-pill::placeholder{color:rgba(255,255,255,0.85)!important;}
     .wiz-next-inline{flex-shrink:0;background:white;color:var(--accent);border:none;border-radius:50px;padding:12px 20px;font-size:0.92rem;font-weight:700;font-family:inherit;cursor:pointer;white-space:nowrap;min-height:44px;-webkit-tap-highlight-color:transparent;}
     .wiz-next-inline:active{opacity:0.75;}
     .wiz-pill[type=number]{font-family:var(--font-num);font-variant-numeric:tabular-nums;font-weight:700;font-size:1.4rem;letter-spacing:-0.5px;text-align:center;}
@@ -1133,7 +1136,7 @@
     .auth-google-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;background:#ffffff;color:#1f1f1f;border:none;border-radius:16px;font-size:1rem;font-weight:600;font-family:inherit;cursor:pointer;box-shadow:0 8px 24px rgba(var(--accent-rgb),0.22),0 1px 3px rgba(0,0,0,0.14);transition:box-shadow 0.15s,transform 0.1s,opacity 0.15s;letter-spacing:-0.01em;}
     .auth-google-btn:hover{box-shadow:0 10px 30px rgba(var(--accent-rgb),0.32),0 1px 3px rgba(0,0,0,0.14);}
     .auth-google-btn:active{transform:scale(0.975);opacity:0.92;}
-    .auth-footer-note{text-align:center;font-size:0.64rem;color:var(--text3);line-height:1.7;margin-top:14px;opacity:0.55;}
+    .auth-footer-note{text-align:center;font-size:0.75rem;color:var(--text3);line-height:1.7;margin-top:14px;}
     .auth-skip-btn{background:none;border:none;color:var(--text3);font-size:0.82rem;font-weight:500;cursor:pointer;font-family:inherit;padding:8px;width:100%;text-align:center;transition:color 0.15s;}
     .auth-skip-btn:active{color:var(--text2);}
     /* keeps per-category/per-list content from changing #page-budget/goals/subscriptions/loans'
@@ -1230,6 +1233,7 @@
     .confirm-cancel{background:var(--surface2);color:var(--text);border:1.5px solid var(--border);}
     .confirm-ok{background:var(--accent-solid);color:#fff;}
     .confirm-box.danger .confirm-ok{background:var(--red,#dc2626);}
+    body.dark .confirm-box.danger .confirm-ok{background:#b91c1c;color:#fff;}
     @keyframes cfFade{from{opacity:0}to{opacity:1}}
     @keyframes cfPop{from{opacity:0;transform:scale(.92) translateY(8px)}to{opacity:1;transform:scale(1) translateY(0)}}
 
@@ -2156,7 +2160,7 @@
         <div class="form-field"><label for="loanMonthly">החזר חודשי (₪)</label><input type="number" id="loanMonthly" placeholder="3,500" min="0" inputmode="decimal" onfocus="this.select()"/></div>
         <div class="form-field"><label for="loanRemaining">יתרה לתשלום (₪)</label><input type="number" id="loanRemaining" placeholder="450,000" min="0" inputmode="decimal" onfocus="this.select()"/></div>
       </div>
-      <button type="button" onclick="this.style.display='none';document.getElementById('loanExtras').style.display='flex'" style="background:none;border:none;color:var(--accent);font-size:0.82rem;font-weight:700;cursor:pointer;font-family:inherit;padding:2px 0;text-align:right">+ פרטים נוספים (ריבית, נושה, הערות)</button>
+      <button type="button" onclick="this.style.display='none';document.getElementById('loanExtras').style.display='flex'" style="background:none;border:none;color:var(--accent-text);font-size:0.82rem;font-weight:700;cursor:pointer;font-family:inherit;padding:2px 0;text-align:right">+ פרטים נוספים (ריבית, נושה, הערות)</button>
       <div id="loanExtras" style="display:none;flex-direction:column;gap:10px;">
         <div class="form-field"><label for="loanLender">נושה (בנק / חברה)</label><input type="text" id="loanLender" placeholder="בנק הפועלים (אופציונלי)" onfocus="this.select()" autocomplete="off" autocorrect="off" spellcheck="false"/></div>
         <div class="form-row">
@@ -2798,6 +2802,7 @@
         <button onclick="openSheet('privacySheet')" style="background:none;border:none;color:var(--text3);font-size:0.8125rem;cursor:pointer;font-family:inherit;text-decoration:underline;min-height:44px;padding:0 6px">🔒 מדיניות פרטיות</button>
         <span aria-hidden="true" style="color:var(--border);margin:0 6px">·</span>
         <button onclick="openSheet('termsSheet')" style="background:none;border:none;color:var(--text3);font-size:0.8125rem;cursor:pointer;font-family:inherit;text-decoration:underline;min-height:44px;padding:0 6px">📄 תנאי שימוש</button>
+        <button type="button" onclick="openSheet('accessSheet')" style="background:none;border:none;color:var(--text3);font-size:0.8125rem;cursor:pointer;font-family:inherit;text-decoration:underline;min-height:44px;padding:0 6px">הצהרת נגישות</button>
         <span id="myAgreementSep" hidden aria-hidden="true" style="color:var(--border);margin:0 6px">·</span>
         <button id="myAgreementBtn" hidden onclick="openMyAgreement()" style="background:none;border:none;color:var(--text3);font-size:0.8125rem;cursor:pointer;font-family:inherit;text-decoration:underline;min-height:44px;padding:0 6px">📝 ההסכם שלי</button>
         <span aria-hidden="true" style="color:var(--border);margin:0 6px">·</span>
@@ -2832,7 +2837,7 @@
         <button class="btn btn-primary" style="flex:2" onclick="saveEditTx()">שמור שינויים</button>
       </div>
       <button class="btn btn-danger btn-full" id="editTxDeleteBtn">🗑️ מחק עסקה</button>
-      <button class="btn btn-outline btn-full" style="margin-top:6px;color:var(--teal);border-color:var(--teal)" onclick="openSplitMode()">✂️ פצל לקטגוריות</button>
+      <button class="btn btn-outline btn-full" style="margin-top:6px;color:var(--accent-text);border-color:var(--accent)" onclick="openSplitMode()">✂️ פצל לקטגוריות</button>
     </div>
   </div>
 </div>
@@ -2971,12 +2976,25 @@
   </div>
 </div>
 
+<div class="sheet-overlay" id="accessSheet" onclick="if(event.target===this)closeSheet('accessSheet')">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title" style="display:flex;align-items:center;justify-content:space-between;">הצהרת נגישות<button type="button" class="btn btn-sm" onclick="closeSheet('accessSheet')" aria-label="סגור" style="min-height:44px;min-width:44px">✕</button></div>
+    <div style="font-size:0.9rem;line-height:1.7;color:var(--text2);max-height:60vh;overflow-y:auto">
+      <p><b>מחויבות.</b> אנחנו פועלים להנגיש את האפליקציה לפי תקן ישראלי 5568 ברמה AA. ההתאמה כרגע חלקית.</p>
+      <p><b>מה קיים.</b> הגדלה בצביטה, ניווט במקלדת ברוב המסכים, שמות לכפתורים ולשדות, מצב בהיר ומצב כהה והפחתת תנועה לפי הגדרת המכשיר.</p>
+      <p><b>מגבלות ידועות.</b> חלק מהטקסטים לא גדלים לפי גודל הגופן של הדפדפן. חתימה על הסכם דורשת מגע או עכבר. לא בוצעה בדיקה מלאה עם קורא מסך.</p>
+      <p><b>פנייה בנושא נגישות.</b> davidtheking27@gmail.com</p>
+      <p>עודכן ב־29.11.2026</p>
+    </div>
+  </div>
+</div>
 <div class="sheet-overlay" id="termsSheet" onclick="if(event.target===this)closeSheet('termsSheet')">
   <div class="sheet" style="max-height:86vh">
     <div class="sheet-handle"></div>
     <div class="sheet-title" style="display:flex;align-items:center;justify-content:space-between;">📄 תנאי שימוש<button onclick="closeSheet('termsSheet')" aria-label="סגור" class="sheet-close-x">✕</button></div>
     <div style="font-size:0.84rem;color:var(--text2);line-height:1.8;overflow-y:auto;max-height:68vh;display:flex;flex-direction:column;gap:16px;padding-bottom:8px;">
-      <div style="background:rgba(0,120,248,0.07);border-radius:10px;padding:10px 14px;font-size:0.8rem;color:var(--accent);">השימוש באפליקציה מהווה הסכמה לתנאים אלה. אם אינך מסכים, אנא הפסק את השימוש.</div>
+      <div style="background:rgba(0,120,248,0.07);border-radius:10px;padding:10px 14px;font-size:0.8rem;color:var(--accent-text);">השימוש באפליקציה מהווה הסכמה לתנאים אלה. אם אינך מסכים, אנא הפסק את השימוש.</div>
       <div>
         <strong style="color:var(--text);display:block;margin-bottom:5px">1. תיאור השירות</strong>
         שקל שקל היא אפליקציה לניהול הוצאות והכנסות אישיות. האפליקציה מיועדת לשימוש אישי בלבד. אין בה ייעוץ פיננסי, השקעות או שירות מוסדר על-פי חוק הייעוץ הפיננסי.
@@ -3604,9 +3622,30 @@ const MOON = `<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill
 const SUN  = `<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>`;
 
 let sheetDisplayYear = new Date().getFullYear();
-function openMonthSheet(){sheetDisplayYear=currentYear;renderMonthGrid();document.getElementById('monthSheetOverlay').classList.add('open');}
+let _monthSheetOpener=null;
+function _monthSheetKeys(e){
+  const ov=document.getElementById('monthSheetOverlay');
+  if(e.key==='Escape'){closeMonthSheet();return;}
+  if(e.key!=='Tab')return;
+  const items=[...ov.querySelectorAll('button:not([disabled])')];
+  if(!items.length)return;
+  const first=items[0],last=items[items.length-1];
+  if(e.shiftKey&&(document.activeElement===first||!ov.contains(document.activeElement))){e.preventDefault();last.focus();}
+  else if(!e.shiftKey&&(document.activeElement===last||!ov.contains(document.activeElement))){e.preventDefault();first.focus();}
+}
+function openMonthSheet(){
+  sheetDisplayYear=currentYear;renderMonthGrid();
+  const ov=document.getElementById('monthSheetOverlay');
+  ov.classList.add('open');
+  ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');ov.setAttribute('aria-label','בחירת חודש');
+  _monthSheetOpener=document.activeElement;
+  document.addEventListener('keydown',_monthSheetKeys);
+  setTimeout(()=>ov.querySelector('button')?.focus(),50);
+}
 function closeMonthSheet(){
   const ov=document.getElementById('monthSheetOverlay');
+  document.removeEventListener('keydown',_monthSheetKeys);
+  _monthSheetOpener?.focus?.();_monthSheetOpener=null;
   const sh=ov.querySelector('.month-sheet');
   if(sh){
     sh.style.animation='sheetExit 0.22s cubic-bezier(0.4,0,1,1) both';
@@ -3683,6 +3722,8 @@ function openSheet(id){
   if(id==='addSubSheet'){const b=ov.querySelector('.btn-primary');if(b){b.textContent='הוסף מנוי';b.disabled=false;}}
   ov.classList.add('open');
   ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');
+  const heading=ov.querySelector('.sheet-title');
+  if(heading){if(!heading.id)heading.id=id+'Title';ov.setAttribute('aria-labelledby',heading.id);}
   if(!_openSheets.size)_sheetOpenerEl=document.activeElement;
   const b=document.getElementById('installBanner');if(b)b.style.display='none';
   if(!_openSheets.size){_lockBodyScroll();_sheetSetBackgroundInert(true);document.addEventListener('keydown',_sheetKeydown);}
@@ -5194,6 +5235,7 @@ async function _loadFromCloud(silent){
       _planCloudReady=true;
       if(_syncPlan())changed=true;
       if(!silent||changed){refreshAll();}
+      _cloudSeen=uid+'|'+data.updated_at;
       _decideOnboarding();
     } else {
       _planCloudReady=true;
@@ -6385,6 +6427,7 @@ function renderTasksPage(){
   });
 }
 let _cloudBudgetRefresh=null;
+let _cloudSeen='';
 function _refreshCloudBudget(){
   if(!navigator.onLine||document.hidden||!_cloudUser||!_sb||!_localAccountReady)return Promise.resolve();
   const key=JSON.stringify([_cloudUser.id,_getDataUserId(),_activeMode]);
@@ -6396,7 +6439,16 @@ function _refreshCloudBudget(){
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)_refreshCloudBudget();});
 window.addEventListener('online',()=>_refreshCloudBudget());
-setInterval(()=>_refreshCloudBudget(),60000);
+async function _pollCloudBudget(){
+  if(!navigator.onLine||document.hidden||!_cloudUser||!_sb||!_localAccountReady)return;
+  const uid=_getDataUserId();
+  if(!_syncPending&&_cloudSeen){
+    const {data,error}=await _sb.from('budget_data').select('updated_at').eq('user_id',uid).maybeSingle();
+    if(!error&&data&&_cloudSeen===uid+'|'+data.updated_at)return;
+  }
+  return _refreshCloudBudget();
+}
+setInterval(_pollCloudBudget,60000);
 function _subscribeHousehold(){
   if(!_sb||!_getDataUserId())return;
   if(_realtimeChannel){_sb.removeChannel(_realtimeChannel);_realtimeChannel=null;}
@@ -8724,7 +8776,7 @@ function renderGoals(){
     const remaining=Math.max(0,g.target-saved);
     const monthlyNeeded=!isDone&&g.months>0?Math.ceil(remaining/g.months):0;
     const acts=linked?'<span class="goal-link">🔗 '+esc(g.fund)+'</span>':isDone?'':'<div class="goal-actions">'+(saved>0?'<button class="btn btn-neutral btn-sm" onclick="withdrawFromGoal('+_jsId(g.id)+')" aria-label="משוך מהחיסכון" title="משוך מהחיסכון">−</button>':'')+'<button class="btn btn-success btn-sm" onclick="addToGoal('+_jsId(g.id)+')" aria-label="הוסף לחיסכון" title="הוסף לחיסכון">+</button></div>';
-    return '<div class="goal-card'+(isDone?' goal-done':'')+'"><div class="goal-card-header"><div style="cursor:pointer;flex:1" onclick="editGoal('+_jsId(g.id)+')"><div class="goal-name-text">'+(isDone?'✅ ':'')+esc(g.name)+'</div><div class="goal-amounts-text">'+fmt(saved)+' מתוך '+fmt(g.target)+'</div></div>'+acts+'</div>'+progBar
+    return '<div class="goal-card'+(isDone?' goal-done':'')+'"><div class="goal-card-header"><button type="button" class="goal-open" onclick="editGoal('+_jsId(g.id)+')"><div class="goal-name-text">'+(isDone?'✅ ':'')+esc(g.name)+'</div><div class="goal-amounts-text">'+fmt(saved)+' מתוך '+fmt(g.target)+'</div></div>'+acts+'</div>'+progBar
       +(isDone?'':'<div class="prog-label">'+pct+'% · נותר '+fmt(remaining)+'</div>'+(monthlyNeeded>0?'<div class="goal-monthly">'+fmt(monthlyNeeded)+' לחודש · '+g.months+' חודשים</div>':''))+'</div>';
   };
   html+='<div class="sv-sec"><span>חיסכון למטרה</span></div>';
@@ -10187,6 +10239,7 @@ function _decideOnboarding(){
   else{try{checkFabHint();}catch(e){}}
 }
 function _proceedToApp(){
+  if(typeof _authInert==='function')_authInert(false);
   if(!_dashboardStarted){
     _dashboardStarted=true;
     showPage('dashboard',document.getElementById('nav-dashboard'));
@@ -10286,11 +10339,15 @@ function authInstalled(){
   if(!sub||!body||!document.getElementById('authStepInstall')||document.getElementById('authStepInstall').style.display==='none')return;
   sub.textContent='';body.innerHTML='<div style="text-align:center;font-size:0.95rem;font-weight:700;color:var(--text);line-height:1.7">✓ האפליקציה הותקנה. פתח אותה מהמסך הבית כדי להמשיך.</div>';
 }
+function _authInert(on){
+  document.querySelectorAll('main,.bottom-nav,#headerSettings,#inlineMonthNav,#fab').forEach(el=>{if(on)el.setAttribute('inert','');else el.removeAttribute('inert');});
+}
 function showAuthScreen(){
   const s=document.getElementById('authScreen');
   if(!s)return;
   _authShowStep();
   s.classList.remove('hidden');
+  _authInert(true);
 }
 let _authEmail='',_authVerifying=false;
 async function authSendEmail(){
@@ -10910,10 +10967,6 @@ setTimeout(autoCarryRecurring,500);
   const _rd=window.renderDashboard;
   if(typeof _rd==='function'){ window.renderDashboard=function(){ const r=_rd.apply(this,arguments); scheduleDashCharts(); return r; }; }
 
-  document.addEventListener('gesturestart', function(e){ e.preventDefault(); }, {passive:false});
-  document.addEventListener('gesturechange', function(e){ e.preventDefault(); }, {passive:false});
-  document.addEventListener('gestureend', function(e){ e.preventDefault(); }, {passive:false});
-  document.addEventListener('touchmove', function(e){ if(e.touches.length>1) e.preventDefault(); }, {passive:false});
 
   /* ----- PDF / print monthly summary ----- */
   window.exportMonthlyPDF=function(){
