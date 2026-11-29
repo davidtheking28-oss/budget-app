@@ -3,6 +3,7 @@ import { supabase } from '../supabaseClient.js';
 import { toast } from '../toast.js';
 import { formatDate } from '../budget/monthUtils.js';
 import { signupMessage } from './clientApp.js';
+import { loadDocumentRows } from './clientDocuments.js';
 import { inviteMessage, inviteStatus, newInviteToken, waPhone } from './invites.js';
 import styles from './Business.module.css';
 
@@ -21,10 +22,10 @@ export default function InviteTracker({ advisorId, links }) {
     setInvites(data || []);
     const ids = (data || []).map(i => i.client_id).filter(Boolean);
     if (!ids.length) { setDocs({}); return; }
-    const { data: rows, error: docsError } = await supabase.from('client_documents').select('client_id, kind, period_month').in('client_id', ids);
-    if (docsError) return;
+    const rows = await loadDocumentRows(supabase, ids);
+    if (!rows) return;
     const byClient = {};
-    (rows || []).forEach(r => { (byClient[r.client_id] ||= []).push(r); });
+    rows.forEach(r => { (byClient[r.client_id] ||= []).push(r); });
     setDocs(byClient);
   }, [advisorId]);
 

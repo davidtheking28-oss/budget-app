@@ -28,6 +28,16 @@ export function docsMonthLabel(month) {
   return `${MONTHS_HE[Number(m) - 1]} ${year}`;
 }
 
+export async function loadDocumentRows(db, clientIds) {
+  const rows = [];
+  for (;;) {
+    const { data, error } = await db.from('client_documents').select('client_id, kind, period_month').in('client_id', clientIds).order('id').range(rows.length, rows.length + 999);
+    if (error) return null;
+    rows.push(...(data || []));
+    if (!data || data.length < 1000) return rows;
+  }
+}
+
 export function docsMissing(rows, months) {
   const missing = [];
   for (const { key } of DOC_KINDS) {

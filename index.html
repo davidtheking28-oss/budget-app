@@ -3921,8 +3921,8 @@ function wizRender(){
 let _nlpAmount='', _nlpCat='';
 function detectNlp(){
   const v=(document.getElementById('txDesc')?.value||'');
-  const m=v.match(/(?:^|\s)(\d{1,6}(?:\.\d{1,2})?)(?:\s|$|₪)/);
-  _nlpAmount=m?m[1]:'';
+  const m=[...v.matchAll(/(?:^|\s)(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d{1,6}(?:\.\d{1,2})?)(?=\s|$|₪)/g)].pop();
+  _nlpAmount=m?m[1].replace(/,/g,''):'';
   _nlpCat = categorize(v, txTypeFilter) || '';
 }
 function wizNext(){

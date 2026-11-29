@@ -4,7 +4,7 @@ import { monthSummary } from '../budget/budgetMath.js';
 import { toast } from '../toast.js';
 import { localISODate } from '../budget/monthUtils.js';
 import { computeHealthScore } from '../budget/insights.js';
-import { docsMissing, docsMonths, docsRequired } from '../business/clientDocuments.js';
+import { loadDocumentRows, docsMissing, docsMonths, docsRequired } from '../business/clientDocuments.js';
 
 export function useClientList(advisorId) {
   const [clients, setClients] = useState([]);
@@ -34,12 +34,12 @@ export function useClientList(advisorId) {
     const clientIds = roster.map(c => c.client_id);
     const now = new Date();
 
-    const [{ data: budgetRows }, { data: taskRows, error: taskError }, { data: meetingRows }, { data: uploadErrorRows }, { data: documentRows }] = await Promise.all([
+    const [{ data: budgetRows }, { data: taskRows, error: taskError }, { data: meetingRows }, { data: uploadErrorRows }, documentRows] = await Promise.all([
       supabase.from('budget_data').select('user_id, transactions, budgets, settings, updated_at').in('user_id', clientIds),
       supabase.from('advisor_tasks').select('*').eq('advisor_id', advisorId).in('client_id', clientIds),
       supabase.from('advisor_meetings').select('client_id, scheduled_at, status').eq('advisor_id', advisorId).in('client_id', clientIds),
       supabase.from('economic_mappings').select('client_id, last_upload_error').eq('advisor_id', advisorId).not('last_upload_error', 'is', null).in('client_id', clientIds),
-      supabase.from('client_documents').select('client_id, kind, period_month').in('client_id', clientIds)
+      loadDocumentRows(supabase, clientIds)
     ]);
 
     const budgetByUser = {};
