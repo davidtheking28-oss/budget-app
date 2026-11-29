@@ -14,6 +14,7 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
   const [summaryState, setSummaryState] = useState({});
   const summaryDirty = useRef(new Set());
   const [opened, setOpened] = useState(() => Object.fromEntries(MEETINGS.map(m => [m.key, m.key === MEETINGS.find(next => !readJourney(row.deal?.journey).meetings[next.key].done)?.key])));
+  const [dateDraft, setDateDraft] = useState(null);
   const [intakeOpen, setIntakeOpen] = useState(() => !ONBOARDING.every(s => readJourney(row.deal?.journey).onboarding[s.key]));
   useEffect(() => {
     const taskIds = MEETINGS.flatMap(m => initial.meetings[m.key].tasks.map(t => t.id).filter(Boolean));
@@ -63,6 +64,11 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
     if (needClient()) return;
     const next = await scheduleJourneyMeeting(advisorId, clientId, journey, key, date);
     if (next) commit(next);
+  }
+
+  async function saveDate(title, current) {
+    if (dateDraft && dateDraft >= '2020' && dateDraft !== current) await setDate(MEETINGS.find(m => m.title === title).key, dateDraft);
+    setDateDraft(null);
   }
 
   async function saveSummary(key) {
@@ -135,7 +141,7 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
             <div className={styles.statValue} style={{ fontSize: 'var(--text-lg)' }}>{upcoming ? upcoming.title : 'הושלמו כל הפגישות'}</div>
             {upcoming && (
               <label className={styles.fieldLabel}>מועד ביומן {meetingStatusLabel(upcoming.status)}
-                <input className={styles.input} type="date" value={upcoming.date} onChange={e => { const k = MEETINGS.find(m => m.title === upcoming.title).key; setDate(k, e.target.value); }} />
+                <input className={styles.input} type="date" value={dateDraft ?? upcoming.date} onChange={e => setDateDraft(e.target.value)} onBlur={() => saveDate(upcoming.title, upcoming.date)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
               </label>
             )}
           </div>

@@ -311,7 +311,11 @@ export default function Planner({ advisorId }) {
     for (let i = 0; i < 7; i++) {
       const list = data.events[isoOf(addDays(weekStart, i))] || [];
       if (!list.length) continue;
-      events[isoOf(addDays(weekStart, i + 7))] = list.map(x => ({ ...x, id: newId() }));
+      const target = isoOf(addDays(weekStart, i + 7));
+      const existing = data.events[target] || [];
+      const same = x => JSON.stringify({ ...x, id: null, done: null });
+      const taken = new Set(existing.map(same));
+      events[target] = [...existing, ...list.filter(x => !taken.has(same(x))).map(x => ({ ...x, id: newId() }))];
     }
     commit({ ...data, events });
     setCursor(addDays(weekStart, 7));

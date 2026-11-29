@@ -5459,8 +5459,9 @@ async function leaveHousehold(){
 let _advisorLink = null;
 async function _loadAdvisorLink(){
   if(!_cloudUser||!_sb)return;
-  const {data}=await _sb.from('advisor_clients').select('*').eq('client_id',_cloudUser.id).order('created_at',{ascending:false}).limit(1).maybeSingle();
-  _advisorLink=data||null;
+  const {data,error}=await _sb.from('advisor_clients').select('*').eq('client_id',_cloudUser.id).order('created_at',{ascending:false}).limit(5);
+  if(error){return;}
+  _advisorLink=data?.find(l=>l.status==='active')||data?.[0]||null;
   _applyApprovalLock();
   _applyDocsLock();
   _pollAdvisorItems();
@@ -8157,7 +8158,7 @@ function addGoal(){
   const editingId=_editingGoalId;
   if(editingId!=null){
     const g=goals.find(x=>x.id===editingId);
-    if(g){g.name=name;g.target=target;g.months=months;g.saved=Math.min(g.saved,target);if(fund)g.fund=fund;else delete g.fund;}
+    if(g){g.name=name;g.target=target;g.months=months;if(fund)g.fund=fund;else delete g.fund;}
   }else{
     goals.push({id:Date.now(),name,target,months,saved:0,...(fund?{fund}:{})});
   }
@@ -8198,8 +8199,8 @@ function confirmAddToGoal(){
       if(actual>0)transactions.unshift({id:'goal|'+g.id+'|'+Date.now(),type:'income',cat:'אחר',desc:'משיכה מחיסכון: '+g.name,amount:actual,date:today,recurring:false,goalTx:true,goalId:g.id});
       showToast('₪ נמשך מהחיסכון');
     }else{
-      const actual=Math.min(amt,g.target-g.saved);
-      g.saved=Math.min(g.target,g.saved+actual);
+      const actual=Math.max(0,Math.min(amt,g.target-g.saved));
+      g.saved+=actual;
       if(actual>0)transactions.unshift({id:'goal|'+g.id+'|'+Date.now(),type:'saving',cat:'חיסכון ליעד',desc:'חיסכון: '+g.name,amount:actual,date:today,recurring:false,goalTx:true,goalId:g.id});
       showToast('₪ החיסכון עודכן!');
     }

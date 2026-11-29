@@ -244,7 +244,7 @@ function MonthView({ entries, ops, businessType, ym, onYm, initialModal }) {
   async function changeFixedAmount(e, amount) {
     if (e.startPeriod === period) { await ops.update(e.id, { amount }); return; }
     await ops.update(e.id, { endPeriod: previousPeriod(period) });
-    await ops.add({ type: 'expense', fixed: true, amount, category: e.category, desc: e.desc, startPeriod: period }, period);
+    await ops.add({ type: 'expense', fixed: true, amount, category: e.category, desc: e.desc, startPeriod: period, endPeriod: e.endPeriod }, period);
   }
 
   return (
