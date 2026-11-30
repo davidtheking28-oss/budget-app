@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { recordPlan, planView, rollPlan, editPlanMonth, liveAmounts, withPlan, monthEdits, editPlanMonths, renamePlanHistory } from './planHistory.js';
+import { recordPlan, planView, rollPlan, editPlanMonth, liveAmounts, withPlan, monthEdits, editPlanMonths, renamePlanHistory, earlierMonthChanges } from './planHistory.js';
 
 const today = new Date(2026, 10, 29);
 const data = (extra = {}) => ({ budgets: { food: 2000 }, fixed_expenses: [{ id: 'rent', amount: 3000 }], settings: {}, ...extra });
@@ -190,5 +190,41 @@ describe('month plans: variable for that month only, fixed from that month onwar
     const next = { ...buildDecember(), settings: { ...buildDecember().settings, planApplied: '2026-11' } };
     const patch = rollPlan(next, new Date(2026, 11, 1));
     expect(patch.budgets).toMatchObject({ food: 1500, fuel: 300, rent: 3200 });
+  });
+});
+
+describe('save guard: earlier months never change', () => {
+  const nov = new Date(2026, 10, 29);
+  const plain = { budgets: { food: 2000, rent: 3000 }, fixed_expenses: [{ id: 'rent', amount: 3000 }], settings: {} };
+  const tracked = { ...plain, settings: { planHistory: recordPlan(undefined, liveAmounts(plain), '2026-11'), planApplied: '2026-11' } };
+  const after = (base, patch) => ({ ...base, ...withPlan(base, patch, nov) });
+  const live = (base, budgets, fixed) => ({ budgets: { ...base.budgets, ...budgets }, ...(fixed ? { fixed_expenses: fixed } : {}) });
+
+  it('lets a current month edit through, with or without history', () => {
+    for (const base of [plain, tracked]) {
+      expect(earlierMonthChanges(base, after(base, live(base, { food: 1500 })), '2026-11', [], nov)).toEqual([]);
+      expect(earlierMonthChanges(base, after(base, live(base, { rent: 3300 }, [{ id: 'rent', amount: 3300 }])), '2026-11', [], nov)).toEqual([]);
+      expect(earlierMonthChanges(base, after(base, live(base, { gym: 150 })), '2026-11', [], nov)).toEqual([]);
+      const { food: _food, ...rest } = base.budgets;
+      expect(earlierMonthChanges(base, after(base, { budgets: rest }), '2026-11', [], nov)).toEqual([]);
+    }
+  });
+
+  it('lets building a future month and fixing a past month through', () => {
+    const future = { settings: { ...tracked.settings, ...editPlanMonths(tracked, [{ kind: 'budgets', cat: 'food', value: 1500 }, { kind: 'fixed', cat: 'rent', value: 3200 }], '2026-12', nov) } };
+    expect(earlierMonthChanges(tracked, after(tracked, future), '2026-12', [], nov)).toEqual([]);
+    const past = { settings: { ...tracked.settings, ...editPlanMonths(tracked, [{ kind: 'budgets', cat: 'food', value: 1700 }], '2026-09', nov) } };
+    expect(earlierMonthChanges(tracked, after(tracked, past), '2026-09', [], nov)).toEqual([]);
+  });
+
+  it('stops a December save that would rewrite November', () => {
+    const stray = earlierMonthChanges(tracked, after(tracked, live(tracked, { food: 1500 })), '2026-12', [], nov);
+    expect(stray[0]).toEqual({ month: '2026-11', cat: 'food', from: 2000, to: 1500 });
+  });
+
+  it('skips linked rows and renamed categories', () => {
+    const linked = { ...tracked, fixed_expenses: [...tracked.fixed_expenses, { id: 'loans', amount: 900, linkedSource: 'loans' }], budgets: { ...tracked.budgets, loans: 900 } };
+    expect(earlierMonthChanges(linked, { ...linked, budgets: { ...linked.budgets, loans: 950 } }, '2026-12', [], nov)).toEqual([]);
+    expect(earlierMonthChanges(tracked, after(tracked, live(tracked, { food: 1500 })), '2026-12', ['food'], nov)).toEqual([]);
   });
 });

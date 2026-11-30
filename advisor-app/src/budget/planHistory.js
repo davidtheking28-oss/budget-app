@@ -99,6 +99,22 @@ export function planView(data, year, month, today = new Date()) {
   return { ...data, fixed_expenses: fixed, budgets: planned.budgets };
 }
 
+export function earlierMonthChanges(before, after, key, ignore = [], today = new Date()) {
+  const amounts = view => ({ ...view?.budgets, ...Object.fromEntries((view?.fixed_expenses || []).map(row => [row.id, row.amount])) });
+  const linked = new Set([...(before.fixed_expenses || []), ...(after.fixed_expenses || [])].filter(row => row.linkedSource).map(row => row.id));
+  const [year, month] = key.split('-').map(Number);
+  const out = [];
+  for (let back = 1; back <= 24; back++) {
+    const index = year * 12 + month - 1 - back;
+    const was = amounts(planView(before, Math.floor(index / 12), index % 12, today));
+    const now = amounts(planView(after, Math.floor(index / 12), index % 12, today));
+    for (const cat of new Set([...Object.keys(was), ...Object.keys(now)])) {
+      if (!linked.has(cat) && !ignore.includes(cat) && (Number(was[cat]) || 0) !== (Number(now[cat]) || 0)) out.push({ month: mk(Math.floor(index / 12), index % 12), cat, from: Number(was[cat]) || 0, to: Number(now[cat]) || 0 });
+    }
+  }
+  return out;
+}
+
 export function renamePlanHistory(history, renames) {
   return Object.fromEntries(Object.entries(history).map(([kind, entries]) => [kind, Object.fromEntries(Object.entries(entries).map(([cat, series]) => [Object.hasOwn(renames, cat) ? renames[cat] : cat, series]))]));
 }

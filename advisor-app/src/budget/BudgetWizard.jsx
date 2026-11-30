@@ -9,7 +9,8 @@ import { avgMonthFromPlan, avgMonthTotals, avgMonthFor, withAvgMonth } from './a
 import AvgMonthEditor from './AvgMonthEditor.jsx';
 import { mergeFixedRows } from './mergeFixed.js';
 import { linkedItems } from './linkedItems.js';
-import { monthEdits, editPlanMonths, renamePlanHistory, recordPlan, liveAmounts } from './planHistory.js';
+import { monthEdits, editPlanMonths, renamePlanHistory, recordPlan, liveAmounts, earlierMonthChanges, withPlan } from './planHistory.js';
+import { reportError } from '../errorReporter';
 import { loanAt, scheduleLoanMonthly } from './loanMath.js';
 import { yearFigures } from './yearSummary.js';
 import { monthKeyOf, incomeSourcesFor, incomeActualsBySource, budgetActuals, averageMonthSummary, renameExpenseCategories, incomeSourcePatch, isWizardAdjustment } from './budgetMath.js';
@@ -344,7 +345,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
     setSaveProblem('');
     setSaving(true);
     setSaveStatus('saving');
-    const ok = await save(cur => {
+    const build = cur => {
       if (monthKey !== currentKey) {
         const linked = new Set((data?.fixed_expenses || []).filter(row => row.linkedSource).map(row => row.id));
         const edits = [
@@ -414,9 +415,26 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
         budgets: nextBudgets,
         ...(adjustments.length || replaced.size || Object.keys(categoryRenames).length ? { transactions: [...adjustments, ...renameExpenseCategories(keptTx(cur.transactions), categoryRenames)] } : {})
       };
+    };
+    let blocked = null;
+    const ok = await save(cur => {
+      blocked = null;
+      const patch = build(cur);
+      const stray = earlierMonthChanges(cur, { ...cur, ...withPlan(cur, patch) }, monthKey, Object.entries(categoryRenames).flat());
+      if (!stray.length) return patch;
+      blocked = stray;
+      return null;
     });
     saveInFlight.current = false;
     setSaving(false);
+    if (blocked) {
+      const [first] = blocked;
+      const [y, m] = first.month.split('-').map(Number);
+      reportError({ kind: 'plan-guard', message: `save of ${monthKey} would change earlier months`, stack: JSON.stringify(blocked.slice(0, 10)) });
+      setSaveProblem(`השמירה נעצרה כי היא הייתה משנה גם את ${MONTH_NAMES[m - 1]} ${y} (${first.cat}). השינויים נשארו בטופס והתקלה דווחה.`);
+      setSaveStatus('invalid');
+      return false;
+    }
     setSaveStatus(ok === false ? 'error' : 'saved');
     if (ok === false) return false;
     flushSync(() => {

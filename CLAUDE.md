@@ -24,7 +24,7 @@ production build. See the `verify` skill for how to drive both apps.
 **The Supabase project is shared with the trading-journal app.** Budget owns
 `budget_data`, `households`, `push_subscriptions`, `push_log`, `ai_requests`,
 `support_messages`, `client_errors`, `incoming_expenses`, `expense_hooks`,
-`economic_mappings`, `report_shares`, `merchant_votes` (crowd merchant categories), every `advisor*` table, and these edge
+`economic_mappings`, `report_shares`, `merchant_votes` (crowd merchant categories), `budget_history` and `budget_data_history` (trigger backups of `budget_data`, 30 days), every `advisor*` table, and these edge
 functions: `parse-receipt`, `parse-expense`, `parse-statement` (statement
 pages → transactions), `summarize-meeting` (advisor meeting summaries),
 `apple-pay-ingest` (token-authenticated expense webhook), `delete-account`
