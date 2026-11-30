@@ -2401,7 +2401,7 @@
     <div class="cf-hero">
       <div class="cf-hero-head">
         <div id="txFlowViewToggle" class="cf-hero-toggle">
-          <button type="button" class="active" id="txFlowSwitchBtn" data-view="actual" onclick="toggleTxFlowView()" aria-label="החלפה בין תכנון לבפועל"><span id="txFlowSwitchLabel">בפועל</span><span aria-hidden="true" style="opacity:.6">⇄</span></button>
+          <button type="button" class="active" id="txFlowSwitchBtn" data-view="actual" onclick="toggleTxFlowView()" aria-label="החלפה בין תקציב לבפועל"><span id="txFlowSwitchLabel">בפועל</span><span aria-hidden="true" style="opacity:.6">⇄</span></button>
         </div>
         <div class="font-mono" id="txPageFlow" style="font-size:clamp(2.2rem,10vw,2.75rem);line-height:1.1;white-space:nowrap;margin-top:4px;letter-spacing:-0.02em;font-weight:800">₪0</div>
       </div>
@@ -3055,6 +3055,7 @@
 </div>
 <script>
 const CAT_ICONS = {
+  'סליקה':'💳','העברות':'🔁','הפקדות מזומן':'💵','סחורה':'📦','קידום ממומן':'📣','צרכי משרד':'🖨️','קמפיינים':'🎯','שיווק':'📢','ספקים':'🚚','משכורות עובדים':'👥','פרילנסרים':'💻','צילום':'📷','עריכה':'🎬','ביטוח לאומי עובדים':'🏛️','מזומן ללא מעקב':'💵','ביט ללא מעקב':'📲','קורסים מקצועיים':'🎓','משכורת לחשבון הבית':'🏠','שכירות':'🏢','רואה חשבון':'🧮','מקדמות ביטוח לאומי':'🏛️','מקדמות מס הכנסה':'🧾','מע״מ':'🧾','עמלות וריביות בנקים':'🏦','קידום ממומן - חשבון בית':'🏠','סחורה - חשבון בית':'🏠','פרילנסרים - חשבון בית':'🏠','שונות עסק - חשבון בית':'🏠',
   'שיווק ופרסום':'📣','מערכות ותוכנה':'💻','ציוד משרדי':'🖨️','שכר עובדים':'👥',
   'חשבונאות ומשפטי':'⚖️','שכירות משרד':'🏢','תקשורת עסקית':'📞','נסיעות עסקיות':'✈️',
   'ייצוג וארוח':'🤝','אחסון ולוגיסטיקה':'📦','מסים ואגרות':'🏛️','ביטוח עסקי':'🛡️',
@@ -3224,7 +3225,7 @@ function _migrateInsuranceCats(){
   return changed;
 }
 function _migrateCats(){
-  const keepCategory=cat=>FIXED_CATS.includes(cat)||fixedExpenses.some(row=>row.id===cat&&row.linkedSource)||(userSettings.customCats||[]).includes(cat)||(userSettings.customFixedCats||[]).includes(cat)||(typeof _activeMode!=='undefined'&&_activeMode==='business'&&EXPENSE_CATS_BUSINESS.includes(cat));
+  const keepCategory=cat=>(typeof _activeMode!=='undefined'&&_activeMode==='business'?FIXED_CATS_BUSINESS:FIXED_CATS).includes(cat)||fixedExpenses.some(row=>row.id===cat&&row.linkedSource)||(userSettings.customCats||[]).includes(cat)||(userSettings.customFixedCats||[]).includes(cat)||(typeof _activeMode!=='undefined'&&_activeMode==='business'&&EXPENSE_CATS_BUSINESS.includes(cat));
   let changed=_mergeFixedCatInto(['משכנתא','שכר דירה'],'דיור');
   changed=_mergeFixedCatInto(['מניות'],'הוראת קבע לחסכון')||changed;
   changed=_migrateInsuranceCats()||changed;
@@ -3292,6 +3293,7 @@ function budgetChipColor(cat){
   return table[BUDGET_CHIP_COLOR[cat]||'gray'];
 }
 const FIXED_CATS=['דיור','ועד בית','גז','ארנונה','מים וביוב','חשמל','תרומות בהוראת קבע','חינוך, חוגים וקייטנות','ביטוחים','הוראת קבע לחסכון','ריבית על המינוס','עמלת פעולות בערוץ ישיר','עמלת SMS','דמי כרטיס אשראי','החזר הלוואות + חיוב קבוע','עסקאות בתשלומים','מנויים ושירותים'];
+const FIXED_CATS_BUSINESS=['משכורת לחשבון הבית','שכירות','ועד בית','חשמל','מים וביוב','ארנונה','גז','עמלות וריביות בנקים','ביטוחים','מנויים ושירותים','הוצאות שנתיות (חלק חודשי)','רואה חשבון','מקדמות ביטוח לאומי','מקדמות מס הכנסה','מע״מ','החזר הלוואות + חיוב קבוע','עסקאות בתשלומים','הוראת קבע לחסכון'];
 // Fixed cats that are money moved to savings, not actually spent — kept out of
 // every expense total (see _fxUpsert's transaction type and _fxRefreshTotal).
 function _savingCats(){return [...new Set(['הוראת קבע לחסכון',...fixedExpenses.filter(r=>r.savings).map(r=>r.id)])];}
@@ -3314,8 +3316,8 @@ function getEffectiveExpenseCats(){
   return [...base.slice(0,-1),...custom,base[base.length-1]].filter(c=>!fixed.has(c));
 }
 function getEffectiveBudgetCats(){return getEffectiveExpenseCats();}
-const EXPENSE_CATS_BUSINESS=['שיווק ופרסום','מערכות ותוכנה','ציוד משרדי','שכר עובדים','חשבונאות ומשפטי','שכירות משרד','תקשורת עסקית','נסיעות עסקיות','ייצוג וארוח','אחסון ולוגיסטיקה','מסים ואגרות','ביטוח עסקי','הדרכות והשתלמויות','פיתוח ומחקר','קניות ציוד','אחר'];
-const INCOME_CATS_BUSINESS=['הכנסות ממכירות','שירותים','פרויקטים','מנויים לקוחות','עמלות','ייעוץ','השקעות','אחר'];
+const EXPENSE_CATS_BUSINESS=['סחורה','קידום ממומן','צרכי משרד','קמפיינים','שיווק','ספקים','משכורות עובדים','פרילנסרים','צילום','עריכה','ביטוח לאומי עובדים','מזומן ללא מעקב','ביט ללא מעקב','קורסים מקצועיים','הוצאה לדוגמה','קידום ממומן - חשבון בית','סחורה - חשבון בית','פרילנסרים - חשבון בית','שונות עסק - חשבון בית','שונות'];
+const INCOME_CATS_BUSINESS=['סליקה','העברות','ביט','הפקדות מזומן','אחר'];
 const CAT_SUBCATS={};
 function getEffectiveCats(type){
   if(type!=='income')return [...new Set([...getEffectiveExpenseCats(),...getEffectiveFixedCats()])];
@@ -4569,7 +4571,7 @@ function _expRowHtml(opts){
     +'<div class="exp-row-right"><span class="exp-cat-icon">'+catTile(opts.iconCat||opts.cat)+'</span><span class="exp-name">'+esc(opts.label||opts.cat)+(opts.auto?'<span class="exp-auto-badge">אוטומטי</span>':'')+(opts.badge?'<span class="exp-auto-badge">'+esc(opts.badge)+'</span>':'')+'</span></div>'
     +'<div class="exp-row-left">'
       +'<span class="exp-row-value"><bdi dir="ltr" class="exp-amt">'+fmt(opts.amount)+'</bdi>'
-      +(opts.planAmount!=null?'<span class="exp-plan-label">מתוך '+fmt(opts.planAmount)+'</span>':(opts.planned?'<span class="exp-plan-label">תכנון</span>':''))
+      +(opts.planAmount!=null?'<span class="exp-plan-label">מתוך '+fmt(opts.planAmount)+'</span>':(opts.planned?'<span class="exp-plan-label">תקציב</span>':''))
       +'</span>'+_expChevron(open)+'</div></button>'
     +(opts.editable?'<details class="exp-row-menu" onkeydown="if(event.key===\'Escape\'){this.open=false;this.querySelector(\'summary\').focus();event.stopPropagation();}" ontoggle="if(this.open)document.querySelectorAll(\'.exp-row-menu[open]\').forEach(el=>{if(el!==this)el.open=false;})"><summary aria-label="פעולות עבור '+esc(opts.cat)+'">⋯</summary><div class="exp-row-actions"><button type="button" class="exp-row-action" onclick="event.stopPropagation();this.closest(\'details\').open=false;this.closest(\'details\').querySelector(\'summary\').focus();'+opts.onEdit+'" aria-label="ערוך '+esc(opts.cat)+'">'+_expEditSvg+'עריכה</button><button type="button" class="exp-row-action" onclick="event.stopPropagation();this.closest(\'details\').open=false;this.closest(\'details\').querySelector(\'summary\').focus();'+opts.onDelete+'" aria-label="מחק '+esc(opts.cat)+'">'+_expTrashSvg+'מחיקה</button></div></details>':'')
   +'</div>'
@@ -4729,7 +4731,7 @@ function _incomeCommit(list){
 }
 async function _expEditIncome(i){
   const list=_incomeWorkList();const src=list[i];if(!src)return;
-  const v=await promptSheet({title:'עריכת תכנון הכנסה',fields:_incomeFields(src)});
+  const v=await promptSheet({title:'עריכת תקציב הכנסה',fields:_incomeFields(src)});
   if(v===null)return;
   const oldName=(src.name||'').trim().toLowerCase();
   const next=_incomeFromPrompt(v),bad=_incomeDailyError(list,next,i);
@@ -4762,7 +4764,7 @@ async function addIncomeSource(){
 }
 async function _expEditManual(cat){
   const cur=_fxRaw(cat);
-  const val=await promptSheet({title:'סכום תכנון',label:'סכום תכנון עבור '+cat+':',type:'number',value:cur||''});
+  const val=await promptSheet({title:'סכום תקציב',label:'סכום תקציב עבור '+cat+':',type:'number',value:cur||''});
   if(val===null)return;
   const amt=parseFloat(val);
   const row=_fxRow(cat);
@@ -7489,31 +7491,29 @@ _reapplyRefinements();
 // מילון מיפוי לעסקאות במצב עסקי (_activeMode==='business') — אל מול
 // EXPENSE_CATS_BUSINESS / INCOME_CATS_BUSINESS, לא הקטגוריות האישיות.
 const BUSINESS_NLP_MAP = {
-  'פייסבוק אדס':'שיווק ופרסום','גוגל אדס':'שיווק ופרסום','פרסום':'שיווק ופרסום','שיווק':'שיווק ופרסום',
-  'אינסטגרם':'שיווק ופרסום','טאבולה':'שיווק ופרסום','גוגל תקציב':'שיווק ופרסום','קמפיין':'שיווק ופרסום',
-  'אחסון אתר':'מערכות ותוכנה','hosting':'מערכות ותוכנה','דומיין':'מערכות ותוכנה','תוכנה':'מערכות ותוכנה',
-  'office 365':'מערכות ותוכנה','microsoft':'מערכות ותוכנה','google workspace':'מערכות ותוכנה','אדובי':'מערכות ותוכנה',
-  'סאבסקריפשן':'מערכות ותוכנה','saas':'מערכות ותוכנה','שרת':'מערכות ותוכנה',
-  'ציוד משרדי':'ציוד משרדי','מדפסת':'ציוד משרדי','טונר':'ציוד משרדי','נייר משרדי':'ציוד משרדי','אופיס דיפו':'ציוד משרדי',
-  'שכר עובדים':'שכר עובדים','משכורת עובד':'שכר עובדים','תלוש שכר':'שכר עובדים',
-  'רואה חשבון':'חשבונאות ומשפטי','עורך דין':'חשבונאות ומשפטי','עו"ד':'חשבונאות ומשפטי',
-  'ייעוץ משפטי':'חשבונאות ומשפטי','הנהלת חשבונות':'חשבונאות ומשפטי',
-  'שכירות משרד':'שכירות משרד','שכ"ד משרד':'שכירות משרד',
-  'סלולר עסקי':'תקשורת עסקית','אינטרנט משרד':'תקשורת עסקית','בזק בינלאומי':'תקשורת עסקית',
-  'טיסה עסקית':'נסיעות עסקיות','מלון עסקי':'נסיעות עסקיות','רכב שכור':'נסיעות עסקיות','נסיעת עבודה':'נסיעות עסקיות',
-  'ארוחה עסקית':'ייצוג וארוח','מסעדה עסקית':'ייצוג וארוח','אירוח לקוח':'ייצוג וארוח','ייצוג':'ייצוג וארוח',
-  'שילוח':'אחסון ולוגיסטיקה','דואר שליחים':'אחסון ולוגיסטיקה','מחסן':'אחסון ולוגיסטיקה','לוגיסטיקה':'אחסון ולוגיסטיקה',
-  'מע"מ':'מסים ואגרות','מס הכנסה':'מסים ואגרות','אגרת רישום':'מסים ואגרות','ביטוח לאומי עסק':'מסים ואגרות',
-  'ביטוח עסקי':'ביטוח עסקי','ביטוח אחריות מקצועית':'ביטוח עסקי',
-  'קורס עסקי':'הדרכות והשתלמויות','סדנה':'הדרכות והשתלמויות','כנס':'הדרכות והשתלמויות','השתלמות':'הדרכות והשתלמויות',
-  'מחקר ופיתוח':'פיתוח ומחקר',
-  'ציוד ייצור':'קניות ציוד','רכישת ציוד':'קניות ציוד',
-  'חשבונית מכירה':'הכנסות ממכירות','תשלום לקוח':'הכנסות ממכירות','מכירה':'הכנסות ממכירות',
-  'שירות ללקוח':'שירותים',
-  'תשלום פרויקט':'פרויקטים','אבן דרך':'פרויקטים','פרויקט':'פרויקטים',
-  'מנוי לקוח':'מנויים לקוחות',
-  'עמלת סליקה':'עמלות','עמלה':'עמלות',
-  'ייעוץ עסקי':'ייעוץ',
+  'פייסבוק אדס':'קידום ממומן','גוגל אדס':'קידום ממומן','טאבולה':'קידום ממומן','גוגל תקציב':'קידום ממומן','ממומן':'קידום ממומן',
+  'קמפיין':'קמפיינים',
+  'פרסום':'שיווק','שיווק':'שיווק','אינסטגרם':'שיווק',
+  'אחסון אתר':'מנויים ושירותים','hosting':'מנויים ושירותים','דומיין':'מנויים ושירותים','תוכנה':'מנויים ושירותים','office 365':'מנויים ושירותים','microsoft':'מנויים ושירותים','google workspace':'מנויים ושירותים','אדובי':'מנויים ושירותים','saas':'מנויים ושירותים','שרת':'מנויים ושירותים',
+  'ציוד משרדי':'צרכי משרד','מדפסת':'צרכי משרד','טונר':'צרכי משרד','נייר משרדי':'צרכי משרד','אופיס דיפו':'צרכי משרד',
+  'שכר עובדים':'משכורות עובדים','משכורת עובד':'משכורות עובדים','תלוש שכר':'משכורות עובדים',
+  'רואה חשבון':'רואה חשבון','הנהלת חשבונות':'רואה חשבון',
+  'שכירות משרד':'שכירות','שכ"ד משרד':'שכירות',
+  'ספק':'ספקים','שילוח':'ספקים','דואר שליחים':'ספקים','מחסן':'ספקים','לוגיסטיקה':'ספקים',
+  'סחורה':'סחורה','רכישת מלאי':'סחורה',
+  'מע"מ':'מע״מ',
+  'מס הכנסה':'מקדמות מס הכנסה',
+  'ביטוח לאומי עסק':'מקדמות ביטוח לאומי',
+  'ביטוח עסקי':'ביטוחים','ביטוח אחריות מקצועית':'ביטוחים',
+  'קורס':'קורסים מקצועיים','סדנה':'קורסים מקצועיים','כנס':'קורסים מקצועיים','השתלמות':'קורסים מקצועיים',
+  'צלם':'צילום','צילום':'צילום',
+  'עורך וידאו':'עריכה','עריכת':'עריכה',
+  'פרילנסר':'פרילנסרים',
+  'עמלה':'עמלות וריביות בנקים','ריבית':'עמלות וריביות בנקים',
+  'סליקה':'סליקה','חשבונית מכירה':'סליקה','תשלום לקוח':'סליקה','מכירה':'סליקה',
+  'העברה':'העברות',
+  'ביט':'ביט',
+  'הפקדת מזומן':'הפקדות מזומן',
 };
 
 // ── מנוע קטגוריזציה לומד ─────────────────────────────────────────
@@ -7862,7 +7862,7 @@ function setTxFlowView(v){
   _txFlowView=v;
   const b=document.getElementById('txFlowSwitchBtn'),l=document.getElementById('txFlowSwitchLabel');
   if(b)b.dataset.view=v;
-  if(l)l.textContent=v==='plan'?'תכנון':'בפועל';
+  if(l)l.textContent=v==='plan'?'תקציב':'בפועל';
   renderTxPage();
 }
 function toggleTxFlowView(){setTxFlowView(_txFlowView==='plan'?'actual':'plan');}
@@ -8494,7 +8494,7 @@ function renderPayments(){
   _payRefreshTotal();
 }
 // ── הוצאות קבועות ─────────────────────────────────────────────────
-function getEffectiveFixedCats(){return [...new Set([...FIXED_CATS,...(userSettings.customFixedCats||[]),...fixedExpenses.map(row=>row.id).filter(id=>typeof id==='string'&&id)])];}
+function getEffectiveFixedCats(){return [...new Set([...(typeof _activeMode!=='undefined'&&_activeMode==='business'?FIXED_CATS_BUSINESS:FIXED_CATS),...(userSettings.customFixedCats||[]),...fixedExpenses.map(row=>row.id).filter(id=>typeof id==='string'&&id)])];}
 async function addCustomFixedCat(){
   const name=await promptSheet({title:'הוצאה קבועה חדשה',label:'שם ההוצאה הקבועה:'});
   if(!name||!name.trim())return;
@@ -8820,7 +8820,7 @@ function renderFixed(){
     if(_fxRow(cat)?.savings)return '';
     const linked=!!_fxRow(cat)?.linkedSource;
     const auto=!!FIXED_AUTO[cat]||linked;
-    const isCustom=!FIXED_CATS.includes(cat)&&!linked;
+    const isCustom=!(typeof _activeMode!=='undefined'&&_activeMode==='business'?FIXED_CATS_BUSINESS:FIXED_CATS).includes(cat)&&!linked;
     const cell=auto
       ? '<div class="fx-amt">'+_payFmt(_fxMonthly(cat))+'</div>'
       : '<div class="fx-amt"><input type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" aria-label="סכום חודשי עבור '+esc(cat)+'" value="'+esc(_fxRaw(cat))+'" onfocus="this.select()" oninput="setFixedAmount('+i+',this.value)"></div>';

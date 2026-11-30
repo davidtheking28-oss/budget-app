@@ -807,7 +807,7 @@ test('client variable and transaction category lists include synced custom categ
 });
 
 test('business other and intentionally registered legacy names survive client migration',()=>{
-  const ctx=insuranceContext();Object.assign(ctx,{_activeMode:'business',EXPENSE_CATS_BUSINESS:['שיווק ופרסום','אחר'],FIXED_CATS:['חשמל'],EXPENSE_CATS:[],_CAT_MIGRATE:{'אחר':'שונות','חינוך':'שונות'},subscriptions:[],userSettings:{customCats:['חינוך']}});
+  const ctx=insuranceContext();Object.assign(ctx,{_activeMode:'business',EXPENSE_CATS_BUSINESS:['שיווק ופרסום','אחר'],FIXED_CATS:['חשמל'],FIXED_CATS_BUSINESS:['חשמל'],EXPENSE_CATS:[],_CAT_MIGRATE:{'אחר':'שונות','חינוך':'שונות'},subscriptions:[],userSettings:{customCats:['חינוך']}});
   ctx.transactions=[{type:'expense',cat:'אחר'},{type:'expense',cat:'חינוך'}];ctx.budgets={'אחר':300,'חינוך':100};
   vm.runInContext(html.match(/function _migrateCats\([^]*?\n\}/)[0],ctx);assert.equal(ctx._migrateCats(),false);assert.equal(ctx.transactions[0].cat,'אחר');assert.equal(ctx.transactions[1].cat,'חינוך');assert.equal(ctx.budgets['אחר'],300);
 });
@@ -1986,4 +1986,12 @@ test('a salary imported under the bank name is not counted again',()=>{
   assert.deepEqual(pending([{desc:'משכורת חברת אלפא',amount:12150,date:'2026-12-09'}]),['קצבה']);
   assert.deepEqual(pending([{desc:'מתנה',amount:12000,date:'2026-12-25'}]),['משכורת','קצבה']);
   assert.deepEqual(pending([{desc:'בונוס',amount:3000,date:'2026-12-10'}]),['משכורת','קצבה']);
+});
+
+test('personal and platform business categories match',()=>{
+  const platform=fs.readFileSync(path.join(__dirname,'..','advisor-app','src','categories.js'),'utf8');
+  for(const name of ['EXPENSE_CATS_BUSINESS','INCOME_CATS_BUSINESS','FIXED_CATS_BUSINESS']){
+    const read=text=>text.match(new RegExp('const '+name+'\\s*=\\s*(\\[[^\\]]*\\])'))[1];
+    assert.equal(read(html),read(platform),name);
+  }
 });

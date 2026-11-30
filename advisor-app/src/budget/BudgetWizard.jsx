@@ -3,7 +3,7 @@ import { BudgetModeContext } from './useClientBudget.js';
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Chart as ChartJS, BarElement, CategoryScale, LinearScale, Tooltip } from 'chart.js';
 import { Bar } from 'react-chartjs-2';
-import { FIXED_CATS, CHART_PALETTE, chartTheme, fixedCatsFor, expenseCatsFor, budgetCatsFor } from '../categories.js';
+import { CHART_PALETTE, chartTheme, fixedCatsFor, fixedBaseFor, expenseCatsFor, budgetCatsFor, INCOME_CATS_BUSINESS, HOME_CATS_BUSINESS } from '../categories.js';
 import { getMonthTx, MONTH_NAMES, isLoanEnded } from './monthUtils.js';
 import { avgMonthFromPlan, avgMonthTotals, avgMonthFor, withAvgMonth } from './avgMonth.js';
 import AvgMonthEditor from './AvgMonthEditor.jsx';
@@ -24,6 +24,8 @@ import { fmt, fmtExact } from '../format.js';
 ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip);
 
 const SAVINGS_CATEGORY = 'הוראת קבע לחסכון';
+const BUSINESS_SALARY = 'משכורת מהעסק';
+const isHomeRow = r => HOME_CATS_BUSINESS.includes(r.name);
 
 const topLabels = {
   id: 'topLabels',
@@ -64,6 +66,8 @@ function sameCategory(a, b) {
 
 export default function BudgetWizard({ data, source, save, year, month, focusCategory, onDirtyChange, period, onPeriodChange, onEditLinkedExpense, actionsHost }) {
   const mode = useContext(BudgetModeContext);
+  const business = mode === 'business';
+  const baseFixed = fixedBaseFor(mode);
   const wizardRef = useRef(null);
   useEffect(() => {
     if (!focusCategory) return;
@@ -89,7 +93,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
 
   const [incomes, setIncomes] = useState(() => {
     const existing = incomeSourcesFor(data?.settings, year, month);
-    return (existing.length ? existing.map(s => ({ name: s.name || '', amount: s.amount ?? '', day: s.day ?? '' })) : [{ name: 'שכר', amount: '', day: '' }]).map(trackRow);
+    return (existing.length ? existing.map(s => ({ name: s.name || '', amount: s.amount ?? '', day: s.day ?? '' })) : (mode === 'business' ? INCOME_CATS_BUSINESS.slice(0, -1) : ['שכר']).map(name => ({ name, amount: '', day: '' }))).map(trackRow);
   });
   const [fixed, setFixed] = useState(() => {
     const existing = Object.fromEntries((data?.fixed_expenses || []).map(f => [f.id, f.amount ?? '']));
@@ -352,7 +356,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
           settings: {
             ...(cur.settings || {}),
             customCats: [...new Set([...(cur.settings?.customCats || []), ...added(variable, budgetCatsFor(mode))])],
-            customFixedCats: [...new Set([...(cur.settings?.customFixedCats || []), ...added(fixed, FIXED_CATS)])],
+            customFixedCats: [...new Set([...(cur.settings?.customFixedCats || []), ...added(fixed, baseFixed)])],
             ...(incomeChanged ? incomeSourcePatch(cur.settings, cleanIncomes, year, month) : {}),
             ...editPlanMonths(cur, edits, monthKey)
           },
@@ -387,7 +391,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
       const untouched = new Set([...fixed, ...variable].filter(row => openedWith.get(row.name) === String(row.amount ?? '')).map(row => row.name.trim()));
       const mergedFixed = mergeFixedRows(cur.fixed_expenses, cleanFixed, categoryRenames, knownNames, untouched);
       const keptNames = new Set(cleanVar.map(row => row.name.trim()));
-      Object.keys(nextBudgets).forEach(c => { if (!FIXED_CATS.includes(c) && knownNames.has(c) && !untouched.has(c) && !keptNames.has(c)) delete nextBudgets[c]; });
+      Object.keys(nextBudgets).forEach(c => { if (!baseFixed.includes(c) && knownNames.has(c) && !untouched.has(c) && !keptNames.has(c)) delete nextBudgets[c]; });
       // keep the Budget tab's per-category budgets in sync with this fixed-expenses list,
       // so the two screens don't show different numbers for the same fixed category
       (cur.fixed_expenses || []).forEach(f => { if (!mergedFixed.some(r => r.id === f.id)) delete nextBudgets[f.id]; });
@@ -397,7 +401,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
         settings: {
           ...(cur.settings || {}),
           customCats: [...new Set([...(cur.settings?.customCats || []).map(name => categoryRenames[name] || name), ...cleanVar.map(row => row.name.trim()).filter(name => !budgetCatsFor(mode).includes(name))])],
-          customFixedCats: [...new Set([...(cur.settings?.customFixedCats || []).map(name => categoryRenames[name] || name), ...cleanFixed.map(row => row.id).filter(name => !FIXED_CATS.includes(name))])],
+          customFixedCats: [...new Set([...(cur.settings?.customFixedCats || []).map(name => categoryRenames[name] || name), ...cleanFixed.map(row => row.id).filter(name => !baseFixed.includes(name))])],
           ...(incomeChanged ? incomeSourcePatch(cur.settings, cleanIncomes, year, month) : {}),
           ...(Object.keys(categoryRenames).length ? { planHistory: renamePlanHistory(cur.settings?.planHistory || recordPlan(undefined, liveAmounts(cur), currentKey), categoryRenames) } : {})
         },
@@ -565,9 +569,9 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
     );
   }
 
-  function tableList(list, setter, placeholder, actualOf, editableActual = false, rowFilter = () => true, newRow = {}) {
+  function tableList(list, setter, placeholder, actualOf, editableActual = false, rowFilter = () => true, newRow = {}, canAdd = true) {
     const isEmptyRow = r => !!r._before?.name && !((data?.loans || []).some(loan => !loan.closed && !loan.hidden && !isLoanEnded(loan, monthKey)) && data?.fixed_expenses?.find(item => item.id === r._before.name)?.linkedSource === 'loans') && r._before.name !== focusCategory && !(parseFloat(r._before.amount) > 0) && !(parseFloat(actualOf(r._before.name.trim(), r._before.amount)) > 0);
-    const emptyOpen = !!emptyRowsOpen[placeholder];
+    const emptyOpen = emptyRowsOpen[placeholder] ?? business;
     const emptyCount = list.filter(r => rowFilter(r) && isEmptyRow(r)).length;
     return (
       <>
@@ -647,8 +651,8 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
             );
           })()))}
         </div>
-        {emptyCount > 0 && <Button variant="ghost" aria-expanded={emptyOpen} onClick={() => setEmptyRowsOpen(prev => ({ ...prev, [placeholder]: !prev[placeholder] }))}>{emptyOpen ? 'הסתר קטגוריות ריקות' : emptyCount === 1 ? 'הצג קטגוריה ריקה אחת' : `הצג ${emptyCount} קטגוריות ריקות`}</Button>}
-        <Button variant="ghost" onClick={() => addRow(setter, '', newRow)}>{editableActual && list === variable ? '+ קטגוריה' : '+ הוסף שורה'}</Button>
+        {emptyCount > 0 && <Button variant="ghost" aria-expanded={emptyOpen} onClick={() => setEmptyRowsOpen(prev => ({ ...prev, [placeholder]: !emptyOpen }))}>{emptyOpen ? 'הסתר קטגוריות ריקות' : emptyCount === 1 ? 'הצג קטגוריה ריקה אחת' : `הצג ${emptyCount} קטגוריות ריקות`}</Button>}
+        {canAdd && <Button variant="ghost" onClick={() => addRow(setter, '', newRow)}>{editableActual && list === variable ? '+ קטגוריה' : '+ הוסף שורה'}</Button>}
       </>
     );
   }
@@ -684,6 +688,8 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
                     onWheel={event => event.currentTarget.blur()}
                     onKeyDown={event => { if (event.key === 'ArrowUp' || event.key === 'ArrowDown') event.preventDefault(); }}
             aria-label={actualOf ? 'תכנון הכנסה · ' + (r.name || 'מקור חדש') : 'סכום חודשי'}
+            readOnly={!business && r.name === BUSINESS_SALARY}
+            title={!business && r.name === BUSINESS_SALARY ? 'נמשך אוטומטית מ"משכורת לחשבון הבית" בתקציב העסקי' : undefined}
             placeholder="0"
             data-changed={String(r.amount ?? '') !== String(r._before?.amount ?? '')}
                   value={r.amount}
@@ -804,6 +810,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
               </div>
               {rowList(incomes, setIncomes, 'שם מקור ההכנסה', [], (_name, _amount, index) => incomeActual.amounts[index], true)}
               <p className={styles.incomeHint}>הביצוע מחושב מההכנסות שנרשמו בחודש הנבחר.</p>
+              {!business && incomes.some(r => r.name === BUSINESS_SALARY) && <p className={styles.incomeHint}>"{BUSINESS_SALARY}" מתעדכנת אוטומטית מ"משכורת לחשבון הבית" בתקציב העסקי.</p>}
               {incomeActual.unmatched !== 0 && <p className={styles.incomeHint}>הכנסות בפועל ללא שיוך למקורות האלה: <bdi>{fmt(incomeActual.unmatched)}</bdi></p>}
             </div>
             <div className={styles.card}>
@@ -826,10 +833,17 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
             <div className={styles.card}>
               <div className={styles.cardTitleRow}>
                 <span className={styles.cardTitle}>הוצאות חודשיות משתנות</span>
-                <span className={styles.cardTotal}>{fmt(totalVar)}</span>
+                <span className={styles.cardTotal}>{fmt(business ? sumAmounts(variable.filter(r => !isHomeRow(r))) : totalVar)}</span>
               </div>
-              {tableList(variable, setVariable, 'שם הקטגוריה', name => variableActual[name] || 0, true)}
+              {tableList(variable, setVariable, 'שם הקטגוריה', name => variableActual[name] || 0, true, business ? r => !isHomeRow(r) : undefined)}
             </div>
+            {business && <div className={styles.card}>
+              <div className={styles.cardTitleRow}>
+                <span className={styles.cardTitle}>הוצאות עסק מהחשבון של הבית</span>
+                <span className={styles.cardTotal}>{fmt(sumAmounts(variable.filter(isHomeRow)))}</span>
+              </div>
+              {tableList(variable, setVariable, 'שם ההוצאה מחשבון הבית', name => variableActual[name] || 0, true, isHomeRow, {}, false)}
+            </div>}
           </div>}
 
           <div className={styles.summarySection} style={flowPeriod === 'long' ? { display: 'none' } : undefined}>

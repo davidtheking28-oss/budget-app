@@ -4,8 +4,11 @@ export const BUDGET_CATS = [...EXPENSE_CATS, ...FIXED_CATS.filter(c => !EXPENSE_
 export const INCOME_CATS = ['שכר','שכר בן/בת זוג','פרילנס','קצבת ילדים','קצבאות','הכנסה מנכס','מזונות','מתנות','השקעות','אחר'];
 // business mode uses its own taxonomy in the client app (EXPENSE_CATS_BUSINESS /
 // INCOME_CATS_BUSINESS in index.html) — keep these in step with it
-export const EXPENSE_CATS_BUSINESS = ['שיווק ופרסום','מערכות ותוכנה','ציוד משרדי','שכר עובדים','חשבונאות ומשפטי','שכירות משרד','תקשורת עסקית','נסיעות עסקיות','ייצוג וארוח','אחסון ולוגיסטיקה','מסים ואגרות','ביטוח עסקי','הדרכות והשתלמויות','פיתוח ומחקר','קניות ציוד','אחר'];
-export const INCOME_CATS_BUSINESS = ['הכנסות ממכירות','שירותים','פרויקטים','מנויים לקוחות','עמלות','ייעוץ','השקעות','אחר'];
+export const EXPENSE_CATS_BUSINESS = ['סחורה','קידום ממומן','צרכי משרד','קמפיינים','שיווק','ספקים','משכורות עובדים','פרילנסרים','צילום','עריכה','ביטוח לאומי עובדים','מזומן ללא מעקב','ביט ללא מעקב','קורסים מקצועיים','הוצאה לדוגמה','קידום ממומן - חשבון בית','סחורה - חשבון בית','פרילנסרים - חשבון בית','שונות עסק - חשבון בית','שונות'];
+export const INCOME_CATS_BUSINESS = ['סליקה','העברות','ביט','הפקדות מזומן','אחר'];
+export const FIXED_CATS_BUSINESS = ['משכורת לחשבון הבית','שכירות','ועד בית','חשמל','מים וביוב','ארנונה','גז','עמלות וריביות בנקים','ביטוחים','מנויים ושירותים','הוצאות שנתיות (חלק חודשי)','רואה חשבון','מקדמות ביטוח לאומי','מקדמות מס הכנסה','מע״מ','החזר הלוואות + חיוב קבוע','עסקאות בתשלומים','הוראת קבע לחסכון'];
+export const HOME_CATS_BUSINESS = ['קידום ממומן - חשבון בית','סחורה - חשבון בית','פרילנסרים - חשבון בית','שונות עסק - חשבון בית'];
+export const fixedBaseFor = mode => (mode === 'business' ? FIXED_CATS_BUSINESS : FIXED_CATS);
 
 export const catLabel = c => c === 'הוראת קבע לחסכון' ? 'חיסכון והשקעות' : c;
 export function withCustomCats(list, settings) {
@@ -13,7 +16,7 @@ export function withCustomCats(list, settings) {
   return custom.length ? [...list.slice(0, -1), ...custom, list[list.length - 1]] : list;
 }
 export function fixedCatsFor(data) {
-  return [...new Set([...FIXED_CATS, ...(data?.settings?.customFixedCats || []), ...(data?.fixed_expenses || []).map(row => row.id)])].filter(category => typeof category === 'string' && category);
+  return [...new Set([...fixedBaseFor(data?.businessMode ? 'business' : 'personal'), ...(data?.settings?.customFixedCats || []), ...(data?.fixed_expenses || []).map(row => row.id)])].filter(category => typeof category === 'string' && category);
 }
 export function expenseCatsFor(mode, data) {
   const fixed = new Set(fixedCatsFor(data));

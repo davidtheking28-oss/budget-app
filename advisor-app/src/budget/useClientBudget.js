@@ -176,7 +176,7 @@ export const BudgetModeContext = createContext('personal');
 const keyOf = (clientUserId, mode) => `${clientUserId}|${mode}`;
 
 function unwrap(row, clientUserId, mode) {
-  if (mode === 'business') return { user_id: clientUserId, ...EMPTY, ...(row?.business || {}) };
+  if (mode === 'business') return { user_id: clientUserId, ...EMPTY, ...(row?.business || {}), businessMode: true };
   return row || { user_id: clientUserId, ...EMPTY };
 }
 

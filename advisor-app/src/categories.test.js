@@ -30,7 +30,7 @@ describe('advisor and client category parity', () => {
   });
   it('uses business categories in business budgets', () => {
     const variable = expenseCatsFor('business', data);
-    expect(variable).toContain('שיווק ופרסום');expect(variable).toContain('אחר');expect(variable).not.toContain('מזון לבית');
+    expect(variable).toContain('שיווק');expect(variable).toContain('שונות');expect(variable).not.toContain('מזון לבית');
   });
   it('offers both linked fixed and custom variable names when recording transactions', () => {
     expect(transactionCatsFor('personal', data, 'expense')).toEqual(expect.arrayContaining(['משכנתא', 'אחזקת ציוד', 'תחזוקת אתר']));
