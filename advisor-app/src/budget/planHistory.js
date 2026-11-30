@@ -20,12 +20,13 @@ export function liveAmounts(data) {
 
 export function recordPlan(history, live, key) {
   const out = {};
+  const built = [...new Set(Object.values(history?.budgets || {}).flatMap(Object.keys))].filter(k => k > key);
   for (const kind of ['fixed', 'budgets']) {
     const series = { ...(history?.[kind] || {}) };
     for (const cat of new Set([...Object.keys(series), ...Object.keys(live[kind])])) {
       const value = live[kind][cat] || 0;
       if (!history) { series[cat] = { [START]: value }; continue; }
-      const own = series[cat] || { [START]: 0 };
+      const own = series[cat] || { [START]: 0, ...Object.fromEntries(built.map(k => [k, 0])) };
       series[cat] = valueAt(own, key) === value ? own : { ...own, [key]: value };
     }
     out[kind] = series;
@@ -57,7 +58,7 @@ function applySeries(data, history, picker) {
     const amount = pick.fixed(series, cat);
     if (amount === null) continue;
     const row = rows.get(cat);
-    if (amount > 0 || row?.savings) rows.set(cat, { ...row, id: cat, amount, ...(history.savings?.[cat] ? { savings: true } : {}) });
+    if (amount > 0 || row?.savings) rows.set(cat, { ...row, id: cat, amount, ...(history.savings?.[cat] ? { savings: true } : {}), ...(history.savings?.[cat] === 'salary' ? { fromSalary: true } : {}) });
     else rows.delete(cat);
   }
   for (const [cat, series] of Object.entries(history?.budgets || {})) {
@@ -110,8 +111,18 @@ export function earlierMonthChanges(before, after, key, ignore = [], today = new
   return out;
 }
 
+const addSeries = (a, b) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map(k => [k, valueAt(a, k) + valueAt(b, k)]));
+
 export function renamePlanHistory(history, renames) {
-  return Object.fromEntries(Object.entries(history).map(([kind, entries]) => [kind, Object.fromEntries(Object.entries(entries).map(([cat, series]) => [Object.hasOwn(renames, cat) ? renames[cat] : cat, series]))]));
+  return Object.fromEntries(Object.entries(history).map(([kind, entries]) => {
+    if (kind === 'savings') return [kind, Object.fromEntries(Object.entries(entries).map(([cat, flag]) => [Object.hasOwn(renames, cat) ? renames[cat] : cat, flag]))];
+    const out = {};
+    for (const [cat, series] of Object.entries(entries)) {
+      const name = Object.hasOwn(renames, cat) ? renames[cat] : cat;
+      out[name] = out[name] ? addSeries(out[name], series) : series;
+    }
+    return [kind, out];
+  }));
 }
 
 export function monthEdits(rows, opened, kind) {

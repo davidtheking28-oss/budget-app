@@ -331,7 +331,13 @@ async function doSave(k, clientUserId, mode, advisorId, patchOrFn) {
       if (attempt > 0 && typeof patchOrFn === 'function') {
         const current = { ...EMPTY, ...unwrap(freshRow, clientUserId, mode) };
         const again = planned(current);
-        if (again) patch = stampSync(current, again);
+        if (!again) {
+          error = null;
+          savedRow = freshRow;
+          savedBundle = unwrap(freshRow, clientUserId, mode);
+          break;
+        }
+        patch = stampSync(current, again);
       }
       const merged = mergeBudgetPatch(freshBundle, patch);
       const linked = linkedFixedBudgetPatch({ ...freshBundle, ...merged, businessMode: mode === 'business' });

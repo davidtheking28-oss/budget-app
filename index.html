@@ -4808,7 +4808,8 @@ async function editFund(id){
   let r=id==null?null:fixedExpenses.find(x=>x.id===id);
   if(!r){r={id:name,since:_curMonthKey()};fixedExpenses.push(r);}
   if(id!=null&&name!==id){
-    transactions.forEach(t=>{if(t.cat===id&&t.type==='saving'){t.cat=name;t.desc=t.desc===id?name:t.desc;if(t.fx&&String(t.id).startsWith('fx|'))t.id=_fxTxId(String(t.id).split('|')[1],name);}});
+    const month=_curMonthKey();
+    transactions.forEach(t=>{if(t.cat===id&&t.type==='saving'&&String(t.date||'')>=month){t.cat=name;t.desc=t.desc===id?name:t.desc;if(t.fx&&String(t.id).startsWith('fx|'))t.id=_fxTxId(String(t.id).split('|')[1],name);}});
     goals.forEach(g=>{if(g.fund===id)g.fund=name;});
     r.id=name;
     _fxPushMonth(id);
@@ -4832,6 +4833,7 @@ function deleteFund(id){
 }
 function _expDeleteManual(cat){
   fixedExpenses=fixedExpenses.filter(f=>f.id!==cat);
+  delete budgets[cat];
   _fxPushMonth(cat);
   saveData();
   renderTxPage();
@@ -5112,7 +5114,7 @@ function _mergeSettings3(base,local,cloud){
   }
   const plan=_mergePlanHistory(base?.planHistory,local?.planHistory,cloud?.planHistory);
   if(plan)out.planHistory=plan;
-  const applied=[local?.planApplied,cloud?.planApplied].filter(Boolean).sort().pop();
+  const applied=[local?.planApplied,cloud?.planApplied].filter(Boolean).sort()[0];
   if(applied)out.planApplied=applied;
   const sources=pick(base?.incomeSources,local?.incomeSources,cloud?.incomeSources);
   if(sources!==undefined)out.incomeSources=sources;
@@ -5151,11 +5153,12 @@ async function _doCloudSave(){
       changed=_applyMerged(merged)||changed;
       const cloudSettings=bundle.settings;
       const base=_settingsBase();
-      if(base&&cloudSettings&&cloudSettings.name!==undefined){
+      const cloudObj=!!cloudSettings&&typeof cloudSettings==='object'&&!Array.isArray(cloudSettings);
+      if(base&&cloudObj){
         const next=_mergeSettings3(base,userSettings,cloudSettings);
         if(_stableStr(next)!==_stableStr(userSettings)){userSettings=next;changed=true;_syncCurrentIncome();}
         localStorage.setItem(_modeKey('budget_settings'),JSON.stringify(userSettings));
-      }else if(cloudSettings&&cloudSettings.name!==undefined){
+      }else if(cloudObj){
         const cloudTs=row&&row.updated_at?new Date(row.updated_at).getTime():0;
         const localTs=parseInt(localStorage.getItem(_modeKey('budget_settings_ts'))||'0');
         const cloudNewer=cloudTs>localTs||(!userSettings.name&&!!cloudSettings.name);
@@ -5163,6 +5166,8 @@ async function _doCloudSave(){
         if(cloudNewer&&_stableStr(cloudSettings)!==_stableStr({...userSettings,incomeHistory:cloudSettings.incomeHistory})){userSettings={...userSettings,...cloudSettings};changed=true;}
         if(Object.keys(hist).length){userSettings.incomeHistory=hist;_syncCurrentIncome();}
         if(cloudSettings.planHistory)userSettings.planHistory=_mergePlanHistory(undefined,userSettings.planHistory,cloudSettings.planHistory);
+        const applied=[userSettings.planApplied,cloudSettings.planApplied].filter(Boolean).sort()[0];
+        if(applied)userSettings.planApplied=applied;
         localStorage.setItem(_modeKey('budget_settings'),JSON.stringify(userSettings));
         if(cloudNewer)localStorage.setItem(_modeKey('budget_settings_ts'),String(cloudTs));
       }
@@ -5237,7 +5242,14 @@ async function _loadFromCloud(silent){
         const base=_settingsBase();
         if(base||cloudTs>=localTs||(!userSettings.name&&cloudSettings.name)){
           const before=JSON.stringify(userSettings);
+          const mine=userSettings;
           userSettings=base?_mergeSettings3(base,userSettings,cloudSettings):{...userSettings,...cloudSettings};
+          if(!base){
+            const plan=_mergePlanHistory(undefined,mine.planHistory,cloudSettings.planHistory);
+            if(plan)userSettings.planHistory=plan;
+            const applied=[mine.planApplied,cloudSettings.planApplied].filter(Boolean).sort()[0];
+            if(applied)userSettings.planApplied=applied;
+          }
           _saveSettingsBase(cloudSettings);
           if(!cloudSettings.incomeHistory){delete userSettings.incomeHistory;_seedIncomeHistory();}
           _syncCurrentIncome();
@@ -8588,9 +8600,10 @@ async function pickFixedCat(cat){
 }
 function removeCustomFixedCat(cat){
   const backupCustom=(userSettings.customFixedCats||[]).slice();
-  const backupRow=_fxRow(cat);
+  const backupRow=_fxRow(cat),backupBudget=budgets[cat];
   userSettings.customFixedCats=(userSettings.customFixedCats||[]).filter(c=>c!==cat);
   fixedExpenses=fixedExpenses.filter(f=>f.id!==cat);
+  delete budgets[cat];
   saveSettingsData();
   _fxPushMonth(cat);
   saveData();
@@ -8598,6 +8611,7 @@ function removeCustomFixedCat(cat){
   showUndoToast('🗑️ קטגוריה הוסרה',()=>{
     userSettings.customFixedCats=backupCustom;
     if(backupRow)fixedExpenses.push(backupRow);
+    if(backupBudget!==undefined)budgets[cat]=backupBudget;
     saveSettingsData();saveData();renderFixed();renderTxPage();
   },()=>{});
 }
@@ -8637,12 +8651,13 @@ function _planValueAt(series,key){
 }
 function _planRecord(history,live,key){
   const out={};
+  const built=[...new Set(Object.values(history?.budgets||{}).flatMap(Object.keys))].filter(k=>k>key);
   for(const kind of ['fixed','budgets']){
     const series={...(history?.[kind]||{})};
     for(const cat of new Set([...Object.keys(series),...Object.keys(live[kind])])){
       const value=live[kind][cat]||0;
       if(!history){series[cat]={'0000-00':value};continue;}
-      const own=series[cat]||{'0000-00':0};
+      const own=series[cat]||{'0000-00':0,...Object.fromEntries(built.map(k=>[k,0]))};
       series[cat]=_planValueAt(own,key)===value?own:{...own,[key]:value};
     }
     out[kind]=series;

@@ -1774,6 +1774,45 @@ function planCtx(month,extra={}){
   ctx.go=key=>{state.key=key;};
   return ctx;
 }
+test('a month rolled offline on old data takes the plan an advisor built for it once the cloud arrives',()=>{
+  const roll=(liveFood,localHistory)=>{
+    const state={key:'2026-12'};
+    const ctx=functions([...planFns,'_mergeSettings3','_mergeList3'],{mk:mkApp,_curMonthKey:()=>state.key,_stableStr:v=>JSON.stringify(v),localISO:()=>'2026-12-05',budgets:{food:liveFood},fixedExpenses:[],loans:[],payments:[],subscriptions:[],insurances:[],FIXED_AUTO:{},_localStorageOwner:'guest',_planCloudReady:true});
+    ctx._fxRow=c=>ctx.fixedExpenses.find(r=>r.id===c);
+    ctx._fxMonthly=()=>0;
+    const base={planApplied:'2026-11',planHistory:{fixed:{},budgets:{food:{'0000-00':1000}}}};
+    const local={planApplied:'2026-12',planHistory:localHistory};
+    const cloud={planApplied:'2026-11',planHistory:{fixed:{},budgets:{food:{'0000-00':1000,'2026-12':1500}}}};
+    vm.runInContext('userSettings='+JSON.stringify(ctx._mergeSettings3(base,local,cloud)),ctx);
+    ctx._rollPlan();ctx._recordPlan();
+    return [ctx.budgets.food,vm.runInContext('userSettings',ctx).planHistory.budgets.food['2026-12']];
+  };
+  assert.deepEqual(roll(1000,{fixed:{},budgets:{food:{'0000-00':1000}}}),[1500,1500]);
+  assert.deepEqual(roll(1200,{fixed:{},budgets:{food:{'0000-00':1000,'2026-12':1200}}}),[1200,1200]);
+});
+test('a category added this month stays out of a month the advisor already built',()=>{
+  const ctx=functions(['_planValueAt','_planRecord']);
+  const history={fixed:{},budgets:{food:{'0000-00':2000,'2026-12':1500}}};
+  const next=ctx._planRecord(history,{fixed:{},budgets:{food:2000,pets:100},savings:{}},'2026-11');
+  assert.equal(ctx._planValueAt(next.budgets.pets,'2026-11'),100);
+  assert.equal(ctx._planValueAt(next.budgets.pets,'2026-12'),0);
+  assert.equal(ctx._planValueAt(next.budgets.pets,'2027-01'),0);
+});
+test('deleting a fixed expense also drops its budget so it does not come back as a variable one',()=>{
+  const ctx=functions(['_expDeleteManual'],{fixedExpenses:[{id:'gym',amount:200}],budgets:{gym:200,food:900},_fxPushMonth(){},saveData(){},renderTxPage(){},showToast(){}});
+  ctx._expDeleteManual('gym');
+  assert.equal(JSON.stringify(vm.runInContext('budgets',ctx)),JSON.stringify({food:900}));
+  assert.equal(vm.runInContext('fixedExpenses',ctx).length,0);
+});
+test('renaming a fund renames this month on, and leaves past months as they were',async()=>{
+  const transactions=[{id:'fx|2026-10|gemel',cat:'gemel',desc:'gemel',type:'saving',fx:true,amount:500,date:'2026-10-01'},{id:'fx|2026-11|gemel',cat:'gemel',desc:'gemel',type:'saving',fx:true,amount:500,date:'2026-11-01'}];
+  const ctx=functions(['editFund'],{fixedExpenses:[{id:'gemel',amount:500,savings:true,kind:'gemel'}],transactions,goals:[],FUND_KINDS:{gemel:'gemel'},_fxRaw:()=>500,promptSheet:async()=>['pension','gemel','500','salary','0',''],_curMonthKey:()=>'2026-11',_fxTxId:(m,c)=>'fx|'+m+'|'+c,_fxPushMonth(){},saveData(){},renderTxPage(){},renderGoals(){},showToast(){},localISO:()=>'2026-11-30'});
+  await ctx.editFund('gemel');
+  assert.equal(transactions[0].cat,'gemel');
+  assert.equal(transactions[0].id,'fx|2026-10|gemel');
+  assert.equal(transactions[1].cat,'pension');
+  assert.equal(transactions[1].id,'fx|2026-11|pension');
+});
 test('a budget change in a later month leaves the earlier month as it was',()=>{
   const ctx=planCtx('2026-11');
   assert.equal(ctx._recordPlan(),true);

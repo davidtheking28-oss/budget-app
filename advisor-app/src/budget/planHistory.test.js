@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { recordPlan, planView, rollPlan, editPlanMonth, liveAmounts, withPlan, monthEdits, editPlanMonths, renamePlanHistory, earlierMonthChanges } from './planHistory.js';
+import { recordPlan, planView, rollPlan, editPlanMonth, liveAmounts, withPlan, monthEdits, editPlanMonths, renamePlanHistory, earlierMonthChanges, valueAt as valueAtMonth } from './planHistory.js';
 
 const today = new Date(2026, 10, 29);
 const data = (extra = {}) => ({ budgets: { food: 2000 }, fixed_expenses: [{ id: 'rent', amount: 3000 }], settings: {}, ...extra });
@@ -232,5 +232,35 @@ describe('save guard: earlier months never change', () => {
     const linked = { ...tracked, fixed_expenses: [...tracked.fixed_expenses, { id: 'loans', amount: 900, linkedSource: 'loans' }], budgets: { ...tracked.budgets, loans: 900 } };
     expect(earlierMonthChanges(linked, { ...linked, budgets: { ...linked.budgets, loans: 950 } }, '2026-12', [], nov)).toEqual([]);
     expect(earlierMonthChanges(tracked, after(tracked, live(tracked, { food: 1500 })), '2026-12', ['food'], nov)).toEqual([]);
+  });
+});
+
+describe('audit fixes', () => {
+  const nov = new Date(2026, 10, 29);
+  const base = () => data({ budgets: { food: 2000, fuel: 300, rent: 3000 } });
+  const built = () => ({ ...base(), settings: editPlanMonths(base(), [{ kind: 'budgets', cat: 'food', value: 1500 }, { kind: 'budgets', cat: 'fuel', value: 300 }], '2026-12', nov) });
+
+  it('a category added this month stays out of a month already built, and reaches months not built', () => {
+    const next = built();
+    const after = { ...next, ...withPlan(next, { budgets: { ...next.budgets, pets: 100 }, fixed_expenses: [...next.fixed_expenses, { id: 'gym', amount: 150 }] }, nov) };
+    expect(planView(after, 2026, 10, nov).budgets.pets).toBe(100);
+    expect(planView(after, 2026, 11, nov).budgets.pets).toBeUndefined();
+    expect(planView(after, 2026, 11, nov).fixed_expenses.some(r => r.id === 'gym')).toBe(false);
+    const open = { ...base(), ...withPlan(base(), { budgets: { ...base().budgets, pets: 100 } }, nov) };
+    expect(planView(open, 2026, 11, nov).budgets.pets).toBe(100);
+  });
+
+  it('renaming onto a name that only exists in history keeps both amounts in earlier months', () => {
+    const history = { fixed: {}, budgets: { food: { '0000-00': 2000 }, groceries: { '0000-00': 500, '2026-10': 0 } } };
+    const out = renamePlanHistory(history, { food: 'groceries' });
+    expect(valueAtMonth(out.budgets.groceries, '2026-09')).toBe(2500);
+    expect(valueAtMonth(out.budgets.groceries, '2026-11')).toBe(2000);
+    expect(out.budgets.food).toBeUndefined();
+  });
+
+  it('a deleted salary-funded saving stays salary-funded in earlier months', () => {
+    const history = { fixed: { fund: { '0000-00': 500, '2026-11': 0 } }, budgets: {}, savings: { fund: 'salary' } };
+    const row = planView({ budgets: {}, fixed_expenses: [], settings: { planHistory: history, planApplied: '2026-11' } }, 2026, 9, nov).fixed_expenses.find(r => r.id === 'fund');
+    expect(row).toMatchObject({ amount: 500, savings: true, fromSalary: true });
   });
 });
