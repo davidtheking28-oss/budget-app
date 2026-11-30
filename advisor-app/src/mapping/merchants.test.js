@@ -41,3 +41,20 @@ describe('merchant votes', () => {
     expect(rows.map(r => [r.merchant, r.category])).toEqual([['שופרסל דיל', null]]);
   });
 });
+
+describe('recurring charges', () => {
+  it('finds a steady monthly charge and skips groceries, gaps, old and known ones', async () => {
+    const { recurringCharges } = await import('./merchants.js');
+    const tx = [
+      { desc: 'NETFLIX.COM', amount: 54.9, month: '2026-09' }, { desc: 'NETFLIX.COM', amount: 54.9, month: '2026-10' }, { desc: 'NETFLIX.COM', amount: 59.9, month: '2026-11' },
+      { desc: 'שופרסל דיל', amount: 300, month: '2026-10' }, { desc: 'שופרסל דיל', amount: 280, month: '2026-10' }, { desc: 'שופרסל דיל', amount: 310, month: '2026-11' },
+      { desc: 'חדר כושר', amount: 199, month: '2026-08' }, { desc: 'חדר כושר', amount: 199, month: '2026-10' }, { desc: 'חדר כושר', amount: 199, month: '2026-11' },
+      { desc: 'ספוטיפיי', amount: 19.9, month: '2026-07' }, { desc: 'ספוטיפיי', amount: 19.9, month: '2026-08' },
+      { desc: 'מכון יופי', amount: 100, month: '2026-10' }, { desc: 'מכון יופי', amount: 250, month: '2026-11' },
+      { desc: 'ICLOUD 12', amount: 10.9, month: '2026-10' }, { desc: 'ICLOUD 34', amount: 10.9, month: '2026-11' },
+      { desc: 'העברה ליוסי', amount: 500, month: '2026-10' }, { desc: 'העברה ליוסי', amount: 500, month: '2026-11' }
+    ];
+    const found = recurringCharges(tx, ['icloud']);
+    expect(found.map(r => [r.desc, r.amount, r.months])).toEqual([['NETFLIX.COM', 56.57, 3]]);
+  });
+});

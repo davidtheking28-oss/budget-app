@@ -3,7 +3,7 @@ import { Chart as ChartJS, BarElement, ArcElement, CategoryScale, LinearScale, T
 import { Bar, Doughnut } from 'react-chartjs-2';
 import { useEconomicMapping } from './useEconomicMapping.js';
 import { computeCategoryAverages, computeCashflowSummary, looksLikeCardCharge, dropRepeatedAcrossFiles, excludeCardTotals, computeExpenseTypeBreakdown, computeMappingRows, mortgageMappingAmount } from './mappingMath.js';
-import { categorizeByDictionary, loadCrowd, merchantVoteRows } from './categorizeDict.js';
+import { categorizeByDictionary, loadCrowd, merchantVoteRows, recurringCharges } from './categorizeDict.js';
 import { learnCategory, lookupLearnedCategory, normalizeDescription, syncLearnedFromAccount } from './learnedCategories.js';
 import { resizeImageToJpeg } from './resizeImage.js';
 import { EXPENSE_CATS, INCOME_CATS, chartTheme } from '../categories.js';
@@ -533,6 +533,19 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
     setLinkForm(null);
   }
 
+  const recurringVariable = new Set([...set.variableAdd, 'מנויים ושירותים']);
+  const subscriptionCandidates = recurringCharges(
+    (data?.transactions || []).filter(t => !t.manual && !t.excluded && t.type === 'expense' && recurringVariable.has(t.category)).map(t => ({ desc: t.desc, amount: t.amount, month: t.source_month })),
+    (budgetData?.subscriptions || []).map(s => s.name)
+  ).filter(r => !(data?.dismissed_recurring || []).includes(r.key));
+  async function addRecurringSubscription(r) {
+    const ok = await addItem(saveBudget, 'subscriptions', { name: r.desc, category: 'אחר', amount: r.amount, cycle: 'monthly', nextDate: '', active: true });
+    if (ok !== false) toast('נוסף למנויים בתקציב', 'success');
+  }
+  async function dismissRecurring(r) {
+    const ok = await save({ ...data, dismissed_recurring: [...new Set([...(data.dismissed_recurring || []), r.key])] });
+    if (ok !== false) toast('לא נציע אותו שוב', 'success');
+  }
   const unclassified = (data?.transactions || []).map((t, i) => ({ t, i })).filter(({ t }) => !t.manual && !t.excluded && (!t.category || t.category === 'שונות' || (t.type === 'income' && t.category === 'אחר')));
   const loanCandidates = recurringCandidates(LOAN_CATEGORY, (budgetData?.loans || []).filter(l => !l.closed && !isLoanEnded(l)).map(l => l.name));
   const savingsCandidates = recurringCandidates(SAVINGS_CATEGORY, (budgetData?.assets || []).map(a => a.name));
@@ -863,6 +876,27 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
                   {(t.type === 'income' ? set.incomeCats : set.expenseCats).map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
                 <span className={styles.txAmt + (t.type === 'income' ? ' ' + styles.txAmtIncome : '')}>{t.type === 'income' ? '+' : ''}{fmt(t.amount)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {!business && subscriptionCandidates.length > 0 && (
+        <div className={styles.card + ' ' + styles.cardStandalone}>
+          <h2 className={styles.cardTitle}>חיובים חוזרים שזוהו</h2>
+          <div className={styles.coverageNote}>אותו סכום בכל חודש בדפי החשבון, ועדיין לא רשום במנויים של הלקוח</div>
+          <div className={styles.linkList}>
+            {subscriptionCandidates.map(r => (
+              <div key={r.key} className={styles.linkRow}>
+                <div>
+                  <div className={styles.linkDesc}>{r.desc}</div>
+                  <div className={styles.linkMeta}>{fmt(r.amount)} לחודש · {r.months} חודשים ברצף</div>
+                </div>
+                <div className={styles.linkForm}>
+                  <Button variant="ghost" className={styles.addBtn} onClick={() => addRecurringSubscription(r)}>הוסף למנויים</Button>
+                  <Button variant="ghost" onClick={() => dismissRecurring(r)}>לא מנוי</Button>
+                </div>
               </div>
             ))}
           </div>

@@ -1,4 +1,6 @@
-import { MERCHANTS_EXPENSE, MERCHANTS_BUSINESS, MERCHANTS_BUSINESS_INCOME, MERCHANTS_INCOME, merchantDict, merchantMatch, merchantKey, merchantVotable } from './merchants.js';
+import { MERCHANTS_EXPENSE, MERCHANTS_BUSINESS, MERCHANTS_BUSINESS_INCOME, MERCHANTS_INCOME, merchantDict, merchantMatch, merchantKey, merchantVotable, recurringCharges } from './merchants.js';
+
+export { recurringCharges };
 
 const DICTS = {
   expense: merchantDict(MERCHANTS_EXPENSE),

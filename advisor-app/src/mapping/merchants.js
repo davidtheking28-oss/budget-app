@@ -130,3 +130,30 @@ export function merchantVotable(desc){
   const key=merchantKey(desc);
   return key.length>=2&&!/(^| )(העברה|העברת|ביט|bit|paybox|פייבוקס|משיכה|משיכת|הפקדה|שיק|זיכוי|החזר)( |$)/.test(key)?key:'';
 }
+export function recurringCharges(transactions,known){
+  const groups={};
+  let latest='';
+  for(const t of transactions){
+    const key=merchantVotable(t.desc),amount=Number(t.amount),month=String(t.month||t.date||'').slice(0,7);
+    if(!key||!(amount>0)||!/^[0-9]{4}-[0-9]{2}$/.test(month))continue;
+    if(month>latest)latest=month;
+    const g=groups[key]||(groups[key]={key,desc:t.desc,months:{}});
+    (g.months[month]=g.months[month]||[]).push(amount);
+  }
+  const next=m=>{const [y,mo]=m.split('-').map(Number);return mo===12?(y+1)+'-01':y+'-'+String(mo+1).padStart(2,'0');};
+  const taken=(known||[]).map(merchantKey).filter(k=>k.length>=2);
+  const out=[];
+  for(const g of Object.values(groups)){
+    const months=Object.keys(g.months).sort();
+    if(months.length<2||months.some(m=>g.months[m].length>1))continue;
+    if(months.some((m,i)=>i>0&&next(months[i-1])!==m))continue;
+    const last=months[months.length-1];
+    if(last!==latest&&next(last)!==latest)continue;
+    const amounts=months.map(m=>g.months[m][0]);
+    const avg=amounts.reduce((a,b)=>a+b,0)/amounts.length;
+    if(amounts.some(a=>Math.abs(a-avg)>Math.max(5,avg*0.1)))continue;
+    if(taken.some(k=>k===g.key||g.key.includes(k)||k.includes(g.key)))continue;
+    out.push({key:g.key,desc:g.desc,amount:Math.round(avg*100)/100,months:months.length});
+  }
+  return out.sort((a,b)=>b.amount-a.amount);
+}
