@@ -780,7 +780,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
   return (
     <div ref={wizardRef} className={styles.wrap} onChangeCapture={event => { if (!saving && !event.target.closest('[data-budget-transactions]')) setSaveStatus('dirty'); }}>
       <p className={styles.changeHint}>הנתונים בתקציב, כולל ההכנסות, נשמרים אוטומטית לאחר ההקלדה. שדות ששונו מסומנים עד לשמירה מוצלחת.</p>
-      {monthKey > currentKey && <p className={styles.changeHint}>שינוי כאן חל מ{MONTH_NAMES[month]} {year} והלאה. חודשים קודמים לא משתנים.</p>}
+      {monthKey >= currentKey && <p className={styles.changeHint}>שינוי כאן חל מ{MONTH_NAMES[month]} {year} והלאה. חודשים קודמים לא משתנים.{monthKey === currentKey ? ' לתקציב של חודש הבא בלבד, עבור אליו בחצים למעלה.' : ''}</p>}
       {monthKey < currentKey && <p className={styles.changeHint}>זה חודש שעבר: שינוי כאן חל על {MONTH_NAMES[month]} {year} בלבד.</p>}
 
       <div className={styles.body}>
