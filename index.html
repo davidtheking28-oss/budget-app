@@ -5599,6 +5599,7 @@ let _docsRows=[];
 let _docsBusy=false;
 let _docsMissingCount=0;
 let _docsMissingNames='';
+let _docsDoneNames='';
 let _docsLoadedFor=null;
 const DOCS_MIMES=['application/pdf','image/png','image/jpeg','image/webp','image/heic','text/csv','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'];
 async function _applyDocsLock(){
@@ -5606,6 +5607,7 @@ async function _applyDocsLock(){
   const el=document.getElementById('docsLock');
   if(!need){
     _docsMissingCount=0;
+    _docsDoneNames='';
     if(el)el.remove();
     renderTasksPage();_updateTasksBadge();
     return;
@@ -5617,6 +5619,7 @@ async function _applyDocsLock(){
   const months=_docsMonths(_advisorLink.created_at);
   const missing=_docsMissing(_docsRows,months);
   _docsMissingCount=missing.length;
+  _docsDoneNames=!missing.length&&_docsLoadedFor===_cloudUser.id?months.map(_docsMonthLabel).join(', '):'';
   _docsMissingNames=months.filter(mo=>missing.some(k=>k.endsWith('|'+mo))).map(_docsMonthLabel).join(', ');
   if(el)_renderDocsLock(el,months);
   renderTasksPage();_updateTasksBadge();
@@ -5637,6 +5640,9 @@ function _autoTasks(){
   if(_agreementRequired)out.push({title:'לחתום על הסכם ההתקשרות',action:'openAgreementTask()',button:'לחתימה'});
   if(_docsMissingCount>0)out.push({title:'להעלות דפי עו"ש ופירוט חיובי אשראי עבור '+_docsMissingNames,action:'openDocsTask()',button:'להעלאת מסמכים'});
   return out;
+}
+function _autoDoneTasks(){
+  return _docsDoneNames?[{title:'להעלות דפי עו"ש ופירוט חיובי אשראי עבור '+_docsDoneNames,action:'openDocsTask()',button:'המסמכים שלי'}]:[];
 }
 function _renderDocsLock(el,months){
   const rowsHtml=DOCS_KINDS.map(([kind,label])=>{
@@ -6476,8 +6482,8 @@ function renderTasksPage(){
       +'<button type="button" class="task-tab" aria-pressed="'+(_tab==='open')+'" onclick="setClientTaskTab(\'open\')">משימות פתוחות</button>'
       +'<button type="button" class="task-tab" aria-pressed="'+(_tab==='done')+'" onclick="setClientTaskTab(\'done\')">משימות סגורות</button>'
     +'</div>';
-  const _auto=_tab==='open'?_autoTasks():[];
-  const _autoCard=a=>'<div class="task-card"><div class="task-card-status">משימה פתוחה</div><div class="task-card-title">'+esc(a.title)+'</div><button type="button" class="btn btn-primary" style="min-height:44px;cursor:pointer;margin-top:14px" onclick="'+a.action+'">'+esc(a.button)+'</button></div>';
+  const _auto=_tab==='open'?_autoTasks():_autoDoneTasks();
+  const _autoCard=a=>'<div class="task-card'+(_tab==='done'?' is-done':'')+'"><div class="task-card-status">'+(_tab==='done'?'משימה סגורה':'משימה פתוחה')+'</div><div class="task-card-title">'+esc(a.title)+'</div><button type="button" class="btn'+(_tab==='done'?' btn-outline':' btn-primary')+'" style="min-height:44px;cursor:pointer;margin-top:14px" onclick="'+a.action+'">'+esc(a.button)+'</button></div>';
   tasksList.innerHTML=_auto.map(_autoCard).join('')+(_shown.length?_shown.map(t=>_taskCard(t,_tab==='done')).join(''):_auto.length?'':'<div class="budget-tx-empty">'+(_tab==='done'?'אין משימות סגורות':'אין משימות פתוחות')+'</div>');
   tasksList.querySelectorAll('[data-task-id]').forEach(el=>{
     el.onchange=()=>toggleAdvisorTask(el.dataset.taskId,el.checked);
