@@ -22,7 +22,7 @@ const CYCLE_AMOUNT_SUFFIX = { monthly: '', annual: ' לשנה', weekly: ' לשב
 export function monthlyEquivalent(cycle, amount) {
   return { monthly: amount, annual: amount / 12, weekly: amount * 4.33 }[cycle] ?? amount;
 }
-const SUB_CATEGORIES = ['סטרימינג', 'מוזיקה', 'פודקאסטים', 'תוכנה', 'כלי AI', 'אחסון ענן', 'כושר', 'משחקי וידאו', 'עיתונות', 'חינוך', 'אחר'];
+const SUB_CATEGORIES = ['סטרימינג', 'סלולרי', 'מוזיקה', 'פודקאסטים', 'תוכנה', 'כלי AI', 'אחסון ענן', 'כושר', 'משחקי וידאו', 'עיתונות', 'חינוך', 'אחר'];
 const INSURANCE_TYPES = ['בריאות', 'חיים', 'רכוש', 'ביטוח חובה', 'ביטוח מקיף', 'תאונות אישיות', 'ביטוח לאומי'];
 
 function daysUntil(dateStr) {
