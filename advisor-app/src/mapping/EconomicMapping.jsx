@@ -4,7 +4,7 @@ import { Bar, Doughnut } from 'react-chartjs-2';
 import { useEconomicMapping } from './useEconomicMapping.js';
 import { computeCategoryAverages, computeCashflowSummary, looksLikeCardCharge, dropRepeatedAcrossFiles, excludeCardTotals, computeExpenseTypeBreakdown, computeMappingRows, mortgageMappingAmount } from './mappingMath.js';
 import { categorizeByDictionary } from './categorizeDict.js';
-import { learnCategory, lookupLearnedCategory, normalizeDescription, syncLearnedFromAccount, pushLearnedToAccount } from './learnedCategories.js';
+import { lookupLearnedCategory, syncLearnedFromAccount } from './learnedCategories.js';
 import { resizeImageToJpeg } from './resizeImage.js';
 import { EXPENSE_CATS, INCOME_CATS, chartTheme } from '../categories.js';
 import { useClientBudget, BudgetModeContext } from '../budget/useClientBudget.js';
@@ -13,7 +13,6 @@ import { addItem } from '../budget/itemHelpers.js';
 import { monthlyEquivalent } from '../budget/Subscriptions.jsx';
 import { isLoanEnded, loansNow, localISODate } from '../budget/monthUtils.js';
 import { currentInstallments } from '../budget/Credit.jsx';
-import MerchantRules from './MerchantRules.jsx';
 import MappingTable from './MappingTable.jsx';
 import MappingCalculators from './MappingCalculators.jsx';
 import { labelOf, ANNUAL_CATEGORY, SAVINGS_CATEGORY, SAVINGS_KEYS, FIXED_KEYS, INCOME_TEMPLATE, SAVINGS_TEMPLATE, FIXED_TEMPLATE, VARIABLE_TEMPLATE, businessLabelOf, BUSINESS_INCOME_TEMPLATE, BUSINESS_SAVINGS_TEMPLATE, BUSINESS_FIXED_TEMPLATE, BUSINESS_VARIABLE_TEMPLATE, BUSINESS_HOME_TEMPLATE, BUSINESS_FIXED_KEYS, BUSINESS_HOME_KEYS } from './mappingTemplates.js';
@@ -35,15 +34,13 @@ const SETS = {
     labelOf,
     income: INCOME_TEMPLATE, savings: SAVINGS_TEMPLATE, fixed: FIXED_TEMPLATE, variable: VARIABLE_TEMPLATE, home: [],
     fixedKeys: FIXED_KEYS, homeKeys: [],
-    incomeAdd: INCOME_ADD_CATS, fixedAdd: FIXED_ADD_CATS, variableAdd: VARIABLE_ADD_CATS,
-    incomeCats: INCOME_CATS, expenseCats: MAPPING_EXPENSE_CATS
+    incomeAdd: INCOME_ADD_CATS, fixedAdd: FIXED_ADD_CATS, variableAdd: VARIABLE_ADD_CATS
   },
   business: {
     labelOf: businessLabelOf,
     income: BUSINESS_INCOME_TEMPLATE, savings: BUSINESS_SAVINGS_TEMPLATE, fixed: BUSINESS_FIXED_TEMPLATE, variable: BUSINESS_VARIABLE_TEMPLATE, home: BUSINESS_HOME_TEMPLATE,
     fixedKeys: BUSINESS_FIXED_KEYS, homeKeys: BUSINESS_HOME_KEYS,
-    incomeAdd: keysOf(BUSINESS_INCOME_TEMPLATE), fixedAdd: BUSINESS_FIXED_KEYS, variableAdd: keysOf(BUSINESS_VARIABLE_TEMPLATE),
-    incomeCats: [...keysOf(BUSINESS_INCOME_TEMPLATE), 'אחר'], expenseCats: [...keysOf(BUSINESS_SAVINGS_TEMPLATE), ...BUSINESS_FIXED_KEYS, ...keysOf(BUSINESS_VARIABLE_TEMPLATE), ...BUSINESS_HOME_KEYS]
+    incomeAdd: keysOf(BUSINESS_INCOME_TEMPLATE), fixedAdd: BUSINESS_FIXED_KEYS, variableAdd: keysOf(BUSINESS_VARIABLE_TEMPLATE)
   }
 };
 import { supabase, SUPA_URL } from '../supabaseClient.js';
@@ -259,7 +256,6 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
   const { data: budgetData, save: saveBudget } = useClientBudget(clientUserId, advisorId);
   const [queue, setQueue] = useState([]);
   const [processing, setProcessing] = useState(false);
-  const [expanded, setExpanded] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [confirmText, setConfirmText] = useState(null);
   const [confirmingRestoreIndex, setConfirmingRestoreIndex] = useState(null);
@@ -268,7 +264,6 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
   const [resetting, setResetting] = useState(false);
   const [flowPeriod, setFlowPeriod] = useState('month');
   const [donutView, setDonutView] = useState('cat');
-  const [reviewOnly, setReviewOnly] = useState(false);
   const fileInputRef = useRef(null);
   const latest = useRef(data);
   useEffect(() => { latest.current = data; }, [data]);
@@ -299,10 +294,8 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
       .filter(x => !lowerExisting.some(n => x.desc.toLowerCase().includes(n) || n.includes(x.desc.toLowerCase())));
   }
 
-  const isUnclassified = t => !t.category || t.category === 'שונות' || (t.type === 'income' && t.category === 'אחר');
   const manualItems = (data?.transactions || []).filter(t => t.manual);
   const hasStatements = (data?.transactions || []).some(t => !t.manual);
-  const unclassifiedCount = (data?.transactions || []).filter(t => !t.manual && isUnclassified(t)).length;
 
   useEffect(() => {
     const moving = manualItems.filter(t => INSURANCE_MOVE_CATS.includes(t.category));
@@ -504,45 +497,6 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
     if (ok !== false) toast('המיפוי שוחזר', 'success');
   }
 
-  async function reassignCategory(index, category) {
-    const target = data.transactions[index];
-    const merchant = normalizeDescription(target?.desc);
-    const sameMerchant = (t, i) => i === index || (!target?.manual && !t.manual && target?.type !== 'income' && t.type !== 'income' && merchant.length >= 3 && normalizeDescription(t.desc) === merchant);
-    const transactions = data.transactions.map((t, i) => (sameMerchant(t, i) ? { ...t, category } : t));
-    const changed = transactions.filter((t, i) => t !== data.transactions[i]).length;
-    if (!business && target?.type !== 'income' && !target?.manual) {
-      learnCategory(target?.desc, category);
-      pushLearnedToAccount(supabase, target?.desc, category);
-    }
-    const { averages, monthsCovered } = computeCategoryAverages(transactions);
-    // Deliberately NOT archiving a snapshot per edit here: this fires on every single
-    // category-dropdown change, and the snapshots array is capped (see process()) —
-    // a session of fixing several miscategorized transactions would flood the cap and
-    // evict real monthly-upload history. Full-month uploads and restores archive; a
-    // one-field correction doesn't need its own place in the before/after timeline.
-    const ok = await save({
-      period_start: data.period_start,
-      period_end: data.period_end,
-      transactions,
-      category_averages: averages,
-      months_covered: monthsCovered
-    });
-    if (ok !== false) toast(changed > 1 ? `הקטגוריה עודכנה ב-${changed} עסקאות של אותו בית עסק` : 'הקטגוריה עודכנה', 'success');
-  }
-
-  async function setCardChargesExcluded(excluded) {
-    const transactions = data.transactions.map(t => (looksLikeCardCharge(t) ? { ...t, excluded } : t));
-    const { averages, monthsCovered } = computeCategoryAverages(transactions);
-    const ok = await save({
-      period_start: data.period_start,
-      period_end: data.period_end,
-      transactions,
-      category_averages: averages,
-      months_covered: monthsCovered
-    });
-    if (ok !== false) toast(excluded ? 'חיובי האשראי לא נספרים יותר' : 'חיובי האשראי נספרים שוב', 'success');
-  }
-
   async function linkToBudget(kind) {
     if (linking) return;
     const amount = parseFloat(linkForm.amount);
@@ -560,16 +514,9 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
   const loanCandidates = recurringCandidates(LOAN_CATEGORY, (budgetData?.loans || []).filter(l => !l.closed && !isLoanEnded(l)).map(l => l.name));
   const savingsCandidates = recurringCandidates(SAVINGS_CATEGORY, (budgetData?.assets || []).map(a => a.name));
 
-  const categories = data?.category_averages
-    ? Object.keys(data.category_averages).sort((a, b) => data.category_averages[b] - data.category_averages[a])
-    : [];
-
   // Only meaningful once the advisor has uploaded full bank-account statements
   // (income lines included), not a credit-card-only mapping — those never
   // carry a `type`, so hasIncomeData stays false and this card stays hidden.
-  const cardCharges = (data?.transactions || []).filter(looksLikeCardCharge);
-  const cardChargesExcluded = cardCharges.length > 0 && cardCharges.every(t => t.excluded);
-  const cardChargesTotal = cardCharges.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
   const monthlyOf = (list, key) => (list || []).reduce((s, x) => s + (Number(x[key]) || 0), 0);
   const autoFixedAmounts = budgetData && !data?.skip_auto ? {
     'משכנתא': mortgageMappingAmount(budgetData, data?.transactions || []),
@@ -880,49 +827,6 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
         </div>
       </div>
 
-      {categories.length > 0 && (
-        <div className={styles.card + ' ' + styles.cardStandalone}>
-          <h2 className={styles.cardTitle}>בדיקה ועריכת תנועות</h2>
-          <div className={styles.coverageNote}>מבוסס על {monthsLabel(data.months_covered)} שהועלו</div>
-
-          {cardCharges.length > 0 && (
-            <div className={styles.coverageNote}>
-              {cardChargesExcluded
-                ? `${cardCharges.length} חיובי כרטיס אשראי מדף הבנק (${fmt(cardChargesTotal)}) לא נספרים, כדי לא לספור פעמיים הוצאות שמופיעות בפירוט האשראי.`
-                : `זוהו ${cardCharges.length} חיובי כרטיס אשראי בדף הבנק (${fmt(cardChargesTotal)}). אם העלית גם את פירוט האשראי, ההוצאות האלה נספרות פעמיים.`}
-              <button type="button" className={styles.toggle} onClick={() => setCardChargesExcluded(!cardChargesExcluded)}>
-                {cardChargesExcluded ? 'ספור אותם שוב' : 'אל תספור אותם'}
-              </button>
-            </div>
-          )}
-
-          {unclassifiedCount > 0 && (
-            <button type="button" className={styles.toggle} onClick={() => { setReviewOnly(v => !v); setExpanded(true); }}>
-              {reviewOnly ? 'הצג את כל התנועות' : `${unclassifiedCount} תנועות ללא סיווג - לחץ לבדיקה`}
-            </button>
-          )}
-
-          <button type="button" className={styles.toggle} onClick={() => setExpanded(v => !v)}>
-            {expanded ? 'הסתר תנועות גולמיות' : `הצג ${data.transactions.length} תנועות גולמיות`}
-          </button>
-
-          {expanded && (
-            <div className={styles.list}>
-              {data.transactions.map((t, i) => (reviewOnly && !isUnclassified(t) ? null : (
-                <div key={i} className={styles.txRow}>
-                  <span className={styles.txDate}>{t.date || '—'}</span>
-                  <span className={styles.txDesc} title={t.desc}>{t.desc}{t.excluded ? ' (לא נספר)' : ''}</span>
-                  <select className={styles.txCat} value={t.category || (t.type === 'income' ? 'אחר' : 'שונות')} onChange={e => reassignCategory(i, e.target.value)}>
-                    {(t.type === 'income' ? set.incomeCats : set.expenseCats).map(c => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                  <span className={styles.txAmt + (t.type === 'income' ? ' ' + styles.txAmtIncome : '')}>{t.type === 'income' ? '+' : ''}{fmt(t.amount)}</span>
-                </div>
-              )))}
-            </div>
-          )}
-        </div>
-      )}
-
       {(loanCandidates.length > 0 || savingsCandidates.length > 0) && (
         <div className={styles.card + ' ' + styles.cardStandalone}>
           <div className={styles.cardTitle}>עדכון נכסים והתחייבויות מהמיפוי</div>
@@ -1031,7 +935,6 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
         </div>
       )}
 
-      {!business && <MerchantRules />}
     </div>
   );
 }

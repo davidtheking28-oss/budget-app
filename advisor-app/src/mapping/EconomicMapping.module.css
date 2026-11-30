@@ -152,8 +152,6 @@
   margin-bottom: var(--space-4);
 }
 
-.txAmtIncome { color: var(--green); }
-
 .cashflowChart {
   height: 220px;
   max-width: 260px;
@@ -245,28 +243,6 @@
   white-space: nowrap;
   font-size: var(--text-sm);
   color: var(--text);
-}
-
-.txCat {
-  flex: 0 0 auto;
-  max-width: 160px;
-  min-height: 32px;
-  background: var(--input-bg);
-  border: 1px solid var(--control-border);
-  border-radius: var(--radius-xs);
-  color: var(--text2);
-  font-family: inherit;
-  font-size: var(--text-xs);
-  padding: 0 var(--space-2);
-}
-
-.txAmt {
-  flex: 0 0 auto;
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  color: var(--text);
-  direction: ltr;
-  unicode-bidi: isolate;
 }
 
 .linkList {

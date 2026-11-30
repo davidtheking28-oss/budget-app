@@ -55,15 +55,3 @@ export async function syncLearnedFromAccount(client, store = globalThis.localSto
   if (missing.length) await client.from('advisor_merchant_rules').upsert(missing, { onConflict: 'advisor_id,merchant' });
   return true;
 }
-
-export function pushLearnedToAccount(client, desc, category) {
-  const merchant = normalizeDescription(desc);
-  if (merchant.length < 2 || !category || NEUTRAL.includes(category)) return;
-  client.from('advisor_merchant_rules').upsert({ merchant, category, updated_at: new Date().toISOString() }, { onConflict: 'advisor_id,merchant' }).then(() => {}, () => {});
-}
-
-export function forgetCategory(merchant, store = globalThis.localStorage) {
-  const learned = read(store);
-  delete learned[normalizeDescription(merchant)];
-  try { store?.setItem(STORAGE_KEY, JSON.stringify(learned)); } catch { /* storage unavailable */ }
-}
