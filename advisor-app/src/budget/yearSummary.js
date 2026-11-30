@@ -25,8 +25,8 @@ export function monthFigures(data, year, month, mode, today = new Date()) {
     },
     actual: {
       income: actual.income,
-      fixed: sum(Object.values(actual.fixed)),
-      variable: sum(Object.values(actual.variable)),
+      fixed: sum(Object.values(actual.fixed)) + actual.markShift,
+      variable: sum(Object.values(actual.variable)) - actual.markShift,
       savings: actual.savings,
       categories: { ...actual.fixed, ...actual.variable }
     }

@@ -3490,7 +3490,8 @@ function _loanMoneyPatch(prior,monthly,remaining,rate){
   return {schedule:{...prior.schedule,[current]:monthly}};
 }
 function _loanEnded(l,key=_curMonthKey()){
-  return _loanMonthsLeft(l,key)===0||_loanAt(l,key).ended;
+  const at=_loanAt(l,key);
+  return at.remaining===null?_loanMonthsLeft(l,key)===0:at.ended;
 }
 function activeLoans(){ return loans.filter(l=>!l.closed&&!_loanEnded(l)).map(_loanNow); }
 function activePayments(){ return payments.filter(p=>!p.closed); }
@@ -8291,7 +8292,7 @@ function editGoal(id){
   _editingGoalId=id;
   document.getElementById('goalName').value=g.name||'';
   document.getElementById('goalTarget').value=g.target||'';
-  document.getElementById('goalMonths').value=g.months||'';
+  document.getElementById('goalMonths').value=(g.months>0?_goalMonthsLeft(g)||g.months:'');
   _fillGoalFund(g.fund);const del=document.getElementById('goalDeleteBtn');if(del)del.style.display='';
   const title=document.getElementById('goalSheetTitle');if(title)title.textContent='✏️ עריכת חיסכון';
   const btn=document.getElementById('goalSaveBtn');if(btn){btn.textContent='שמור שינויים';btn.disabled=false;}
@@ -8307,7 +8308,7 @@ function addGoal(){
   const editingId=_editingGoalId;
   if(editingId!=null){
     const g=goals.find(x=>x.id===editingId);
-    if(g){g.name=name;g.target=target;g.months=months;if(fund)g.fund=fund;else delete g.fund;}
+    if(g){g.name=name;g.target=target;if(months!==(g.months>0?_goalMonthsLeft(g)||g.months:0)){g.months=months;if(months>0)g.since=_curMonthKey();else delete g.since;}if(fund)g.fund=fund;else delete g.fund;}
   }else{
     goals.push({id:Date.now(),name,target,months,saved:0,...(fund?{fund}:{})});
   }
@@ -8856,7 +8857,19 @@ function _fillGoalFund(cur){
   sel.value=cur&&_funds().some(r=>r.id===cur)?cur:'';
 }
 const FUND_ICONS={standing:'🏦',trading:'📈',hishtalmut:'🎓',gemel:'🛡️',other:'💰'};
+function _goalMonthsLeft(g,key=_curMonthKey()){
+  if(!(g.months>0))return 0;
+  return g.since?Math.max(0,g.months-_monthsElapsed(g.since,key)):g.months;
+}
+function _dateGoals(){
+  if(_localStorageOwner!=='guest'&&!_planCloudReady)return;
+  const undated=goals.filter(g=>g.months>0&&!g.since);
+  if(!undated.length)return;
+  undated.forEach(g=>{g.since=_curMonthKey();});
+  saveData();
+}
 function renderGoals(){
+  _dateGoals();
   const list=document.getElementById('goalsList');
   const funds=_funds();
   if(!goals.length&&!funds.length){list.innerHTML='<div class="empty"><div class="empty-icon"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg></div><p>החיסכון וההשקעות שלך</p><p style="font-size:0.8rem;color:var(--text3);margin:-6px 0 12px">הוסף קופה, כמו תיק מסחר או קרן השתלמות, או יעד שאתה חוסך אליו</p><button class="btn-empty" onclick="addFund()"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>הוסף קופה</button><button class="btn-empty" style="margin-top:8px" onclick="openAddGoalSheet()"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>הוסף יעד</button></div>';return;}
@@ -8866,7 +8879,7 @@ function renderGoals(){
   const hasVal=stats.some(x=>x.value!==null);
   const val=stats.reduce((a,x)=>a+(x.value??x.deposited),0)+goalSum;
   const active=goals.filter(g=>_goalSaved(g)<g.target),done=goals.filter(g=>_goalSaved(g)>=g.target);
-  const need=active.reduce((a,g)=>a+(g.months>0?Math.ceil((g.target-_goalSaved(g))/g.months):0),0);
+  const need=active.reduce((a,g)=>a+(g.months>0?Math.ceil((g.target-_goalSaved(g))/Math.max(1,_goalMonthsLeft(g))):0),0);
   const planned=_savingCats().reduce((a,c)=>a+_fxMonthly(c),0);
   const diff=val-dep;
   const gainHtml=d=>d===0?'':'<span class="sv-gain '+(d>0?'up':'down')+'">'+(d>0?'▲ ':'▼ ')+fmt(Math.abs(d))+'</span>';
@@ -8889,10 +8902,10 @@ function renderGoals(){
     const linked=g.fund&&funds.some(r=>r.id===g.fund);
     const progBar=progBarHTML(pct,{wrapClass:'prog-wrap',fillClass:'prog-fill',stateClass:isDone?'':progState(pct,[[67,''],[33,'mid'],[0,'low']])});
     const remaining=Math.max(0,g.target-saved);
-    const monthlyNeeded=!isDone&&g.months>0?Math.ceil(remaining/g.months):0;
+    const left=_goalMonthsLeft(g),monthlyNeeded=!isDone&&g.months>0?Math.ceil(remaining/Math.max(1,left)):0;
     const acts=linked?'<span class="goal-link">🔗 '+esc(g.fund)+'</span>':isDone?'':'<div class="goal-actions">'+(saved>0?'<button class="btn btn-neutral btn-sm" onclick="withdrawFromGoal('+_jsId(g.id)+')" aria-label="משוך מהחיסכון" title="משוך מהחיסכון">−</button>':'')+'<button class="btn btn-success btn-sm" onclick="addToGoal('+_jsId(g.id)+')" aria-label="הוסף לחיסכון" title="הוסף לחיסכון">+</button></div>';
     return '<div class="goal-card'+(isDone?' goal-done':'')+'"><div class="goal-card-header"><button type="button" class="goal-open" onclick="editGoal('+_jsId(g.id)+')"><div class="goal-name-text">'+(isDone?'✅ ':'')+esc(g.name)+'</div><div class="goal-amounts-text">'+fmt(saved)+' מתוך '+fmt(g.target)+'</div></div>'+acts+'</div>'+progBar
-      +(isDone?'':'<div class="prog-label">'+pct+'% · נותר '+fmt(remaining)+'</div>'+(monthlyNeeded>0?'<div class="goal-monthly">'+fmt(monthlyNeeded)+' לחודש · '+g.months+' חודשים</div>':''))+'</div>';
+      +(isDone?'':'<div class="prog-label">'+pct+'% · נותר '+fmt(remaining)+'</div>'+(monthlyNeeded>0?'<div class="goal-monthly">'+fmt(monthlyNeeded)+(left>0?' לחודש · '+(left===1?'חודש אחרון':left+' חודשים'):' · המועד שנקבע עבר')+'</div>':''))+'</div>';
   };
   html+='<div class="sv-sec"><span>חיסכון למטרה</span></div>';
   html+=active.length?active.map(card).join(''):'<div class="budget-tx-empty">'+(done.length?'כל החיסכונות הושלמו 🎉':'עוד אין חיסכון למטרה')+'</div>';

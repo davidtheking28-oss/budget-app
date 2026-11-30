@@ -293,3 +293,12 @@ describe('every income source carries to the next months', () => {
     expect(names(2027, 0)).toEqual(['משכורת', 'סוני']);
   });
 });
+
+describe('fixed mark on a transaction', () => {
+  it('moves the totals without moving the category row', async () => {
+    const { budgetActuals } = await import('./budgetMath.js');
+    const out = budgetActuals({}, [{ type: 'expense', cat: 'x-variable', amount: 100, fixed: true }, { type: 'expense', cat: 'x-variable', amount: 40 }]);
+    expect(out.variable['x-variable']).toBe(140);
+    expect(out.markShift).toBe(100);
+  });
+});

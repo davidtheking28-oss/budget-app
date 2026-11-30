@@ -185,8 +185,8 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
     () => monthTx.filter(t => t.type === 'income').reduce((s, t) => s + (parseFloat(t.amount) || 0), 0),
     [monthTx]
   );
-  const totalFixedActual = useMemo(() => Object.values(fixedActualFinal).reduce((s, v) => s + v, 0), [fixedActualFinal]);
-  const totalVarActual = useMemo(() => Object.values(variableActual).reduce((s, v) => s + v, 0), [variableActual]);
+  const totalFixedActual = useMemo(() => Object.values(fixedActualFinal).reduce((s, v) => s + v, 0), [fixedActualFinal]) + monthlyActual.markShift;
+  const totalVarActual = useMemo(() => Object.values(variableActual).reduce((s, v) => s + v, 0), [variableActual]) - monthlyActual.markShift;
   const actualFlow = totalIncomeActual - (totalFixedActual + totalVarActual);
 
   // "left"/actualFlow already have the savings standing-order subtracted as an ordinary

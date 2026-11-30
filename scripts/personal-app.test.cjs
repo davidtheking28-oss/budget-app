@@ -1964,3 +1964,12 @@ test('settings lists edited on two devices keep both sides and honour removals',
   assert.deepEqual(Array.from(ctx._mergeList3(['a','b'],['a','b','mine'],['a','theirs'])),['a','theirs','mine']);
   assert.deepEqual(Array.from(ctx._mergeList3([{id:1,match:'x'}],[{id:1,match:'y'}],[{id:1,match:'x'},{id:2,match:'z'}]),r=>r.match),['y','z']);
 });
+
+test('goal months count down from the month they were set',()=>{
+  const ctx=functions(['_monthsElapsed','_goalMonthsLeft'],{_curMonthKey:()=> '2027-03'});
+  assert.equal(ctx._goalMonthsLeft({months:12,since:'2026-12'}),9);assert.equal(ctx._goalMonthsLeft({months:2,since:'2026-12'}),0);assert.equal(ctx._goalMonthsLeft({months:12}),12);
+});
+test('a loan with a balance stays open when the month counter ran out, without one the counter decides',()=>{
+  const ctx=functions(['_loanEnded'],{_curMonthKey:()=> '2027-03',_loanMonthsLeft:()=>0,_loanAt:l=>({remaining:l.remaining??null,ended:false})});
+  assert.equal(ctx._loanEnded({remaining:1000}),false);assert.equal(ctx._loanEnded({}),true);
+});

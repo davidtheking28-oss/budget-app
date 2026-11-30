@@ -217,7 +217,7 @@ export default function Credit({ clientUserId, advisorId, focus, year, month }) 
               <thead><tr><th>שם החוב</th><th>סכום מקורי</th><th>יתרת קרן</th><th>נכון לתאריך</th><th>ריבית %</th><th>תשלומים שנותרו</th><th>החזר חודשי</th><th>מצב</th><th><span className={styles.srOnly}>פעולות</span></th></tr></thead>
               <tbody>
                 {loans.map(l => {
-                  const left = loanMonthsLeft(l, editKey) ?? loanPayoffMonths(l.remaining, l.monthly, l.rate);
+                  const left = loanMonthsLeft(l, editKey) || loanPayoffMonths(l.remaining, l.monthly, l.rate);
                   return (
                     <tr key={l.id} className={styles.loanTr + (l.hidden ? ' ' + styles.rowHidden : '')} onClick={() => startEditLoan(storedLoan(l))}>
                       <td><div className={styles.name}>{l.name || 'הלוואה'}</div>{l.lender && <div className={styles.meta}>{l.lender}</div>}</td>

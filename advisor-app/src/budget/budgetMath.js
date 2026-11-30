@@ -92,7 +92,7 @@ export function monthSummary(data, year, month) {
 export function budgetActuals(data, transactions) {
   const fixedNames = new Set(fixedCatsFor(data));
   const savingsNames = new Set(['הוראת קבע לחסכון', ...(data?.fixed_expenses || []).filter(row => row.savings).map(row => row.id)]);
-  const result = { income: 0, fixed: {}, variable: {}, savings: 0 };
+  const result = { income: 0, fixed: {}, variable: {}, savings: 0, markShift: 0 };
   (transactions || []).forEach(transaction => {
     const amount = parseFloat(transaction.amount) || 0;
     if (transaction.type === 'income') result.income += amount;
@@ -101,6 +101,10 @@ export function budgetActuals(data, transactions) {
     const bucket = fixedNames.has(transaction.cat) || isSavings ? result.fixed : result.variable;
     bucket[transaction.cat] = (bucket[transaction.cat] || 0) + amount;
     if (isSavings) result.savings += amount;
+    else {
+      const marked = transaction.fixed ?? (!!transaction.recurring || fixedNames.has(transaction.cat));
+      if (marked !== fixedNames.has(transaction.cat)) result.markShift += marked ? amount : -amount;
+    }
   });
   return result;
 }
@@ -114,7 +118,8 @@ export function averageMonthSummary(data) {
   const fixed = Object.fromEntries(Object.entries(actual.fixed).map(([category, amount]) => [category, amount / (months || 1)]));
   mapped.forEach(row => { fixed[row.id] = Number(row.amount) || 0; });
   const sum = bucket => Object.values(bucket).reduce((total, amount) => total + amount, 0);
-  return { months, income: actual.income / (months || 1), fixed: sum(fixed), variable: sum(actual.variable) / (months || 1), savings: actual.savings / (months || 1), ...(mapped.length ? { mappedFixed: true } : {}) };
+  const shift = actual.markShift / (months || 1);
+  return { months, income: actual.income / (months || 1), fixed: sum(fixed) + shift, variable: sum(actual.variable) / (months || 1) - shift, savings: actual.savings / (months || 1), ...(mapped.length ? { mappedFixed: true } : {}) };
 }
 
 export function renameExpenseCategories(transactions, renames) {

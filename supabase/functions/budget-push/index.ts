@@ -28,6 +28,25 @@ function ilDate(offsetDays = 0) {
   return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' })
 }
 
+const atMonth = (series: Record<string, any> | undefined, month: string) => {
+  const keys = Object.keys(series || {}).filter((k) => k <= month).sort()
+  return keys.length ? series![keys[keys.length - 1]] : undefined
+}
+
+function nextRenewal(s: any, from: string) {
+  let date = String(s.nextDate || '')
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !['monthly', 'annual', 'weekly'].includes(s.cycle)) return date
+  const anchor = Math.max(Number(date.slice(8)), Number(s.anchorDay) || 0)
+  for (let i = 0; i < 600 && date < from; i++) {
+    const [y, m, d] = date.split('-').map(Number)
+    if (s.cycle === 'weekly') { date = new Date(Date.UTC(y, m - 1, d + 7)).toISOString().slice(0, 10); continue }
+    const first = new Date(Date.UTC(y, m - 1 + (s.cycle === 'annual' ? 12 : 1), 1))
+    const days = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate()
+    date = first.toISOString().slice(0, 8) + String(Math.min(anchor, days)).padStart(2, '0')
+  }
+  return date
+}
+
 const fmt = (n: number) => '₪' + Math.round(n).toLocaleString('he-IL')
 
 // Mid-month pace check: a category that is not near its limit yet but, at the current daily rate,
@@ -313,7 +332,15 @@ Deno.serve(async (req) => {
     if (prefs.budget && bd.budgets) {
       const spent: Record<string, number> = {}
       tx.forEach((t) => { if (t.type === 'expense' && t.date?.startsWith(ym)) spent[t.cat] = (spent[t.cat] || 0) + t.amount })
-      for (const [cat, limit] of Object.entries(bd.budgets as Record<string, number>)) {
+      const limits: Record<string, number> = { ...(bd.budgets as Record<string, number>) }
+      const settings = bd.settings || {}
+      if (settings.planApplied && settings.planApplied < ym) {
+        for (const [cat, series] of Object.entries(settings.planHistory?.budgets || {})) {
+          const planned = atMonth(series as Record<string, number>, ym)
+          if (planned !== undefined) limits[cat] = Number(planned)
+        }
+      }
+      for (const [cat, limit] of Object.entries(limits)) {
         if (!limit || !spent[cat]) continue
         const pct = (spent[cat] / limit) * 100
         if (pct >= 100) {
@@ -331,8 +358,9 @@ Deno.serve(async (req) => {
 
     if (prefs.renewals && bd.subscriptions) {
       for (const s of bd.subscriptions as any[]) {
-        if (s.active && s.nextDate === tomorrow) {
-          notifications.push({ kind: 'renew', key: `${s.id}:${s.nextDate}`, title: 'חידוש מנוי מחר 🔄', body: `${s.name} יתחדש מחר ב-${fmt(s.amount)}` })
+        const nextDate = nextRenewal(s, today)
+        if (s.active && nextDate === tomorrow) {
+          notifications.push({ kind: 'renew', key: `${s.id}:${nextDate}`, title: 'חידוש מנוי מחר 🔄', body: `${s.name} יתחדש מחר ב-${fmt(s.amount)}` })
         }
       }
     }
@@ -373,7 +401,7 @@ Deno.serve(async (req) => {
       const prevYm = prev.toISOString().slice(0, 7)
       const inc = tx.filter((t) => t.type === 'income' && t.date?.startsWith(prevYm)).reduce((s, t) => s + t.amount, 0)
       const exp = tx.filter((t) => t.type === 'expense' && t.date?.startsWith(prevYm)).reduce((s, t) => s + t.amount, 0)
-      const incomeTotal = inc || Number((bd.settings?.incomeSources || []).reduce((s: number, i: any) => s + (parseFloat(i.amount) || 0), 0))
+      const incomeTotal = inc || Number((atMonth(bd.settings?.incomeHistory, prevYm) || bd.settings?.incomeSources || []).reduce((s: number, i: any) => s + (parseFloat(i.amount) || 0), 0))
       const bal = incomeTotal - exp
       notifications.push({
         kind: 'monthly', key: prevYm, title: 'סיכום החודש 🗓️',

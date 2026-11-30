@@ -62,7 +62,10 @@ export function loanMonthsLeft(l, key = thisMonth()) {
   return Math.max(0, n - monthsElapsed(l.monthsLeftAnchor, key));
 }
 
-export function isLoanEnded(l, key = thisMonth()) { return loanMonthsLeft(l, key) === 0 || loanAt(l, key).ended; }
+export function isLoanEnded(l, key = thisMonth()) {
+  const at = loanAt(l, key);
+  return at.remaining === null ? loanMonthsLeft(l, key) === 0 : at.ended;
+}
 
 export function loansNow(loans, key = thisMonth()) {
   return (loans || []).map(loan => {
