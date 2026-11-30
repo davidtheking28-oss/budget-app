@@ -5,7 +5,7 @@ import { toast } from '../toast.js';
 import { labelOf } from './mappingTemplates.js';
 import styles from './MappingTable.module.css';
 
-export default function MappingTable({ title, note, rows, template = [], tag, addLabel, addCats, allowCustom = false, quarterManual = false, separateRows = false, showTotal = false, onRenameRow, onTopUp, onRemoveEntry, hidden, onHide, labelFor = labelOf, onAdd, onAmount, onDelete, onDeleteMany }) {
+export default function MappingTable({ title, note, rows, template = [], tag, addLabel, addCats, allowCustom = false, quarterManual = false, separateRows = false, showTotal = false, descLabel, onRenameRow, onTopUp, onRemoveEntry, hidden, onHide, labelFor = labelOf, onAdd, onAmount, onDelete, onDeleteMany }) {
   const [adding, setAdding] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState([]);
@@ -17,7 +17,8 @@ export default function MappingTable({ title, note, rows, template = [], tag, ad
   const [error, setError] = useState('');
   const [desc, setDesc] = useState('');
   const [amount, setAmount] = useState('');
-  const amountLabel = quarterManual ? 'סכום ל-3 חודשים' : 'סכום חודשי';
+  const amountLabel = 'סכום חודשי';
+  const descText = descLabel || (onRenameRow ? 'שם (לא חובה)' : 'תיאור (לא חובה)');
   const shown = v => (quarterManual ? Math.ceil(v) : Math.round(v));
   const total = rows.reduce((s, r) => s + r.amount, 0);
   const chosen = addCats.includes(category) ? category : addCats[0];
@@ -36,16 +37,17 @@ export default function MappingTable({ title, note, rows, template = [], tag, ad
       desc: single ? rs[0].desc : '',
       name: single ? rs[0].name : undefined,
       raw: single ? rs[0].raw : undefined,
+      monthly: single && !!rs[0].monthly,
       entries: single ? (rs[0].entries || [rs[0].raw ?? rs[0].amount]) : undefined,
       manualIds: manualRows.map(r => r.id)
     };
   };
   const groupLines = cat => {
     const rs = rows.filter(r => r.category === cat);
-    const manualRows = rs.filter(r => r.manual && !r.auto);
-    if ((quarterManual && !separateRows) || manualRows.length === 0) return [groupOf(cat, rs, 'cat:' + cat)];
-    const rest = rs.filter(r => !(r.manual && !r.auto));
-    return [...(rest.length ? [groupOf(cat, rest, 'cat:' + cat)] : []), ...manualRows.map(m => groupOf(cat, [m], 'row:' + m.id))];
+    const own = rs.filter(r => r.manual && !r.auto && (!quarterManual || separateRows || r.monthly));
+    if (own.length === 0) return [groupOf(cat, rs, 'cat:' + cat)];
+    const rest = rs.filter(r => !own.includes(r));
+    return [...(rest.length ? [groupOf(cat, rest, 'cat:' + cat)] : []), ...own.map(m => groupOf(cat, [m], 'row:' + m.id))];
   };
   const extraKeys = [...new Set(rows.filter(r => !templateKeys.includes(r.category)).map(r => r.category))];
   const lines = [
@@ -148,7 +150,7 @@ export default function MappingTable({ title, note, rows, template = [], tag, ad
                 <span className={styles.currency} aria-hidden="true">₪</span>
                 <input key={"p:" + r.line} className={styles.input} inputMode="decimal" placeholder="0" aria-label={amountLabel + ': ' + labelFor(r.category)} defaultValue="" onBlur={e => commitNew(r, e.target.value)} onKeyDown={blurOnEnter} />
               </span>
-            ) : r.manual && !quarterManual ? (
+            ) : r.manual && (!quarterManual || r.monthly) ? (
               <span className={styles.field}>
                 <span className={styles.currency} aria-hidden="true">₪</span>
                 {topUp === r.line ? (
@@ -200,7 +202,7 @@ export default function MappingTable({ title, note, rows, template = [], tag, ad
               {addCats.map(c => <option key={c} value={c}>{labelFor(c)}</option>)}
             </select>
           )}
-          {!(allowCustom && separateRows) && <input className={styles.addField} aria-label={onRenameRow ? "שם (לא חובה)" : "תיאור (לא חובה)"} placeholder={onRenameRow ? "שם (לא חובה)" : "תיאור (לא חובה)"} value={desc} onChange={e => setDesc(e.target.value)} />}
+          {!(allowCustom && separateRows) && <input className={styles.addField} aria-label={descText} placeholder={descText} value={desc} onChange={e => setDesc(e.target.value)} />}
           <input className={styles.addField} aria-label={amountLabel} placeholder={amountLabel} inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} />
           <button type="submit" className={styles.pillBtn + ' ' + styles.pillBtnOn}>הוסף</button>
           <button type="button" className={styles.pillBtn} onClick={closeForm}>ביטול</button>

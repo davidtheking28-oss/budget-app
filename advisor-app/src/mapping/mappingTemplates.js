@@ -70,3 +70,46 @@ export const FIXED_KEYS = [...new Set([...FIXED_CATS.filter(c => c !== SAVINGS_C
 const LABELS = Object.fromEntries([...INCOME_TEMPLATE, ...SAVINGS_TEMPLATE, ...FIXED_TEMPLATE, ...VARIABLE_TEMPLATE].map(t => [t.key, t.label]));
 
 export function labelOf(key) { return LABELS[key] || key; }
+
+const LOAN_KEY = 'החזר הלוואות + חיוב קבוע';
+
+export const BUSINESS_INCOME_TEMPLATE = ['סליקה', 'העברות', 'ביט', 'הפקדות מזומן'].map(key => entry(key));
+
+export const BUSINESS_SAVINGS_TEMPLATE = [
+  entry(SAVINGS_CATEGORY, 'הוראות קבע לחיסכון'),
+  entry(GUIDANCE_CATEGORY)
+];
+
+export const SIMULATION_KEYS = ['סימולציה 1 לסגירת הלוואות', 'סימולציה 2 לסגירת הלוואות'];
+
+export const BUSINESS_FIXED_TEMPLATE = [
+  entry('משכורת לחשבון הבית'),
+  entry('שכירות'),
+  entry('ועד בית', 'ועד בית/דמי ניהול'),
+  entry('חשמל'),
+  entry('מים וביוב', 'מים'),
+  entry('ארנונה'),
+  entry('גז'),
+  entry('עמלות וריביות בנקים'),
+  entry('ביטוחים'),
+  entry('מנויים ושירותים', 'מנויים'),
+  entry(ANNUAL_CATEGORY, 'הוצאות שנתיות'),
+  entry('רואה חשבון'),
+  entry('מקדמות ביטוח לאומי'),
+  entry('מקדמות מס הכנסה'),
+  entry('מע״מ'),
+  entry(LOAN_KEY, 'החזר הלוואות'),
+  entry('עסקאות בתשלומים', 'עסקאות תשלומים'),
+  ...SIMULATION_KEYS.map(key => entry(key))
+];
+
+export const BUSINESS_VARIABLE_TEMPLATE = ['סחורה', 'קידום ממומן', 'צרכי משרד', 'שונות', 'קמפיינים', 'שיווק', 'ספקים', 'משכורות עובדים', 'פרילנסרים', 'צילום', 'עריכה', 'ביטוח לאומי עובדים', 'מזומן ללא מעקב', 'ביט ללא מעקב', 'קורסים מקצועיים', 'הוצאה לדוגמה'].map(key => entry(key));
+
+export const BUSINESS_HOME_TEMPLATE = ['קידום ממומן', 'סחורה', 'פרילנסרים', 'שונות עסק'].map(name => entry(name + ' - חשבון בית'));
+
+export const BUSINESS_FIXED_KEYS = BUSINESS_FIXED_TEMPLATE.map(t => t.key);
+export const BUSINESS_HOME_KEYS = BUSINESS_HOME_TEMPLATE.map(t => t.key);
+
+const BUSINESS_LABELS = Object.fromEntries([...BUSINESS_SAVINGS_TEMPLATE, ...BUSINESS_FIXED_TEMPLATE].map(t => [t.key, t.label]));
+
+export function businessLabelOf(key) { return BUSINESS_LABELS[key] || key; }

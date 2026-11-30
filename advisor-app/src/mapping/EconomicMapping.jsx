@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { Chart as ChartJS, BarElement, ArcElement, CategoryScale, LinearScale, Tooltip, Legend } from 'chart.js';
 import { Bar, Doughnut } from 'react-chartjs-2';
 import { useEconomicMapping } from './useEconomicMapping.js';
@@ -7,7 +7,8 @@ import { categorizeByDictionary } from './categorizeDict.js';
 import { learnCategory, lookupLearnedCategory, normalizeDescription, syncLearnedFromAccount, pushLearnedToAccount } from './learnedCategories.js';
 import { resizeImageToJpeg } from './resizeImage.js';
 import { EXPENSE_CATS, INCOME_CATS, chartTheme } from '../categories.js';
-import { useClientBudget } from '../budget/useClientBudget.js';
+import { useClientBudget, BudgetModeContext } from '../budget/useClientBudget.js';
+import AccountBalances from './AccountBalances.jsx';
 import { addItem } from '../budget/itemHelpers.js';
 import { monthlyEquivalent } from '../budget/Subscriptions.jsx';
 import { isLoanEnded, loansNow, localISODate } from '../budget/monthUtils.js';
@@ -15,7 +16,7 @@ import { currentInstallments } from '../budget/Credit.jsx';
 import MerchantRules from './MerchantRules.jsx';
 import MappingTable from './MappingTable.jsx';
 import MappingCalculators from './MappingCalculators.jsx';
-import { labelOf, ANNUAL_CATEGORY, SAVINGS_CATEGORY, SAVINGS_KEYS, FIXED_KEYS, INCOME_TEMPLATE, SAVINGS_TEMPLATE, FIXED_TEMPLATE, VARIABLE_TEMPLATE } from './mappingTemplates.js';
+import { labelOf, ANNUAL_CATEGORY, SAVINGS_CATEGORY, SAVINGS_KEYS, FIXED_KEYS, INCOME_TEMPLATE, SAVINGS_TEMPLATE, FIXED_TEMPLATE, VARIABLE_TEMPLATE, businessLabelOf, BUSINESS_INCOME_TEMPLATE, BUSINESS_SAVINGS_TEMPLATE, BUSINESS_FIXED_TEMPLATE, BUSINESS_VARIABLE_TEMPLATE, BUSINESS_HOME_TEMPLATE, BUSINESS_FIXED_KEYS, BUSINESS_HOME_KEYS } from './mappingTemplates.js';
 import layout from './MappingLayout.module.css';
 
 // The mapping's own savings-transfer category doesn't live in EXPENSE_CATS
@@ -28,6 +29,23 @@ const MAPPING_EXPENSE_CATS = [...EXPENSE_CATS.slice(0, -1), FOREIGN_ORDERS_CATEG
 const INCOME_ADD_CATS = [...INCOME_TEMPLATE.map(t => t.key), ...INCOME_CATS.filter(c => c !== 'אחר' && !INCOME_TEMPLATE.some(t => t.key === c))];
 const FIXED_ADD_CATS = [...FIXED_TEMPLATE.map(t => t.key), ...FIXED_KEYS.filter(c => !FIXED_TEMPLATE.some(t => t.key === c))];
 const VARIABLE_ADD_CATS = [...VARIABLE_TEMPLATE.map(t => t.key), ...MAPPING_EXPENSE_CATS.filter(c => !FIXED_KEYS.includes(c) && !SAVINGS_KEYS.includes(c) && !VARIABLE_TEMPLATE.some(t => t.key === c))];
+const keysOf = template => template.map(t => t.key);
+const SETS = {
+  personal: {
+    labelOf,
+    income: INCOME_TEMPLATE, savings: SAVINGS_TEMPLATE, fixed: FIXED_TEMPLATE, variable: VARIABLE_TEMPLATE, home: [],
+    fixedKeys: FIXED_KEYS, homeKeys: [],
+    incomeAdd: INCOME_ADD_CATS, fixedAdd: FIXED_ADD_CATS, variableAdd: VARIABLE_ADD_CATS,
+    incomeCats: INCOME_CATS, expenseCats: MAPPING_EXPENSE_CATS
+  },
+  business: {
+    labelOf: businessLabelOf,
+    income: BUSINESS_INCOME_TEMPLATE, savings: BUSINESS_SAVINGS_TEMPLATE, fixed: BUSINESS_FIXED_TEMPLATE, variable: BUSINESS_VARIABLE_TEMPLATE, home: BUSINESS_HOME_TEMPLATE,
+    fixedKeys: BUSINESS_FIXED_KEYS, homeKeys: BUSINESS_HOME_KEYS,
+    incomeAdd: keysOf(BUSINESS_INCOME_TEMPLATE), fixedAdd: BUSINESS_FIXED_KEYS, variableAdd: keysOf(BUSINESS_VARIABLE_TEMPLATE),
+    incomeCats: keysOf(BUSINESS_INCOME_TEMPLATE), expenseCats: [...keysOf(BUSINESS_SAVINGS_TEMPLATE), ...BUSINESS_FIXED_KEYS, ...keysOf(BUSINESS_VARIABLE_TEMPLATE), ...BUSINESS_HOME_KEYS]
+  }
+};
 import { supabase, SUPA_URL } from '../supabaseClient.js';
 import Skeleton from '../components/Skeleton.jsx';
 import ErrorState from '../components/ErrorState.jsx';
@@ -114,25 +132,26 @@ const PARSE_ERRORS = {
   truncated: 'יש בעמוד יותר מדי שורות לקריאה אחת. נסה לפצל את הקובץ או לצלם חצי עמוד בכל פעם.'
 };
 
-async function callParseStatement(page, monthHint, attempt = 0) {
+async function callParseStatement(page, monthHint, business, attempt = 0) {
   const { data: { session } } = await supabase.auth.getSession();
   const res = await fetch(SUPA_URL + '/functions/v1/parse-statement', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
-    body: JSON.stringify({ image: page.data, mediaType: page.mediaType, monthHint })
+    body: JSON.stringify({ image: page.data, mediaType: page.mediaType, monthHint, business })
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok || body.error) {
     if (attempt < 2 && (res.status === 502 || (res.status === 429 && body.error !== 'rate_limited'))) {
       await new Promise(resolve => setTimeout(resolve, 4000));
-      return callParseStatement(page, monthHint, attempt + 1);
+      return callParseStatement(page, monthHint, business, attempt + 1);
     }
     throw new Error(PARSE_ERRORS[body.error] || 'לא ניתן היה לקרוא את הקובץ כרגע. נסה שוב בעוד כמה דקות.');
   }
   return body;
 }
 
-function pickCategory(t, type) {
+function pickCategory(t, type, business) {
+  if (business) return t.category || (type === 'income' ? 'העברות' : 'שונות');
   const fallback = type === 'income' ? 'אחר' : 'שונות';
   const fromModel = t.category || null;
   if (fromModel === SAVINGS_CATEGORY) return fromModel;
@@ -141,7 +160,7 @@ function pickCategory(t, type) {
   return lookupLearnedCategory(t.desc) || (known !== 'שונות' && known) || fromModel || known || fallback;
 }
 
-async function processQueue(queue, setQueue) {
+async function processQueue(queue, setQueue, business) {
   const allTx = [];
   const finalItems = [];
   for (const item of queue) {
@@ -155,7 +174,7 @@ async function processQueue(queue, setQueue) {
       const monthHint = item.monthTag !== 'auto' ? item.monthTag : undefined;
       const pageResults = await runPool(pages, CONCURRENCY, async (page, idx) => {
         setQueue(q => q.map(x => (x.id === item.id ? { ...x, status: `שולח עמוד ${idx + 1}/${pages.length}` } : x)));
-        return callParseStatement(page, monthHint);
+        return callParseStatement(page, monthHint, business);
       });
       const doc = pageResults.find(r => r.document_type)?.document_type;
       const billed = pageResults.find(r => /^\d{4}-\d{2}$/.test(r.statement_month || ''))?.statement_month;
@@ -171,7 +190,7 @@ async function processQueue(queue, setQueue) {
             desc: t.refund ? 'זיכוי · ' + (t.desc || '') : t.desc || '',
             amount: t.refund ? -Math.abs(t.amount) : t.amount,
             type,
-            category: pickCategory(t.refund ? { ...t, category: null } : t, type),
+            category: pickCategory(t.refund ? { ...t, category: null } : t, type, business),
             source_month: sourceMonth,
             ...(doc ? { doc } : {}),
             file: item.id
@@ -233,7 +252,10 @@ function donutColor(items, i, dark) {
 const monthsLabel = n => (n === 1 ? 'חודש אחד' : `${n} חודשים`);
 
 export default function EconomicMapping({ clientUserId, advisorId }) {
-  const { data, loading, error, save, reload, markUploadFailure } = useEconomicMapping(clientUserId, advisorId);
+  const mode = useContext(BudgetModeContext);
+  const business = mode === 'business';
+  const set = SETS[mode];
+  const { data, loading, error, save, reload, markUploadFailure } = useEconomicMapping(clientUserId, advisorId, mode);
   const { data: budgetData, save: saveBudget } = useClientBudget(clientUserId, advisorId);
   const [queue, setQueue] = useState([]);
   const [processing, setProcessing] = useState(false);
@@ -336,8 +358,8 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
     }
     setConfirmText(null);
     setProcessing(true);
-    await syncLearnedFromAccount(supabase);
-    const { allTx: parsedTx, finalItems } = await processQueue(queue, setQueue);
+    if (!business) await syncLearnedFromAccount(supabase);
+    const { allTx: parsedTx, finalItems } = await processQueue(queue, setQueue, business);
     const kept = retrying ? (data?.transactions || []).filter(t => !t.manual) : [];
     const statementTx = excludeCardTotals(dropRepeatedAcrossFiles([...kept, ...parsedTx]));
     if (!parsedTx.length) {
@@ -485,7 +507,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
     const sameMerchant = (t, i) => i === index || (!target?.manual && !t.manual && target?.type !== 'income' && t.type !== 'income' && merchant.length >= 3 && normalizeDescription(t.desc) === merchant);
     const transactions = data.transactions.map((t, i) => (sameMerchant(t, i) ? { ...t, category } : t));
     const changed = transactions.filter((t, i) => t !== data.transactions[i]).length;
-    if (target?.type !== 'income' && !target?.manual) {
+    if (!business && target?.type !== 'income' && !target?.manual) {
       learnCategory(target?.desc, category);
       pushLearnedToAccount(supabase, target?.desc, category);
     }
@@ -556,16 +578,18 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
     [ANNUAL_CATEGORY]: (budgetData.annualExpenses || []).reduce((s, x) => s + (Number(x.annual) || 0) / 12, 0)
   } : {};
   const autoFixedTx = Object.entries(autoFixedAmounts)
-    .filter(([cat, amount]) => amount > 0 && !(data?.transactions || []).some(t => t.category === cat && !t.excluded))
+    .filter(([cat, amount]) => amount > 0 && set.fixedKeys.includes(cat) && !(data?.transactions || []).some(t => t.category === cat && !t.excluded))
     .map(([category, amount]) => ({ id: 'auto:' + category, auto: true, manual: true, type: 'expense', category, desc: '', amount, date: null, source_month: 'manual' }));
   const mathTransactions = [...(data?.transactions || []), ...autoFixedTx];
   const cashflow = computeCashflowSummary(mathTransactions);
   const mappingRows = computeMappingRows(mathTransactions);
   const savingsRows = mappingRows.expense.filter(r => SAVINGS_KEYS.includes(r.category));
-  const fixedRows = mappingRows.expense.filter(r => FIXED_KEYS.includes(r.category));
+  const fixedRows = mappingRows.expense.filter(r => set.fixedKeys.includes(r.category));
+  const homeRows = mappingRows.expense.filter(r => set.homeKeys.includes(r.category));
 
-  const variableRows = mappingRows.expense.filter(r => !SAVINGS_KEYS.includes(r.category) && !FIXED_KEYS.includes(r.category));
-  const addManual = type => (category, desc, amount) => saveManual([...manualItems, { id: Date.now() + Math.random(), manual: true, type, category, desc, amount, entries: [amount], date: null, source_month: 'manual' }]);
+  const variableRows = mappingRows.expense.filter(r => !SAVINGS_KEYS.includes(r.category) && !set.fixedKeys.includes(r.category) && !set.homeKeys.includes(r.category));
+  const addEntry = (type, extra) => (category, desc, amount) => saveManual([...manualItems, { id: Date.now() + Math.random(), manual: true, type, category, desc, amount, entries: [amount], date: null, source_month: 'manual', ...extra }]);
+  const addManual = type => addEntry(type, { monthly: true });
   const setManualAmount = (id, value) => {
     const amount = parseFloat(value);
     if (amount > 0) saveManual(manualItems.map(t => (t.id === id ? { ...t, amount, entries: [amount] } : t)));
@@ -586,10 +610,10 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
     });
   };
   const labelsMap = data?.category_labels || {};
-  const labelFor = cat => labelsMap[cat] || labelOf(cat);
+  const labelFor = cat => labelsMap[cat] || set.labelOf(cat);
   const renameCategory = (cat, name) => {
     const next = { ...labelsMap };
-    if (name && name !== labelOf(cat)) next[cat] = name;
+    if (name && name !== set.labelOf(cat)) next[cat] = name;
     else delete next[cat];
     const now = new Date();
     const fallbackStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
@@ -600,6 +624,11 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
       transactions: data?.transactions || [],
       category_labels: next
     });
+  };
+  const saveAccounts = accounts => {
+    const now = new Date();
+    const fallbackStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+    return save({ ...(data || {}), period_start: data?.period_start || fallbackStart, period_end: data?.period_end || fallbackStart, transactions: data?.transactions || [], accounts });
   };
   const hideCategory = cat => saveCats([...new Set([...hiddenCats, cat])], extraCats.filter(c => c !== cat));
   const addBox = cat => saveCats(hiddenCats.filter(c => c !== cat), [...new Set([...extraCats, cat])]);
@@ -647,7 +676,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
     const cats = Object.keys(avgs).filter(c => avgs[c] > 0).sort((a, b) => avgs[b] - avgs[a]);
     if (!cats.length) return [];
     if (donutView === 'type') {
-      return computeExpenseTypeBreakdown(avgs);
+      return computeExpenseTypeBreakdown(avgs, set.fixedKeys);
     }
     const top = cats.slice(0, 7).map(c => ({ name: c, value: avgs[c] }));
     const rest = cats.slice(7).reduce((sum, c) => sum + avgs[c], 0);
@@ -762,10 +791,12 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
       )}
 
       <div className={layout.tables}>
-        <MappingTable onRenameRow={renameManual} onTopUp={topUpManual} onRemoveEntry={removeManualEntry} title="הכנסות" note="סכום שמוזן ידנית הוא ל-3 החודשים האחרונים ומחולק ב-3" allowCustom quarterManual separateRows rows={mappingRows.income} template={INCOME_TEMPLATE} addLabel="מקור הכנסה" addCats={INCOME_ADD_CATS} hidden={hiddenCats} onHide={hideCategory} labelFor={labelFor} onAdd={addManual('income')} onAmount={setManualAmount} onDelete={deleteManual} onDeleteMany={deleteManualMany} />
-        <MappingTable onRenameRow={renameManual} onTopUp={topUpManual} onRemoveEntry={removeManualEntry} title="חסכונות והשקעות" rows={savingsRows} template={SAVINGS_TEMPLATE} addLabel="שורה" addCats={SAVINGS_KEYS} hidden={hiddenCats} onHide={hideCategory} labelFor={labelFor} onAdd={addManual('expense')} onAmount={setManualAmount} onDelete={deleteManual} onDeleteMany={deleteManualMany} />
-        <MappingTable onRenameRow={renameManual} onTopUp={topUpManual} onRemoveEntry={removeManualEntry} showTotal title="הוצאות חודשיות קבועות" note="מסתנכרנות אוטומטית לתקציב ולחודש ממוצע" rows={fixedRows} template={FIXED_TEMPLATE} addLabel="הוצאה קבועה" addCats={FIXED_ADD_CATS} hidden={hiddenCats} onHide={hideCategory} labelFor={labelFor} onAdd={addManual('expense')} onAmount={setManualAmount} onDelete={deleteManual} onDeleteMany={deleteManualMany} />
-        <MappingTable showTotal title="הוצאות חודשיות משתנות" note="ממוצע חודשי. סכום שמוזן ידנית הוא ל-3 החודשים האחרונים ומחולק ב-3" rows={variableRows} template={VARIABLE_TEMPLATE} addLabel="קטגוריה" addCats={VARIABLE_ADD_CATS} allowCustom quarterManual hidden={hiddenCats} onHide={hideCategory} labelFor={labelFor} onAdd={addManual('expense')} onAmount={setManualAmount} onDelete={deleteManual} onDeleteMany={deleteManualMany} />
+        <MappingTable onRenameRow={business ? undefined : renameManual} onTopUp={topUpManual} onRemoveEntry={removeManualEntry} title="הכנסות" note="סכום חודשי" descLabel={business ? 'מקור הכנסה' : undefined} allowCustom={!business} quarterManual separateRows showTotal={business} rows={mappingRows.income} template={set.income} addLabel="מקור הכנסה" addCats={set.incomeAdd} hidden={hiddenCats} onHide={hideCategory} labelFor={labelFor} onAdd={addManual('income')} onAmount={setManualAmount} onDelete={deleteManual} onDeleteMany={deleteManualMany} />
+        <MappingTable onRenameRow={renameManual} onTopUp={topUpManual} onRemoveEntry={removeManualEntry} title="חסכונות והשקעות" rows={savingsRows} template={set.savings} addLabel="שורה" addCats={SAVINGS_KEYS} hidden={hiddenCats} onHide={hideCategory} labelFor={labelFor} onAdd={addManual('expense')} onAmount={setManualAmount} onDelete={deleteManual} onDeleteMany={deleteManualMany} />
+        <MappingTable onRenameRow={renameManual} onTopUp={topUpManual} onRemoveEntry={removeManualEntry} showTotal title="הוצאות חודשיות קבועות" note="מסתנכרנות אוטומטית לתקציב ולחודש ממוצע" rows={fixedRows} template={set.fixed} addLabel="הוצאה קבועה" addCats={set.fixedAdd} hidden={hiddenCats} onHide={hideCategory} labelFor={labelFor} onAdd={addManual('expense')} onAmount={setManualAmount} onDelete={deleteManual} onDeleteMany={deleteManualMany} />
+        <MappingTable showTotal title="הוצאות חודשיות משתנות" note="סכום חודשי. רק מה שנרשם במחשבון המיפוי מחולק ב-3" rows={variableRows} template={set.variable} addLabel="קטגוריה" addCats={set.variableAdd} allowCustom quarterManual hidden={hiddenCats} onHide={hideCategory} labelFor={labelFor} onAdd={addManual('expense')} onAmount={setManualAmount} onDelete={deleteManual} onDeleteMany={deleteManualMany} />
+        {business && <MappingTable showTotal title="הוצאות עסק מהחשבון של הבית" rows={homeRows} template={set.home} addLabel="שורה" addCats={set.homeKeys} onTopUp={topUpManual} onRemoveEntry={removeManualEntry} hidden={hiddenCats} onHide={hideCategory} labelFor={labelFor} onAdd={addManual('expense')} onAmount={setManualAmount} onDelete={deleteManual} onDeleteMany={deleteManualMany} />}
+        {business && <AccountBalances accounts={data?.accounts || []} onChange={saveAccounts} />}
       </div>
 
       {((data?.transactions || []).length > 0 || autoFixedTx.length > 0) && (
@@ -776,7 +807,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
 
       <details className={styles.mappingDetails}>
         <summary><span>מחשבוני הוצאות משתנות</span><small>הזנה ידנית ופירוט לפי קטגוריה</small></summary>
-      <MappingCalculators categories={VARIABLE_ADD_CATS.slice(0, VARIABLE_TEMPLATE.length)} addCats={VARIABLE_ADD_CATS} rows={variableRows} hidden={hiddenCats} extra={extraCats} labelFor={labelFor} onRename={renameCategory} onAdd={addManual('expense')} onDelete={deleteManual} onAddBox={addBox} onRemoveBox={hideCategory} />
+      <MappingCalculators categories={set.variableAdd.slice(0, set.variable.length)} addCats={set.variableAdd} rows={variableRows} hidden={hiddenCats} extra={extraCats} labelFor={labelFor} onRename={renameCategory} onAdd={addEntry('expense')} onDelete={deleteManual} onAddBox={addBox} onRemoveBox={hideCategory} />
       </details>
 
       <div className={styles.card}>
@@ -879,7 +910,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
                   <span className={styles.txDate}>{t.date || '—'}</span>
                   <span className={styles.txDesc} title={t.desc}>{t.desc}{t.excluded ? ' (לא נספר)' : ''}</span>
                   <select className={styles.txCat} value={t.category || (t.type === 'income' ? 'אחר' : 'שונות')} onChange={e => reassignCategory(i, e.target.value)}>
-                    {(t.type === 'income' ? INCOME_CATS : MAPPING_EXPENSE_CATS).map(c => <option key={c} value={c}>{c}</option>)}
+                    {(t.type === 'income' ? set.incomeCats : set.expenseCats).map(c => <option key={c} value={c}>{c}</option>)}
                   </select>
                   <span className={styles.txAmt + (t.type === 'income' ? ' ' + styles.txAmtIncome : '')}>{t.type === 'income' ? '+' : ''}{fmt(t.amount)}</span>
                 </div>
@@ -997,7 +1028,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
         </div>
       )}
 
-      <MerchantRules />
+      {!business && <MerchantRules />}
     </div>
   );
 }

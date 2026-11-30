@@ -90,7 +90,7 @@ function retainChannel(clientUserId) {
   };
 }
 
-export function useEconomicMapping(clientUserId, advisorId) {
+export function useEconomicMapping(clientUserId, advisorId, mode = 'personal') {
   const [, rerender] = useReducer(n => n + 1, 0);
   const entry = clientUserId ? cache.get(clientUserId) : null;
 
@@ -122,12 +122,22 @@ export function useEconomicMapping(clientUserId, advisorId) {
     if (!clientUserId) return;
     if (cache.get(clientUserId)?.error?.message === 'access_revoked') return false;
     const prev = cache.get(clientUserId)?.data || null;
-    const next = { hidden_categories: prev?.hidden_categories, extra_categories: prev?.extra_categories, category_labels: prev?.category_labels, skip_auto: prev?.skip_auto, ...row, advisor_id: advisorId, client_id: clientUserId };
+    let next, payload;
+    if (mode === 'business') {
+      const today = new Date().toISOString().slice(0, 10);
+      const business = { ...prev?.business, ...row, updated_at: new Date().toISOString() };
+      payload = { advisor_id: advisorId, client_id: clientUserId, period_start: prev?.period_start || row.period_start || today, period_end: prev?.period_end || row.period_end || today, business };
+      next = { ...prev, ...payload };
+    } else {
+      const { business: _other, ...own } = { hidden_categories: prev?.hidden_categories, extra_categories: prev?.extra_categories, category_labels: prev?.category_labels, skip_auto: prev?.skip_auto, ...row, advisor_id: advisorId, client_id: clientUserId };
+      payload = own;
+      next = prev?.business ? { ...own, business: prev.business } : own;
+    }
     invalidate(clientUserId);
     setEntry(clientUserId, { data: next, error: null, ts: Date.now() });
     const write = async () => {
       try {
-        return (await supabase.from('economic_mappings').upsert(next, { onConflict: 'advisor_id,client_id' })).error;
+        return (await supabase.from('economic_mappings').upsert(payload, { onConflict: 'advisor_id,client_id' })).error;
       } catch (err) { return err; }
     };
     pendingSaves.set(clientUserId, (pendingSaves.get(clientUserId) || 0) + 1);
@@ -145,7 +155,7 @@ export function useEconomicMapping(clientUserId, advisorId) {
       return false;
     }
     return true;
-  }, [clientUserId, advisorId]);
+  }, [clientUserId, advisorId, mode]);
 
   // A plain column update, not an upsert: a failed batch shouldn't need to satisfy
   // the table's NOT NULL period_start/period_end — and if no mapping row exists yet
@@ -155,16 +165,18 @@ export function useEconomicMapping(clientUserId, advisorId) {
     const last_upload_error = failedNames.length ? failedNames.join(', ') : null;
     const last_upload_at = failedNames.length ? new Date().toISOString() : null;
     const prev = cache.get(clientUserId)?.data;
-    if (prev) setEntry(clientUserId, { data: { ...prev, last_upload_error, last_upload_at }, error: null, ts: Date.now() });
+    const failure = { last_upload_error, last_upload_at };
+    const change = mode === 'business' ? { business: { ...prev?.business, ...failure } } : failure;
+    if (prev) setEntry(clientUserId, { data: { ...prev, ...change }, error: null, ts: Date.now() });
     await supabase
       .from('economic_mappings')
-      .update({ last_upload_error, last_upload_at })
+      .update(change)
       .eq('advisor_id', advisorId)
       .eq('client_id', clientUserId);
-  }, [clientUserId, advisorId]);
+  }, [clientUserId, advisorId, mode]);
 
   return {
-    data: entry?.data ?? null,
+    data: (mode === 'business' ? entry?.data?.business : entry?.data) ?? null,
     loading: !!clientUserId && !entry,
     error: entry?.error ?? null,
     save,

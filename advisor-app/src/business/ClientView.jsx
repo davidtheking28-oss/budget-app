@@ -145,13 +145,17 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
     window.open(`${window.location.pathname}?view=client-view&client=${client.client_id}&nav=${tab}&y=${ym.year}&m=${ym.month}&mode=${mode}&period=${period}&detail=${chip}`, '_blank', 'noopener');
   }
 
+  const modeToggle = (
+    <div className={styles.segment} role="group" aria-label="סוג תקציב">
+      <button type="button" className={mode === 'personal' ? styles.segBtnOn : styles.segBtn} aria-pressed={mode === 'personal'} onClick={() => changeMode('personal')}>פרטי</button>
+      <button type="button" className={mode === 'business' ? styles.segBtnOn : styles.segBtn} aria-pressed={mode === 'business'} onClick={() => changeMode('business')}>עסקי</button>
+    </div>
+  );
+
   const monthModeBar = (
     <div className={styles.toolbar}>
       {(view !== 'budget' || (!headerHost && (period === 'month' || period === 'avg'))) && <MonthNav year={ym.year} month={ym.month} onChange={changeMonth} onReset={resetMonth} />}
-      <div className={styles.segment} role="group" aria-label="סוג תקציב">
-        <button type="button" className={mode === 'personal' ? styles.segBtnOn : styles.segBtn} aria-pressed={mode === 'personal'} onClick={() => changeMode('personal')}>פרטי</button>
-        <button type="button" className={mode === 'business' ? styles.segBtnOn : styles.segBtn} aria-pressed={mode === 'business'} onClick={() => changeMode('business')}>עסקי</button>
-      </div>
+      {modeToggle}
     </div>
   );
 
@@ -199,11 +203,12 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
                 </div>
               )}
               {view !== 'budget' && chipBar}
+              {view === 'mapping' && <div className={styles.toolbar}>{modeToggle}</div>}
               {(view === 'subs' || view === 'credit') && chip !== 'cards' && monthModeBar}
               {(view === 'subs' || chip === 'installments') && (ym.year > now.getFullYear() || (ym.year === now.getFullYear() && ym.month > now.getMonth())) && <p className={styles.cardSub} role="status">שינוי במסך הזה חל מהחודש הנוכחי, גם כשנבחר חודש עתידי.</p>}
             </div>
           )}
-          {view === 'mapping' && suspense(<EconomicMapping key={clientIdOrNull} clientUserId={clientIdOrNull} advisorId={advisorId} />)}
+          {view === 'mapping' && suspense(<EconomicMapping key={`${clientIdOrNull}:${mode}`} clientUserId={clientIdOrNull} advisorId={advisorId} />)}
           {view === 'budget' && (
             <>
               <Budget onEditLinkedExpense={editLinkedExpense} key={`${clientIdOrNull}:${mode}:${ym.year}:${ym.month}`} period={period} actionsHost={period === 'avg' ? avgActionsHost : null} onPeriodChange={changePeriod} onDirtyChange={setDirty} focusCategory={null} clientUserId={clientIdOrNull} advisorId={advisorId} year={ym.year} month={ym.month} />

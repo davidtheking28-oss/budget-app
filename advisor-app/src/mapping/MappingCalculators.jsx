@@ -60,8 +60,9 @@ function Calculator({ category, total, entries, labelFor, onRename, onAdd, onRem
 
 export default function MappingCalculators({ categories, addCats, rows, hidden, extra, labelFor = labelOf, onRename, onAdd, onDelete, onAddBox, onRemoveBox }) {
   const [picked, setPicked] = useState('');
-  const manualExtra = rows.filter(r => r.manual && !categories.includes(r.category)).map(r => r.category);
-  const visibleTemplate = categories.filter(c => !hidden.includes(c) || rows.some(r => r.category === c));
+  const pooled = rows.filter(r => !r.monthly);
+  const manualExtra = pooled.filter(r => r.manual && !categories.includes(r.category)).map(r => r.category);
+  const visibleTemplate = categories.filter(c => !hidden.includes(c) || pooled.some(r => r.category === c));
   const shown = [...new Set([...visibleTemplate, ...manualExtra, ...extra])];
   const available = addCats.filter(c => !shown.includes(c));
   const chosen = available.includes(picked) ? picked : available[0];
@@ -78,7 +79,7 @@ export default function MappingCalculators({ categories, addCats, rows, hidden, 
       <p className={styles.note}>רשום סכום בכל פעם שיש הוצאה ב-3 החודשים האחרונים. סך הסכומים בכל קטגוריה מחולק ב-3 ומופיע בהוצאות החודשיות.</p>
       <div className={styles.grid}>
         {shown.map(c => {
-          const mine = rows.filter(r => r.category === c);
+          const mine = pooled.filter(r => r.category === c);
           return <Calculator key={c} category={c} labelFor={labelFor} onRename={onRename} total={mine.reduce((s, r) => s + (r.manual ? r.raw ?? r.amount : r.amount * 3), 0)} entries={mine.filter(r => r.manual)} onAdd={onAdd} onDelete={onDelete} onRemove={mine.length === 0 ? () => onRemoveBox(c) : undefined} />;
         })}
       </div>

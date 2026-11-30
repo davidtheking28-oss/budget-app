@@ -7,7 +7,7 @@ export const MANUAL_PERIOD_MONTHS = 3;
 // The mapping covers the last three months, so an amount typed by hand into a variable
 // expense category is the total for that period and counts as a third of it per month.
 function isPeriodTotal(t) {
-  return t.manual && !t.auto && !SAVINGS_KEYS.includes(t.category) && !FIXED_KEYS.includes(t.category);
+  return t.manual && !t.auto && !t.monthly && !SAVINGS_KEYS.includes(t.category) && !FIXED_KEYS.includes(t.category);
 }
 
 export function manualMonthly(t) {
@@ -89,13 +89,13 @@ export function computeCashflowSummary(allTransactions) {
   };
 }
 
-export function computeExpenseTypeBreakdown(averages) {
+export function computeExpenseTypeBreakdown(averages, fixedKeys = FIXED_KEYS) {
   let fixed = 0;
   let variable = 0;
   let savings = 0;
   for (const [category, value] of Object.entries(averages)) {
     if (category === SAVINGS_CATEGORY) savings += value;
-    else if (FIXED_KEYS.includes(category)) fixed += value;
+    else if (fixedKeys.includes(category)) fixed += value;
     else variable += value;
   }
   return [{ name: 'קבועות', value: fixed }, { name: 'משתנות', value: variable }, { name: 'חיסכון', value: savings }].filter(part => part.value !== 0);
@@ -118,7 +118,7 @@ export function computeMappingRows(allTransactions) {
   }
   for (const t of transactions) {
     if (!t.manual) continue;
-    rows[t.type === 'income' ? 'income' : 'expense'].push({ key: 'm:' + t.id, id: t.id, category: t.category, name: t.name, entries: t.entries, desc: t.desc, amount: manualMonthly(t), raw: Number(t.amount) || 0, manual: true, auto: !!t.auto });
+    rows[t.type === 'income' ? 'income' : 'expense'].push({ key: 'm:' + t.id, id: t.id, category: t.category, name: t.name, entries: t.entries, desc: t.desc, amount: manualMonthly(t), raw: Number(t.amount) || 0, manual: true, auto: !!t.auto, monthly: !!t.monthly });
   }
   return rows;
 }

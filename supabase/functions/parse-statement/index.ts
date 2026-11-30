@@ -68,6 +68,14 @@ const INCOME_CATEGORIES = [
   'שכר','שכר בן/בת זוג','פרילנס','קצבת ילדים','קצבאות','הכנסה מנכס','מזונות','מתנות','השקעות','אחר'
 ]
 
+const BUSINESS_EXPENSE_CATEGORIES = [
+  'משכורת לחשבון הבית','שכירות','ועד בית','חשמל','מים וביוב','ארנונה','גז','עמלות וריביות בנקים','ביטוחים','מנויים ושירותים',
+  'רואה חשבון','מקדמות ביטוח לאומי','מקדמות מס הכנסה','מע״מ','החזר הלוואות + חיוב קבוע','עסקאות בתשלומים',
+  'סחורה','קידום ממומן','צרכי משרד','שונות','קמפיינים','שיווק','ספקים','משכורות עובדים','פרילנסרים','צילום','עריכה',
+  'ביטוח לאומי עובדים','מזומן ללא מעקב','ביט ללא מעקב','קורסים מקצועיים'
+]
+const BUSINESS_INCOME_CATEGORIES = ['סליקה','העברות','ביט','הפקדות מזומן']
+
 // free-tier availability varies per model; try in order and use the first that answers
 const MODELS = ['qwen/qwen3.8-27b']
 
@@ -103,7 +111,9 @@ Deno.serve(async (req) => {
     const GROQ_KEY = Deno.env.get('GROQ_API_KEY')
     if (!GROQ_KEY) return json({ error: 'not_configured' }, 503)
 
-    const { image, mediaType, monthHint } = await req.json()
+    const { image, mediaType, monthHint, business } = await req.json()
+    const incomeCategories = business === true ? BUSINESS_INCOME_CATEGORIES : INCOME_CATEGORIES
+    const expenseCategories = business === true ? [...BUSINESS_EXPENSE_CATEGORIES, SAVINGS_CATEGORY] : ALL_EXPENSE_CATEGORIES
     if (!image) return json({ error: 'missing_image' }, 400)
 
     const system = `You read a single page of a credit-card/bank statement (photo or scanned PDF page, Hebrew or English) for a Hebrew budget app. Extract every individual transaction line — skip running balances, subtotals, page headers/footers, and the statement's own summary rows.
@@ -114,7 +124,7 @@ For each transaction:
 3. amount: the amount actually charged in shekels in this billing cycle, as a positive number (do not use a minus sign). For an installment purchase use this installment's charge, not the full price. For a foreign purchase use the shekel amount charged, not the foreign amount. Never use the running balance.
 4. type: "income" if money entered the account (salary, deposit, transfer in) or "expense" if money left it (purchase, withdrawal, standing order, transfer out). For a refund, cancellation or credit of an earlier purchase set type to "refund".
 
-5. category: if type is "income", exactly one of [${INCOME_CATEGORIES.join(', ')}]. If type is "expense", exactly one of [${ALL_EXPENSE_CATEGORIES.join(', ')}] — use "${SAVINGS_CATEGORY}" specifically for a standing transfer into a savings/deposit/investment account, not for regular spending.
+5. category: if type is "income", exactly one of [${incomeCategories.join(', ')}]. If type is "expense", exactly one of [${expenseCategories.join(', ')}] — use "${SAVINGS_CATEGORY}" specifically for a standing transfer into a savings/deposit/investment account, not for regular spending.
 
 Also report for the page:
 - document_type: "card" for a credit-card company's itemised charges, "bank" for a current-account (עו״ש) statement, null if unclear
@@ -150,7 +160,7 @@ If the page is not a statement page with transaction lines (e.g. a cover page, a
         const kind = String(t.type || '').toLowerCase()
         const refund = kind === 'refund'
         const type = refund || kind === 'income' || kind === 'credit' ? 'income' : 'expense'
-        const validCats = type === 'income' ? INCOME_CATEGORIES : ALL_EXPENSE_CATEGORIES
+        const validCats = type === 'income' ? incomeCategories : expenseCategories
         return {
           date: typeof t.date === 'string' ? t.date : null,
           desc: typeof t.desc === 'string' ? t.desc : '',

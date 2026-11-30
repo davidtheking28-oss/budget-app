@@ -1,5 +1,7 @@
 import { computeMappingRows } from '../mapping/mappingMath.js';
-import { FIXED_KEYS } from '../mapping/mappingTemplates.js';
+import { FIXED_KEYS, BUSINESS_FIXED_KEYS, SIMULATION_KEYS } from '../mapping/mappingTemplates.js';
+
+const SYNC_KEYS = new Set([...FIXED_KEYS, ...BUSINESS_FIXED_KEYS].filter(key => !SIMULATION_KEYS.includes(key)));
 import { useEconomicMapping } from '../mapping/useEconomicMapping.js';
 import { currentInstallments, isLoanEnded, loansNow } from './monthUtils.js';
 import { rollPlan, withPlan } from './planHistory.js';
@@ -111,7 +113,7 @@ export function linkedFixedBudgetPatch(data, mapping) {
   const fixed = new Map((data?.fixed_expenses || []).map(row => [row.id, row]));
   const budgets = { ...(data?.budgets || {}) };
   const mapped = mapping === undefined ? data?.settings?.mappingFixedExpenses || {} : computeMappingRows(mapping?.transactions || []).expense
-    .filter(row => FIXED_KEYS.includes(row.category))
+    .filter(row => SYNC_KEYS.has(row.category))
     .reduce((totals, row) => ({ ...totals, [row.category]: (totals[row.category] || 0) + row.amount }), {});
   const sum = (rows, field) => (rows || []).reduce((total, row) => total + (Number(row[field]) || 0), 0);
   const automatic = {
@@ -365,7 +367,7 @@ async function doSave(k, clientUserId, mode, advisorId, patchOrFn) {
 export function useClientBudget(clientUserId, advisorId) {
   const [, rerender] = useReducer(n => n + 1, 0);
   const mode = useContext(BudgetModeContext);
-  const mapping = useEconomicMapping(mode === 'personal' ? clientUserId : null, advisorId);
+  const mapping = useEconomicMapping(clientUserId, advisorId, mode);
   const key = clientUserId ? keyOf(clientUserId, mode) : null;
   const entry = key ? cache.get(key) : null;
   if (key && entry) touch(key);
@@ -400,7 +402,7 @@ export function useClientBudget(clientUserId, advisorId) {
 
   const syncAttempt = useRef(null);
   const sourceData = entry?.data;
-  const mappingData = mode === 'personal' && !mapping.loading && !mapping.error ? mapping.data : undefined;
+  const mappingData = !mapping.loading && !mapping.error ? mapping.data : undefined;
   const rolled = sourceData ? rollPlan(sourceData) : null;
   const rolledData = rolled ? { ...sourceData, ...rolled } : sourceData;
   const linkedPatch = rolledData ? linkedFixedBudgetPatch(rolledData, mappingData) : null;
@@ -413,7 +415,7 @@ export function useClientBudget(clientUserId, advisorId) {
 
   return {
     data: linkedPatch ? { ...rolledData, ...linkedPatch } : rolledData ?? null,
-    loading: !!clientUserId && (!entry || (mode === 'personal' && mapping.loading)),
+    loading: !!clientUserId && (!entry || mapping.loading),
     error: entry?.error ?? null,
     save,
     reload
