@@ -135,7 +135,7 @@ describe('planView loans', () => {
   });
 });
 
-describe('month plans: variable for that month only, fixed from that month onward', () => {
+describe('month plans: every edited month keeps what was saved in it', () => {
   const base = () => data({ budgets: { food: 2000, fuel: 300, rent: 3000 } });
   const buildDecember = () => {
     const settings = editPlanMonths(base(), [{ kind: 'budgets', cat: 'food', value: 1500 }, { kind: 'budgets', cat: 'fuel', value: 300 }, { kind: 'fixed', cat: 'rent', value: 3200 }], '2026-12', today);
@@ -160,23 +160,29 @@ describe('month plans: variable for that month only, fixed from that month onwar
     expect(planView(after, 2026, 11, today).budgets.food).toBe(1800);
     expect(planView(after, 2027, 2, today).budgets.food).toBe(1800);
   });
-  it('a fixed expense changed in the current month carries into months already built', () => {
+  it('a fixed expense changed in the current month leaves a built month as saved and reaches months not built', () => {
     const next = buildDecember();
-    const patch = withPlan(next, { budgets: { ...next.budgets, rent: 3500 }, fixed_expenses: [{ id: 'rent', amount: 3500 }] }, today);
-    const after = { ...next, ...patch };
-    expect(planView(after, 2026, 11, today).fixed_expenses.find(r => r.id === 'rent').amount).toBe(3500);
-    expect(planView(after, 2027, 3, today).fixed_expenses.find(r => r.id === 'rent').amount).toBe(3500);
+    const rent = (state, y, m) => planView(state, y, m, today).fixed_expenses.find(r => r.id === 'rent').amount;
+    const after = { ...next, ...withPlan(next, { budgets: { ...next.budgets, rent: 3500 }, fixed_expenses: [{ id: 'rent', amount: 3500 }] }, today) };
+    expect(rent(after, 2026, 10)).toBe(3500);
+    expect(rent(after, 2026, 11)).toBe(3200);
+    expect(rent(after, 2027, 3)).toBe(3200);
     expect(planView(after, 2026, 11, today).budgets.food).toBe(1500);
+    const open = { ...base(), ...withPlan(base(), { budgets: { ...base().budgets, rent: 3500 }, fixed_expenses: [{ id: 'rent', amount: 3500 }] }, today) };
+    expect(rent(open, 2026, 11)).toBe(3500);
   });
-  it('a fixed expense changed in a future month applies from it onward and not before', () => {
+  it('each edited month keeps its own fixed expense, later edits elsewhere do not reach it', () => {
     const next = buildDecember();
+    const rent = (state, y, m) => planView(state, y, m, today).fixed_expenses.find(r => r.id === 'rent').amount;
     const later = { ...next, settings: { ...next.settings, ...editPlanMonths(next, [{ kind: 'fixed', cat: 'rent', value: 3400 }], '2027-02', today) } };
-    expect(planView(later, 2026, 11, today).fixed_expenses.find(r => r.id === 'rent').amount).toBe(3200);
-    expect(planView(later, 2027, 1, today).fixed_expenses.find(r => r.id === 'rent').amount).toBe(3400);
-    expect(planView(later, 2027, 5, today).fixed_expenses.find(r => r.id === 'rent').amount).toBe(3400);
+    expect(rent(later, 2026, 11)).toBe(3200);
+    expect(rent(later, 2027, 1)).toBe(3400);
+    expect(rent(later, 2027, 5)).toBe(3400);
     const again = { ...later, settings: { ...later.settings, ...editPlanMonths(later, [{ kind: 'fixed', cat: 'rent', value: 3250 }], '2026-12', today) } };
-    expect(planView(again, 2027, 1, today).fixed_expenses.find(r => r.id === 'rent').amount).toBe(3250);
-    expect(planView(again, 2026, 10, today).fixed_expenses.find(r => r.id === 'rent').amount).toBe(3000);
+    expect(rent(again, 2026, 11)).toBe(3250);
+    expect(rent(again, 2027, 0)).toBe(3250);
+    expect(rent(again, 2027, 1)).toBe(3400);
+    expect(rent(again, 2026, 10)).toBe(3000);
   });
   it('a past month correction changes only that month', () => {
     const settings = editPlanMonths(base(), [{ kind: 'fixed', cat: 'rent', value: 2800 }, { kind: 'budgets', cat: 'food', value: 900 }], '2026-09', today);

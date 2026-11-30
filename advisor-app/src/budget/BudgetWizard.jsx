@@ -355,6 +355,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
         if (monthKey > currentKey) {
           const edited = new Set(edits.map(e => e.cat));
           variable.filter(row => row.name.trim() && !edited.has(row.name.trim())).forEach(row => edits.push({ kind: 'budgets', cat: row.name.trim(), value: Number(row.amount) || 0 }));
+          fixed.filter(row => row.name.trim() && !linked.has(row.name) && !edited.has(row.name.trim())).forEach(row => edits.push({ kind: 'fixed', cat: row.name.trim(), value: Number(row.amount) || 0 }));
         }
         const added = (list, known) => list.map(row => row.name.trim()).filter(name => name && !known.includes(name));
         const funds = fixed.filter(row => row.savings && row.name.trim() && !(cur.fixed_expenses || []).some(item => item.id === row.name.trim()));
@@ -802,7 +803,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
   return (
     <div ref={wizardRef} className={styles.wrap} onChangeCapture={event => { if (!saving && !event.target.closest('[data-budget-transactions]')) setSaveStatus('dirty'); }}>
       <p className={styles.changeHint}>הנתונים בתקציב, כולל ההכנסות, נשמרים אוטומטית לאחר ההקלדה. שדות ששונו מסומנים עד לשמירה מוצלחת.</p>
-      {monthKey >= currentKey && <p className={styles.changeHint}>שינוי כאן חל מ{MONTH_NAMES[month]} {year} והלאה. חודשים קודמים לא משתנים.{monthKey === currentKey ? ' לתקציב של חודש הבא בלבד, עבור אליו בחצים למעלה.' : ''}</p>}
+      {monthKey >= currentKey && <p className={styles.changeHint}>שינוי כאן חל על {MONTH_NAMES[month]} {year} ועל חודשים שעוד לא בנית אחריו. חודשים קודמים וחודשים שכבר ערכת נשארים כמו ששמרת אותם.{monthKey === currentKey ? ' לתקציב של חודש הבא בלבד, עבור אליו בחצים למעלה.' : ''}</p>}
       {monthKey < currentKey && <p className={styles.changeHint}>זה חודש שעבר: שינוי כאן חל על {MONTH_NAMES[month]} {year} בלבד.</p>}
 
       <div className={styles.body}>
