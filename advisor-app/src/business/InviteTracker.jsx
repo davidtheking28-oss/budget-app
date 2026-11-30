@@ -78,7 +78,7 @@ export default function InviteTracker({ advisorId, links }) {
               <li key={inv.id} className={styles.rowItem} style={{ flexWrap: 'wrap', gap: 8 }}>
                 <div className={styles.rowMain} style={{ flex: '1 1 220px', minWidth: 0 }}>
                   <div className={styles.rowTitle}>{inv.name}</div>
-                  <div className={styles.rowMeta}>נשלח {formatDate(inv.created_at.slice(0, 10))}{inv.signed_up_at ? ' · נרשם ' + formatDate(inv.signed_up_at.slice(0, 10)) : ''}{inv.phone ? ' · ' : ''}{inv.phone && <span dir="ltr" style={{ whiteSpace: 'nowrap' }}>{inv.phone}</span>}</div>
+                  <div className={styles.rowMeta}>נשלח {formatDate(new Date(inv.created_at).toLocaleDateString('en-CA'))}{inv.signed_up_at ? ' · נרשם ' + formatDate(new Date(inv.signed_up_at).toLocaleDateString('en-CA')) : ''}{inv.phone ? ' · ' : ''}{inv.phone && <span dir="ltr" style={{ whiteSpace: 'nowrap' }}>{inv.phone}</span>}</div>
                 </div>
                 <span className={styles.tag + (TONE[st.key] ? ' ' + styles[TONE[st.key]] : '')}>{st.label}</span>
                 {st.key === 'sent' && <a className={styles.btnGhost} style={{ textDecoration: 'none' }} href={'https://wa.me/' + waPhone(inv.phone) + '?text=' + encodeURIComponent(inviteMessage(inv.name, advisorId, inv.token))} target="_blank" rel="noopener noreferrer">שלח תזכורת</a>}

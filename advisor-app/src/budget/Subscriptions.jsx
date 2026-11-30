@@ -163,7 +163,7 @@ export default function Subscriptions({ clientUserId, advisorId, only }) {
     .sort((a, b) => b.monthly - a.monthly);
   const in7Days = new Date();
   in7Days.setDate(in7Days.getDate() + 7);
-  const renewingSoon = subs.filter(s => s.nextDate && new Date(s.nextDate) <= in7Days && new Date(s.nextDate) >= new Date());
+  const renewingSoon = subs.filter(s => s.nextDate && s.nextDate >= new Date().toLocaleDateString('en-CA') && s.nextDate <= in7Days.toLocaleDateString('en-CA'));
 
   const activeSubs = subs.filter(s => s.active);
   const subsByCategory = {};
