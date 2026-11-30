@@ -2005,3 +2005,10 @@ test('a salary imported under the bank name is not counted again',()=>{
   assert.deepEqual(pending([{desc:'מתנה',amount:12000,date:'2026-12-25'}]),['משכורת','קצבה']);
   assert.deepEqual(pending([{desc:'בונוס',amount:3000,date:'2026-12-10'}]),['משכורת','קצבה']);
 });
+
+test('an imported salary that was already posted automatically is offered for skipping, once',()=>{
+  const ctx=csvContext([{id:'ri|2026-12|0',type:'income',desc:'משכורת',amount:12000,date:'2026-12-10',recurring:true}]);
+  const row=(desc,amount,date)=>({type:'income',desc,amount,date});
+  const rows=[row('משכורת חברת אלפא',12100,'2026-12-09'),row('העברה',12000,'2026-12-11'),row('מתנה',500,'2026-12-10')];
+  assert.deepEqual(Array.from(ctx.recordedIncomeMatches(rows),r=>r.desc),['משכורת חברת אלפא']);
+});

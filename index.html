@@ -11210,6 +11210,22 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)_followMon
     var d=String(t.desc||'');
     return t.type==='expense'&&!/דמי|ביטוח|עמל/.test(d)&&/כרטיסי? אשראי|ישראכרט|ישרכרט|לאומי\s*(קארד|ויזה)|דיינרס|אמריקן אקספרס|מסטרקא?רד|מקס\s*איט|max\s*(it|איט)|isracard|visa cal|ויזה\s*כאל|(^|\s)(כאל|max|cal)(\s|$)|חיוב.{0,20}(ויזה|כאל|מקס)/i.test(d);
   };
+  window.recordedIncomeMatches=function(rows){
+    var free=transactions.filter(function(t){return t.type==='income'&&(t.recurring||String(t.id).indexOf('ri|')===0);});
+    return rows.filter(function(row){
+      if(row.type!=='income')return false;
+      var i=free.findIndex(function(t){return String(t.date).slice(0,7)===row.date.slice(0,7)&&Math.abs(Number(String(t.date).slice(8,10))-Number(row.date.slice(8,10)))<=5&&Math.abs(t.amount-row.amount)<=t.amount*0.05;});
+      if(i<0)return false;
+      free.splice(i,1);return true;
+    });
+  };
+  window.dropRecordedIncome=async function(rows){
+    var same=recordedIncomeMatches(rows);
+    if(!same.length)return rows;
+    var list=same.map(function(t){return t.desc+' · ₪'+Math.round(t.amount).toLocaleString('he-IL')+' · '+t.date.split('-').reverse().join('/');}).join('\n');
+    var skip=await confirmSheet({icon:'💰',title:'ההכנסה כבר רשומה?',message:'ההכנסות האלה דומות להכנסות שכבר רשומות באותם ימים:\n'+list+'\n\nלדלג עליהן כדי לא לספור פעמיים?',confirmText:'דלג',cancelText:'ייבא בכל זאת'});
+    return skip?rows.filter(function(t){return same.indexOf(t)<0;}):rows;
+  };
   window.importBankCSV=function(){
     var input=document.createElement('input'); input.type='file'; input.accept='.csv,.txt,.tsv';
     input.onchange=function(e){
@@ -11227,6 +11243,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)_followMon
           if(!fresh.length){ showToast('כל העסקאות בקובץ כבר קיימות ('+skippedDup+' כפילויות)'); return; }
           var cards=fresh.filter(function(t){return t.bank&&isCardTotalRow(t);});
           if(cards.length&&await confirmSheet({icon:'💳',title:'חיוב כרטיס אשראי בדף הבנק',message:'נמצאו '+cards.length+' שורות של חיוב כרטיס אשראי. אם מייבאים גם את פירוט האשראי, כדאי לדלג עליהן כדי לא לספור פעמיים.',confirmText:'דלג עליהן',cancelText:'ייבא גם אותן'})) fresh=fresh.filter(function(t){return cards.indexOf(t)<0;});
+          fresh=await dropRecordedIncome(fresh);
+          if(!fresh.length){ showToast('לא נשארו עסקאות חדשות לייבוא'); return; }
           var sumOf=function(type){return Math.round(fresh.filter(function(t){return t.type===type;}).reduce(function(s,t){return s+t.amount;},0)).toLocaleString('he-IL');};
           if(!await confirmSheet({icon:'📄',title:'ייבוא עסקאות',message:'נמצאו '+fresh.length+' עסקאות\nהוצאות: ₪'+sumOf('expense')+'\nהכנסות: ₪'+sumOf('income')+(skippedDup?'\n'+skippedDup+' כפילויות ידולגו':'')+'\n\nלייבא?',confirmText:'ייבא'})) return;
           fresh.forEach(function(t){
@@ -11262,6 +11280,9 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)_followMon
       var usable=found.filter(function(t){return /^\d{4}-\d{2}-\d{2}$/.test(t.date||'')&&t.desc&&t.amount;});
       usable.forEach(function(t){if(t.refund)t.desc='זיכוי · '+t.desc;});
       var fresh=newStatementRows(usable), dup=usable.length-fresh.length, dropped=found.length-usable.length;
+      var had=fresh.length;
+      fresh=await dropRecordedIncome(fresh);
+      if(had&&!fresh.length){ showToast('לא נשארו עסקאות חדשות לייבוא'); return; }
       if(!fresh.length){ showToast(dup?'כל העסקאות כבר קיימות ('+dup+' כפילויות)':(failed?'❌ לא הצלחתי לקרוא את התמונות':'❌ לא נמצאו עסקאות בתמונות')); return; }
       var sumOf=function(type){ return Math.round(fresh.filter(function(t){return t.type===type;}).reduce(function(s,t){return s+t.amount;},0)); };
       var msg='נמצאו '+fresh.length+' עסקאות\nהוצאות: ₪'+sumOf('expense').toLocaleString('he-IL')+'\nהכנסות: ₪'+sumOf('income').toLocaleString('he-IL')+(dup?'\n'+dup+' כפילויות ידולגו':'')+(failed?'\n'+failed+' תמונות לא נקראו':'')+(dropped?'\n'+dropped+' שורות בלי תאריך ברור לא ייובאו':'')+'\n\nלייבא?';
