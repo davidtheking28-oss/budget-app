@@ -1044,7 +1044,7 @@ test('income summaries match names with surrounding spaces without counting the 
 });
 test('automatic income posting recognizes normalized names and never posts duplicate source names twice',()=>{
   const now=new Date();const key=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');let saves=0;
-  const ctx=functions(['checkRecurringIncome'],{currentYear:now.getFullYear(),currentMonth:now.getMonth(),mk:()=>key,_modeKey:k=>k,userSettings:{incomeSources:[{name:'שכר',amount:1000,day:1},{name:' שכר ',amount:1000,day:1}]},transactions:[],localISO:()=>key+'-01',saveData:()=>{saves++;},refreshAll:()=>{},showUndoToast:()=>{},esc:s=>s});
+  const ctx=functions(['checkRecurringIncome'],{daysInMonth:()=>31,currentYear:now.getFullYear(),currentMonth:now.getMonth(),mk:()=>key,_modeKey:k=>k,userSettings:{incomeSources:[{name:'שכר',amount:1000,day:1},{name:' שכר ',amount:1000,day:1}]},transactions:[],localISO:()=>key+'-01',saveData:()=>{saves++;},refreshAll:()=>{},showUndoToast:()=>{},esc:s=>s});
   ctx.checkRecurringIncome();assert.equal(ctx.transactions.length,1);assert.equal(saves,1);
   saves=0;ctx.transactions=[{id:1,type:'income',desc:' שכר ',amount:1000,date:key+'-01'}];ctx.localStorage=storage();
   ctx.checkRecurringIncome();assert.equal(ctx.transactions.length,1);assert.equal(saves,0);
@@ -1623,7 +1623,7 @@ test('deleting a fund unlinks its goals and can be undone',()=>{
 
 test('a fund from the sheet keeps its fields and stamps the value date',async()=>{
   const ctx=functions(['editFund'],{fixedExpenses:[],goals:[],transactions:[],FUND_KINDS:{standing:'הוראת קבע לחסכון',trading:'תיק מסחר',hishtalmut:'קרן השתלמות',gemel:'קופת גמל',other:'אחר'},
-    promptSheet:async()=>['','gemel','800','','5000','5600'],_curMonthKey:()=> '2026-11',_fxPushMonth:()=>{},_fxTxId:(m,c)=>'fx|'+m+'|'+c,saveData:()=>{},renderTxPage:()=>{},renderGoals:()=>{},showToast:()=>{}});
+    localISO:()=>'2026-11-30',promptSheet:async()=>['','gemel','800','','5000','5600'],_curMonthKey:()=> '2026-11',_fxPushMonth:()=>{},_fxTxId:(m,c)=>'fx|'+m+'|'+c,saveData:()=>{},renderTxPage:()=>{},renderGoals:()=>{},showToast:()=>{}});
   await ctx.editFund(null);
   const r=ctx.fixedExpenses[0];
   assert.equal(r.id,'קופת גמל');assert.equal(r.savings,true);assert.equal(r.fromSalary,true);assert.equal(r.amount,800);assert.equal(r.opening,5000);assert.equal(r.value,5600);assert.equal(r.since,'2026-11');assert.match(r.valueDate,/^\d{4}-\d{2}-\d{2}$/);
@@ -1881,4 +1881,47 @@ test('adding an interest rate does not rewrite the months already paid',()=>{
   const ctx=planCtx('2027-03');
   const patch=ctx._loanMoneyPatch({monthly:1000,remaining:20000,asOf:'2026-11-10'},1000,16000,12);
   assert.equal(patch.remaining,16000);assert.equal(patch.asOf,'2027-03-05');
+});
+
+test('fixed expense names with quote marks keep their id and linked transaction',()=>{
+  const ctx=functions(['_sanitizeIds']);
+  const bundle={fixed_expenses:[{id:"ג'ים"},{id:'מע"מ'}],transactions:[{id:"fx|2026-12|ג'ים",amount:1,date:'2026-12-01'}],goals:[{id:"<img>"}]};
+  ctx._sanitizeIds(bundle);
+  assert.deepEqual(bundle.fixed_expenses.map(r=>r.id),["ג'ים",'מע"מ']);assert.equal(bundle.transactions[0].id,"fx|2026-12|ג'ים");assert.equal(typeof bundle.goals[0].id,'number');
+});
+test('automatic restore outranks cloud deletions and removes items added since',async()=>{
+  const snapshot={ts:Date.now(),data:{budget_tx:'[{"id":"back","u":1}]'}};
+  const ctx=autoRestoreContext(snapshot,storage({budget_autobackup:JSON.stringify(snapshot),budget_tx:'[{"id":"later"}]',budget_sync_meta:JSON.stringify({del:{tx:{back:5}},bu:{}})}));
+  await ctx.window.restoreAutoBackup();
+  const meta=JSON.parse(ctx.localStorage.getItem('budget_sync_meta'));
+  assert.equal(meta.del.tx.back,undefined);assert.ok(meta.del.tx.later>0);
+  assert.ok(JSON.parse(ctx.localStorage.getItem('budget_tx'))[0].u>5);assert.equal(ctx.localStorage.getItem('budget_sync_pending'),'1');
+});
+test('reset empties the cloud row with tombstones and leaves advisor data alone',async()=>{
+  let written;
+  const row={updated_at:'2026-11-01T00:00:00Z',transactions:[{id:'t1'}],budgets:{Food:5},assets:[{id:'a'}]};
+  const ctx=functions(['_wipeCloudBudget','_mergeMeta','_emptyMeta'],{_cloudUser:{id:'u'},_activeMode:'personal',_cloudSaveTimer:null,clearTimeout:()=>{},_syncMeta:null,_missingCols:new Set(),_saveSettingsBase:()=>{},
+    _sb:{from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:row})})})})},_writeBudgetVersion:async payload=>{written=payload;return {};}});
+  assert.equal(await ctx._wipeCloudBudget(),true);
+  assert.equal(written.transactions.length,0);assert.ok(written.sync_meta.del.tx.t1);assert.ok(written.sync_meta.del.budgets.Food);assert.equal('assets' in written,false);
+});
+test('a failed household lookup never falls back to the member own row',async()=>{
+  const answer={data:null,error:{message:'offline'}};
+  const make=values=>functions(['_loadHousehold','_getDataUserId'],{localStorage:storage(values),_cloudUser:{id:'me'},_householdOwner:null,_householdFor:null,_cloudHousehold:null,_sb:{from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>answer})})})}});
+  const unknown=make({});await unknown._loadHousehold();assert.equal(unknown._getDataUserId(),undefined);
+  const cached=make({household_owner_cache:JSON.stringify({uid:'me',owner:'partner'})});await cached._loadHousehold();assert.equal(cached._getDataUserId(),'partner');
+});
+
+test('two devices copying the same recurring row get the same id, which stays short',()=>{
+  const ctx=functions(['_recurId','_sanitizeIds']);
+  let t={id:1759000000000.123};
+  for(const month of ['2026-12','2027-01','2027-02'])t={id:ctx._recurId(month,t)};
+  assert.equal(t.id,'rc|2027-02|1759000000000.123');
+  const bundle={transactions:[{...t,amount:1,date:'2027-02-01'}]};ctx._sanitizeIds(bundle);assert.equal(bundle.transactions[0].id,t.id);
+});
+test('income owned by a source with a day, or removed from the plan, is not copied forward',()=>{
+  const ctx=functions(['_ownedByIncomeSource'],{userSettings:{incomeSources:[{name:'Salary',day:'10'},{name:'Rent'}],incomeHistory:{'2026-11':[{name:'Old job'}]}}});
+  const owned=desc=>ctx._ownedByIncomeSource({type:'income',desc});
+  assert.equal(owned('Salary'),true);assert.equal(owned('Old job'),true);assert.equal(owned('Rent'),false);assert.equal(owned('Gift'),false);
+  assert.equal(ctx._ownedByIncomeSource({type:'expense',desc:'Salary'}),false);
 });

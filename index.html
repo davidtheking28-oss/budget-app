@@ -4229,6 +4229,14 @@ function closeAllSwipes(){
 function showFabHint(){const h=document.getElementById('fabHint');if(h){h.style.display='block';setTimeout(()=>{h.style.display='none';},6000);}}
 function hideFabHint(){const h=document.getElementById('fabHint');if(h)h.style.display='none';localStorage.setItem('budget_fab_hinted','1');}
 function triggerFabHint(){if(!localStorage.getItem('budget_fab_hinted')){localStorage.setItem('budget_fab_hinted','1');setTimeout(()=>{const f=document.getElementById('fab');if(f){f.classList.add('pulse');f.addEventListener('animationend',()=>f.classList.remove('pulse'),{once:true});}},1200);}}
+function _recurId(monthKey,t){return 'rc|'+monthKey+'|'+String(t.id).replace(/^(rc\|\d{4}-\d{2}\|)+/,'');}
+function _ownedByIncomeSource(t){
+  if(t.type!=='income')return false;
+  const name=(t.desc||'').trim().toLowerCase(),same=s=>(s?.name||'').trim().toLowerCase()===name;
+  const current=(userSettings.incomeSources||[]).filter(same);
+  if(current.length)return current.some(s=>s.day);
+  return Object.values(userSettings.incomeHistory||{}).some(list=>(list||[]).some(same));
+}
 function checkRecurring(){
   const alertEl=document.getElementById('recurringAlert');
   const now=new Date();
@@ -4238,7 +4246,7 @@ function checkRecurring(){
   for(let i=1;i<=3&&!recs.length;i++){let lm=now.getMonth()-i,ly=now.getFullYear();while(lm<0){lm+=12;ly--;}recs=transactions.filter(t=>t.recurring&&(t.date||'').startsWith(mk(ly,lm)));}
   const already=new Set(transactions.filter(t=>(t.date||'').startsWith(monthKey)).map(t=>(t.desc||'')+'|'+t.cat));
   let _dismissed=new Set();try{_dismissed=new Set(JSON.parse(localStorage.getItem(_modeKey('budget_dismissed_rec_'+monthKey))||'[]'));}catch(e){}
-  const pending=recs.filter(t=>!already.has(t.desc+'|'+t.cat)&&!_dismissed.has(t.desc+'|'+t.cat));
+  const pending=recs.filter(t=>!_ownedByIncomeSource(t)&&!already.has(t.desc+'|'+t.cat)&&!_dismissed.has(t.desc+'|'+t.cat));
   alertEl.classList.remove('show');
   const storKey=_modeKey('budget_ra_'+monthKey);
   if(!pending.length){localStorage.setItem(storKey,'1');return;}
@@ -4255,7 +4263,7 @@ function checkRecurring(){
   pending.forEach(t=>{
     const origDay=+String(t.date||'').slice(8,10)||now.getDate();
     const date=monthKey+'-'+String(Math.min(origDay,dim)).padStart(2,'0');
-    const newTx={id:Date.now()+Math.random(),type:t.type,cat:t.cat,desc:t.desc,amount:t.amount,date,recurring:true,fixed:isFixed(t)};
+    const newTx={id:_recurId(monthKey,t),type:t.type,cat:t.cat,desc:t.desc,amount:t.amount,date,recurring:true,fixed:isFixed(t)};
     addedIds.push(newTx.id);
     transactions.unshift(newTx);
   });
@@ -4277,7 +4285,7 @@ function addAllRecurring(){
   (alertEl._pending||[]).forEach(t=>{
     const origDay=+String(t.date||'').slice(8,10)||now.getDate();
     const date=monthKey+'-'+String(Math.min(origDay,dim)).padStart(2,'0');
-    transactions.unshift({id:Date.now()+Math.random(),type:t.type,cat:t.cat,desc:t.desc,amount:t.amount,date,recurring:true,fixed:isFixed(t)});
+    transactions.unshift({id:_recurId(monthKey,t),type:t.type,cat:t.cat,desc:t.desc,amount:t.amount,date,recurring:true,fixed:isFixed(t)});
   });
   _recurRefused.delete(monthKey);
   localStorage.setItem(_modeKey('budget_ra_'+monthKey),'1');
@@ -4289,7 +4297,7 @@ function checkRecurringIncome(){
   const monthKey=mk(now.getFullYear(),now.getMonth());
   if(mk(currentYear,currentMonth)!==monthKey)return;
   const todayDay=now.getDate();
-  const sources=(userSettings.incomeSources||[]).filter(s=>s.name&&s.amount&&s.day&&todayDay>=parseInt(s.day));
+  const sources=(userSettings.incomeSources||[]).filter(s=>s.name&&s.amount&&s.day&&todayDay>=Math.min(parseInt(s.day),daysInMonth(now.getFullYear(),now.getMonth())));
   if(!sources.length)return;
   const thisMonthIncomeNames=new Set(transactions.filter(t=>t.type==='income'&&(t.date||'').startsWith(monthKey)).map(t=>(t.desc||'').trim().toLowerCase()));
   const pending=sources.filter(s=>{
@@ -4305,7 +4313,7 @@ function checkRecurringIncome(){
   const addedIds=[];
   const dateStr=localISO(now);
   pending.forEach(s=>{
-    const tx={id:Date.now()+Math.random(),type:'income',cat:'הכנסה',desc:s.name,amount:parseFloat(s.amount),date:dateStr,recurring:true};
+    const tx={id:'ri|'+monthKey+'|'+userSettings.incomeSources.indexOf(s),type:'income',cat:'הכנסה',desc:s.name,amount:parseFloat(s.amount),date:dateStr,recurring:true};
     addedIds.push(tx.id);transactions.unshift(tx);
   });
   saveData();refreshAll();
@@ -4815,7 +4823,7 @@ async function editFund(id){
   r.fromSalary=v[3]?v[3]==='salary':(v[1]==='hishtalmut'||v[1]==='gemel');
   r.opening=parseFloat(v[4])||0;
   const val=v[5]===''?null:parseFloat(v[5]);
-  if(val!==(r.value??null)){r.value=val;r.valueDate=new Date().toISOString().slice(0,10);}
+  if(val!==(r.value??null)){r.value=val;r.valueDate=localISO();}
   _fxPushMonth(r.id);
   saveData();renderTxPage();renderGoals();
   showToast(id==null?'✓ נוסף':'✓ נשמר');
@@ -4846,8 +4854,9 @@ let _cloudUser = null;
 let _cloudSaveTimer = null;
 let _householdOwner = null;
 let _cloudHousehold = null;
+let _householdFor = null;
 let _realtimeChannel = null;
-function _getDataUserId(){ return _householdOwner || _cloudUser?.id; }
+function _getDataUserId(){ return _cloudUser&&_householdFor===_cloudUser.id ? _householdOwner||_cloudUser.id : undefined; }
 // ── Advisor desktop gate ─────────────────────────────────────────
 let _isAdvisor = false;
 async function _loadAdvisorStatus(){
@@ -5009,7 +5018,8 @@ function _sanitizeIds(m){
       if(!r||typeof r!=='object'||Array.isArray(r)||(k==='transactions'&&((r.date!==undefined&&typeof r.date!=='string')||(r.amount!==undefined&&!Number.isFinite(Number(r.amount))))))m[k].splice(i,1);
     }
     m[k].forEach(r=>{
-      const ok=typeof r.id==='number'?Number.isFinite(r.id):(typeof r.id==='string'&&/^[\p{L}\p{N} _.|:,+()״׳\/-]{1,80}$/u.test(r.id));
+      const named=typeof r.id==='string'&&(k==='fixed_expenses'||(k==='transactions'&&r.id.startsWith('fx|')))&&/^[^\p{Cc}]{1,200}$/u.test(r.id);
+      const ok=typeof r.id==='number'?Number.isFinite(r.id):(named||typeof r.id==='string'&&/^[\p{L}\p{N} _.|:,+()״׳\/-]{1,80}$/u.test(r.id));
       if(!ok)r.id=Date.now()+Math.random();
     });
   });
@@ -5117,8 +5127,10 @@ async function _writeBudgetVersion(payload,previous){
 }
 async function _doCloudSave(){
   if(!_cloudUser||!_sb||!_localAccountReady||localStorage.getItem('budget_local_owner')!==_cloudUser.id) return;
+  if(!_getDataUserId())await _loadHousehold();
   if(_cloudSaveInFlight){_syncPending=true;_cloudSaveQueued=true;return;}
-  const uid=_getDataUserId();if(!uid)return;
+  const uid=_getDataUserId();
+  if(!uid){_setSyncState('error');clearTimeout(_syncRetryTimer);_syncRetryTimer=setTimeout(()=>{if(_syncPending)_doCloudSave();},30000);return;}
   const account=_cloudUser.id,mode=_activeMode;
   _cloudSaveInFlight=true;
   _setSyncState('syncing');
@@ -5197,7 +5209,8 @@ async function _doCloudSave(){
 }
 async function _loadFromCloud(silent){
   if(!_cloudUser||!_sb||!_localAccountReady||localStorage.getItem('budget_local_owner')!==_cloudUser.id) return;
-  const uid=_getDataUserId();if(!uid)return;
+  if(!_getDataUserId())await _loadHousehold();
+  const uid=_getDataUserId();if(!uid){_setSyncState('error');_decideOnboarding();return;}
   const account=_cloudUser.id,mode=_activeMode;
   try{
     const {data,error}=await _sb.from('budget_data').select('*').eq('user_id',uid).maybeSingle();
@@ -5442,13 +5455,22 @@ function renderCloudSection(){
 }
 async function _loadHousehold(){
   if(!_cloudUser||!_sb)return;
+  const uid=_cloudUser.id;
   // האם אני חבר בhousehold של מישהו?
-  const {data:asMember}=await _sb.from('households').select('owner_id,invite_code,member_email').eq('member_id',_cloudUser.id).maybeSingle();
-  if(asMember){_householdOwner=asMember.owner_id;_cloudHousehold={role:'member',...asMember};return;}
+  const member=await _sb.from('households').select('owner_id,invite_code,member_email').eq('member_id',uid).maybeSingle();
   // האם אני בעלים של household?
-  const {data:asOwner}=await _sb.from('households').select('*').eq('owner_id',_cloudUser.id).maybeSingle();
-  _householdOwner=null;
-  _cloudHousehold=asOwner?{role:'owner',...asOwner}:null;
+  const owned=member.error||member.data?null:await _sb.from('households').select('*').eq('owner_id',uid).maybeSingle();
+  if(_cloudUser?.id!==uid)return;
+  if(member.error||owned?.error){
+    let cached=null;
+    try{cached=JSON.parse(localStorage.getItem('household_owner_cache'));}catch(e){}
+    if(cached?.uid===uid){_householdOwner=cached.owner;_householdFor=uid;}
+    return;
+  }
+  _householdOwner=member.data?member.data.owner_id:null;
+  _cloudHousehold=member.data?{role:'member',...member.data}:owned.data?{role:'owner',...owned.data}:null;
+  _householdFor=uid;
+  try{localStorage.setItem('household_owner_cache',JSON.stringify({uid,owner:_householdOwner}));}catch(e){}
 }
 async function createHousehold(){
   if(!_cloudUser||!_sb)return;
@@ -5488,6 +5510,7 @@ async function leaveHousehold(){
   }
   _cloudHousehold=null;
   _householdOwner=null;
+  try{localStorage.removeItem('household_owner_cache');}catch(e){}
   if(_realtimeChannel){_sb.removeChannel(_realtimeChannel);_realtimeChannel=null;}
   renderCloudSection();
   showToast('✓ עזבת את התקציב המשפחתי');
@@ -6992,16 +7015,46 @@ async function deleteAccount(){
   }
 }
 
+async function _wipeCloudBudget(){
+  const uid=_cloudUser.id,isBiz=_activeMode!=='personal';
+  clearTimeout(_cloudSaveTimer);
+  const lists=[['transactions','tx'],['goals','goals'],['subscriptions','subs'],['loans','loans'],['payments','payments'],['fixed_expenses','fixed'],['insurances','insurances']];
+  for(let attempt=0;attempt<3;attempt++){
+    const {data:row,error}=await _sb.from('budget_data').select('*').eq('user_id',uid).maybeSingle();
+    if(error)return false;
+    if(!row)return true;
+    const bundle=(isBiz?row.business:row)||{};
+    const meta=_mergeMeta(_syncMeta,bundle.sync_meta),now=Date.now(),empty={budgets:{},settings:{name:'',savingsGoal:0},sync_meta:meta};
+    for(const [column,name] of lists){
+      (bundle[column]||[]).forEach(item=>{if(item?.id!=null)meta.del[name][String(item.id)]=now;});
+      empty[column]=[];
+    }
+    Object.keys(bundle.budgets||{}).forEach(cat=>{meta.del.budgets[cat]=now;meta.bu[cat]=now;});
+    const payload={user_id:uid,updated_at:new Date(Math.max(now,(Date.parse(row.updated_at)||0)+1)).toISOString(),updated_by:uid};
+    if(isBiz)payload.business={...bundle,...empty};
+    else{Object.assign(payload,empty);_missingCols.forEach(c=>delete payload[c]);}
+    const written=await _writeBudgetVersion(payload,row);
+    if(written.conflict)continue;
+    if(written.error)return false;
+    _syncMeta=meta;
+    _saveSettingsBase(empty.settings);
+    return true;
+  }
+  return false;
+}
 async function resetAllData(){
-  if(!(await confirmSheet({icon:'🗑️',title:'איפוס כל הנתונים',message:'למחוק את כל הנתונים לצמיתות? אין דרך חזרה.',confirmText:'מחק הכל',danger:true}))) return;
-  if(_cloudUser&&_sb&&!_householdOwner){
-    try{await _sb.from('budget_data').delete().eq('user_id',_cloudUser.id);}catch(e){}
+  const cloud=_cloudUser&&_sb;
+  if(cloud&&!_getDataUserId())await _loadHousehold();
+  if(cloud&&_getDataUserId()!==_cloudUser.id){showToast(_householdOwner?'בתקציב משפחתי משותף אי אפשר לאפס. בטל קודם את השיתוף':'❌ אין חיבור. האיפוס לא בוצע');return;}
+  if(!(await confirmSheet({icon:'🗑️',title:'איפוס כל הנתונים',message:'למחוק את כל ההוצאות, ההכנסות, התקציבים והיעדים? נכסים שהיועץ הזין יישארו.',confirmText:'מחק הכל',danger:true}))) return;
+  if(cloud){
+    let wiped=false;
+    try{wiped=await _wipeCloudBudget();}catch(e){}
+    if(!wiped){showToast('❌ האיפוס לא בוצע. בדוק חיבור ונסה שוב');return;}
   }
   transactions=[]; goals=[]; subscriptions=[]; budgets={}; loans=[]; payments=[]; fixedExpenses=[]; insurances=[];
   userSettings={name:'',savingsGoal:0};
-  _syncMeta=_emptyMeta();
-  _rebuildShadow();
-  localStorage.removeItem(_modeKey('budget_sync_meta'));
+  if(!cloud){_syncMeta=_emptyMeta();_rebuildShadow();}
   saveData(); saveSettingsData();
   localStorage.removeItem('budget_onboarded');
   location.reload();
@@ -9369,7 +9422,7 @@ function renderMonthReview(){
   const pm=lm===0?11:lm-1, py=lm===0?ly-1:ly;
   const pExpArr=getMonthTx(py,pm).filter(t=>t.type==='expense');
   const pTot=pExpArr.reduce((s,t)=>s+t.amount,0);
-  const inc=getMonthlyIncome();
+  const inc=monthlyIncomeFor(ly,lm);
   const rate=inc>0?Math.round((inc-lTot)/inc*100):null;
   const sum=a=>{const m={};a.forEach(t=>m[t.cat]=(m[t.cat]||0)+t.amount);return m;};
   const cur=sum(lExp),prev=sum(pExpArr);
@@ -10841,13 +10894,13 @@ function autoCarryRecurring(){
     var _dismissed=new Set();try{_dismissed=new Set(JSON.parse(localStorage.getItem(_modeKey('budget_dismissed_rec_'+thisKey))||'[]'));}catch(e){}
     var _refused=!!localStorage.getItem(_modeKey('budget_ra_refused_'+thisKey));
     if(_refused) return 0;
-    var pending=recs.filter(function(t){ return !already[t.desc+"|"+t.cat]&&!_dismissed.has(t.desc+"|"+t.cat); });
+    var pending=recs.filter(function(t){ return !_ownedByIncomeSource(t)&&!already[t.desc+"|"+t.cat]&&!_dismissed.has(t.desc+"|"+t.cat); });
     if(!pending.length) return 0;
     var dim=daysInMonth(now.getFullYear(),now.getMonth());
     pending.forEach(function(t){
       var od=parseInt(String(t.date||"").slice(8,10),10)||now.getDate();
       var date=thisKey+"-"+String(Math.min(od,dim)).padStart(2,"0");
-      transactions.unshift({id:Date.now()+Math.random(),type:t.type,cat:t.cat,desc:t.desc,amount:t.amount,date:date,recurring:true,fixed:(typeof isFixed==="function"?isFixed(t):true)});
+      transactions.unshift({id:_recurId(thisKey,t),type:t.type,cat:t.cat,desc:t.desc,amount:t.amount,date:date,recurring:true,fixed:(typeof isFixed==="function"?isFixed(t):true)});
     });
     saveData();
     if(typeof refreshAll==="function") refreshAll();
@@ -10855,6 +10908,20 @@ function autoCarryRecurring(){
   }catch(e){ _DEBUG&&console.warn("autoCarryRecurring",e); return 0; }
 }
 setTimeout(autoCarryRecurring,500);
+let _liveMonth=mk(new Date().getFullYear(),new Date().getMonth());
+function _followMonth(){
+  const now=new Date(),key=mk(now.getFullYear(),now.getMonth());
+  if(key===_liveMonth)return;
+  const watching=mk(currentYear,currentMonth)===_liveMonth;
+  _liveMonth=key;
+  if(!watching)return;
+  currentYear=now.getFullYear();currentMonth=now.getMonth();
+  _syncCurrentIncome();_syncPlan();
+  autoCarryRecurring();
+  refreshAll();
+}
+setInterval(_followMonth,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)_followMonth();});
 </script>
 <script>
 /* keep the floating month selector pinned just under the sticky header */
@@ -11302,14 +11369,34 @@ setTimeout(autoCarryRecurring,500);
     const d=new Date(s.ts);
     const msg='לשחזר מהגיבוי האוטומטי מ-'+d.toLocaleDateString('he-IL')+'? הנתונים הנוכחיים יוחלפו.';
     if(!(await confirmSheet({icon:'♻️',title:'שחזור גיבוי אוטומטי',message:msg,confirmText:'שחזר',danger:true})))return;
-    const keys=BK_KEYS.concat(['budget_sync_meta','budget_sync_meta_business']);
+    const keys=BK_KEYS.concat(['budget_sync_meta','budget_sync_meta_business','budget_settings_ts','budget_settings_ts_business','budget_sync_pending','budget_sync_pending_business']);
     const before=new Map(keys.map(key=>[key,localStorage.getItem(key)]));
     try{
       for(const key of BK_KEYS){
         if(s.data[key]===undefined)localStorage.removeItem(key);
         else localStorage.setItem(key,s.data[key]);
       }
-      localStorage.removeItem('budget_sync_meta');localStorage.removeItem('budget_sync_meta_business');
+      const now=Date.now();
+      const read=(raw,fallback)=>{try{return JSON.parse(raw)||fallback;}catch(e){return fallback;}};
+      for(const suffix of ['','_business']){
+        if(!BK_KEYS.some(key=>key.endsWith('_business')===!!suffix&&s.data[key]!==undefined))continue;
+        const metaKey='budget_sync_meta'+suffix,old=read(before.get(metaKey),{});
+        const meta={del:{...old.del},bu:{...old.bu}};
+        for(const [key,name] of [['budget_tx','tx'],['budget_goals','goals'],['budget_subs','subs'],['budget_loans','loans'],['budget_payments','payments'],['budget_fixed','fixed'],['budget_insurances','insurances']]){
+          const restored=read(s.data[key+suffix],[]),current=read(before.get(key+suffix),[]),del={...meta.del[name]};
+          if(Array.isArray(current))current.forEach(item=>{if(item?.id!=null)del[String(item.id)]=now;});
+          restored.forEach(item=>delete del[String(item.id)]);
+          meta.del[name]=del;
+          if(s.data[key+suffix]!==undefined)localStorage.setItem(key+suffix,JSON.stringify(restored.map(item=>({...item,u:now}))));
+        }
+        const budgetsNow=read(s.data['budget_limits'+suffix],{}),del={...meta.del.budgets};
+        for(const cat of Object.keys(read(before.get('budget_limits'+suffix),{}))){del[cat]=now;meta.bu[cat]=now;}
+        for(const cat of Object.keys(budgetsNow)){delete del[cat];meta.bu[cat]=now;}
+        meta.del.budgets=del;
+        localStorage.setItem(metaKey,JSON.stringify(meta));
+        localStorage.setItem('budget_settings_ts'+suffix,String(now));
+        localStorage.setItem('budget_sync_pending'+suffix,'1');
+      }
     }catch(e){
       let rolledBack=true;
       for(const [key,value] of before){
