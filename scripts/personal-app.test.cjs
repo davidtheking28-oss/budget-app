@@ -1979,24 +1979,6 @@ test('an empty loan payment is derived from balance, rate and months',()=>{
   assert.equal(ctx._loanPayment(1200,0,12),100);assert.equal(ctx._loanPayment(100000,6,60),1933.29);assert.equal(ctx._loanPayment(1000,0,0),0);
 });
 
-function csvContext(existing=[]){
-  const ctx=vm.createContext({window:{},transactions:existing});
-  const start=html.indexOf('window.parseStatementCsv=function'),end=html.indexOf('window.importBankCSV=function',start);
-  vm.runInContext(html.slice(start,end),ctx);Object.assign(ctx,ctx.window);return ctx;
-}
-test('card export with title rows: purchases stay expenses, refunds are money back, installments use the charge date',()=>{
-  const ctx=csvContext();
-  const rows=ctx.parseStatementCsv('פירוט עסקאות\nכרטיס 1234\nתאריך עסקה,שם בית העסק,סכום העסקה,סכום החיוב,תאריך חיוב,הערות\n03/11/2026,סופר,250,250,10/12/2026,\n04/11/2026,זארה,-200,-200,10/12/2026,\n12/03/2026,חשמל בית,3600,300,10/12/2026,תשלום 9 מתוך 12');
-  assert.deepEqual(Array.from(rows,r=>[r.date,r.type,r.amount]),[['2026-11-03','expense',250],['2026-11-04','income',200],['2026-12-10','expense',300]]);
-});
-test('bank export: debit and credit columns, tabs and iso dates, card total flagged but not card fees',()=>{
-  const ctx=csvContext([{date:'2026-11-03',desc:'ארנונה',amount:450}]);
-  const rows=ctx.parseStatementCsv('תאריך\tתיאור\tאסמכתא\tחובה\tזכות\n2026-11-03\tארנונה\t99123\t450\t\n2026-11-03\tארנונה\t99124\t450\t\n2026-11-10\tמקס איט פיננסים\t1\t900\t');
-  assert.deepEqual(Array.from(rows,r=>[r.date,r.amount]),[['2026-11-03',450],['2026-11-03',450],['2026-11-10',900]]);
-  assert.equal(ctx.newStatementRows(rows).length,2);
-  assert.equal(ctx.isCardTotalRow(rows[2]),true);assert.equal(ctx.isCardTotalRow({type:'expense',desc:'דמי כרטיס אשראי'}),false);
-});
-
 test('a salary imported under the bank name is not counted again',()=>{
   const ctx=functions(['_pendingIncomeSources']);
   const sources=[{name:'משכורת',amount:'12000',day:'10'},{name:'קצבה',amount:'200',day:'20'}];
@@ -2004,11 +1986,4 @@ test('a salary imported under the bank name is not counted again',()=>{
   assert.deepEqual(pending([{desc:'משכורת חברת אלפא',amount:12150,date:'2026-12-09'}]),['קצבה']);
   assert.deepEqual(pending([{desc:'מתנה',amount:12000,date:'2026-12-25'}]),['משכורת','קצבה']);
   assert.deepEqual(pending([{desc:'בונוס',amount:3000,date:'2026-12-10'}]),['משכורת','קצבה']);
-});
-
-test('an imported salary that was already posted automatically is offered for skipping, once',()=>{
-  const ctx=csvContext([{id:'ri|2026-12|0',type:'income',desc:'משכורת',amount:12000,date:'2026-12-10',recurring:true}]);
-  const row=(desc,amount,date)=>({type:'income',desc,amount,date});
-  const rows=[row('משכורת חברת אלפא',12100,'2026-12-09'),row('העברה',12000,'2026-12-11'),row('מתנה',500,'2026-12-10')];
-  assert.deepEqual(Array.from(ctx.recordedIncomeMatches(rows),r=>r.desc),['משכורת חברת אלפא']);
 });
