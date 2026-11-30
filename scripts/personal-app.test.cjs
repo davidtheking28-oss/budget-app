@@ -1044,7 +1044,7 @@ test('income summaries match names with surrounding spaces without counting the 
 });
 test('automatic income posting recognizes normalized names and never posts duplicate source names twice',()=>{
   const now=new Date();const key=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');let saves=0;
-  const ctx=functions(['checkRecurringIncome'],{daysInMonth:()=>31,currentYear:now.getFullYear(),currentMonth:now.getMonth(),mk:()=>key,_modeKey:k=>k,userSettings:{incomeSources:[{name:'שכר',amount:1000,day:1},{name:' שכר ',amount:1000,day:1}]},transactions:[],localISO:()=>key+'-01',saveData:()=>{saves++;},refreshAll:()=>{},showUndoToast:()=>{},esc:s=>s});
+  const ctx=functions(['_pendingIncomeSources','checkRecurringIncome'],{daysInMonth:()=>31,currentYear:now.getFullYear(),currentMonth:now.getMonth(),mk:()=>key,_modeKey:k=>k,userSettings:{incomeSources:[{name:'שכר',amount:1000,day:1},{name:' שכר ',amount:1000,day:1}]},transactions:[],localISO:()=>key+'-01',saveData:()=>{saves++;},refreshAll:()=>{},showUndoToast:()=>{},esc:s=>s});
   ctx.checkRecurringIncome();assert.equal(ctx.transactions.length,1);assert.equal(saves,1);
   saves=0;ctx.transactions=[{id:1,type:'income',desc:' שכר ',amount:1000,date:key+'-01'}];ctx.localStorage=storage();
   ctx.checkRecurringIncome();assert.equal(ctx.transactions.length,1);assert.equal(saves,0);
@@ -1405,7 +1405,7 @@ test('documents no longer lock the app: the upload screen can be closed and logo
 test('actual income is only what was entered; expected income adds sources not entered yet',()=>{
   const now=new Date();const y=now.getFullYear(),m=now.getMonth();
   const sources=[{name:'עבודה',amount:10000,daily:true},{name:'קצבה',amount:300}];let tx=[];
-  const income=functions(['monthlyIncomeFor','expectedIncomeFor'],{getMonthTx:()=>tx,_incomeSourcesFor:()=>sources});
+  const income=functions(['monthlyIncomeFor','_pendingIncomeSources','expectedIncomeFor'],{getMonthTx:()=>tx,_incomeSourcesFor:()=>sources});
   assert.equal(income.monthlyIncomeFor(y,m),0);
   assert.equal(income.expectedIncomeFor(y,m),10300);
   tx=[{type:'income',desc:'עבודה',amount:500}];
@@ -1995,4 +1995,13 @@ test('bank export: debit and credit columns, tabs and iso dates, card total flag
   assert.deepEqual(Array.from(rows,r=>[r.date,r.amount]),[['2026-11-03',450],['2026-11-03',450],['2026-11-10',900]]);
   assert.equal(ctx.newStatementRows(rows).length,2);
   assert.equal(ctx.isCardTotalRow(rows[2]),true);assert.equal(ctx.isCardTotalRow({type:'expense',desc:'דמי כרטיס אשראי'}),false);
+});
+
+test('a salary imported under the bank name is not counted again',()=>{
+  const ctx=functions(['_pendingIncomeSources']);
+  const sources=[{name:'משכורת',amount:'12000',day:'10'},{name:'קצבה',amount:'200',day:'20'}];
+  const pending=(incomes)=>Array.from(ctx._pendingIncomeSources(sources,incomes),s=>s.name);
+  assert.deepEqual(pending([{desc:'משכורת חברת אלפא',amount:12150,date:'2026-12-09'}]),['קצבה']);
+  assert.deepEqual(pending([{desc:'מתנה',amount:12000,date:'2026-12-25'}]),['משכורת','קצבה']);
+  assert.deepEqual(pending([{desc:'בונוס',amount:3000,date:'2026-12-10'}]),['משכורת','קצבה']);
 });

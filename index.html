@@ -4307,8 +4307,9 @@ function checkRecurringIncome(){
   const todayDay=now.getDate();
   const sources=(userSettings.incomeSources||[]).filter(s=>s.name&&s.amount&&s.day&&todayDay>=Math.min(parseInt(s.day),daysInMonth(now.getFullYear(),now.getMonth())));
   if(!sources.length)return;
-  const thisMonthIncomeNames=new Set(transactions.filter(t=>t.type==='income'&&(t.date||'').startsWith(monthKey)).map(t=>(t.desc||'').trim().toLowerCase()));
-  const pending=sources.filter(s=>{
+  const received=transactions.filter(t=>t.type==='income'&&(t.date||'').startsWith(monthKey));
+  const thisMonthIncomeNames=new Set(received.map(t=>(t.desc||'').trim().toLowerCase()));
+  const pending=_pendingIncomeSources(sources,received).filter(s=>{
     const name=(s.name||'').trim().toLowerCase();
     if(thisMonthIncomeNames.has(name))return false;
     thisMonthIncomeNames.add(name);
@@ -6640,9 +6641,19 @@ function saveSettingsData(){if(!_canWriteLocalData())return;_incomeSnap();localS
 function monthlyIncomeFor(y,m){
   return getMonthTx(y,m).filter(t=>t.type==='income').reduce((s,t)=>s+(+t.amount||0),0);
 }
+function _pendingIncomeSources(sources,incomes){
+  const clean=v=>String(v||'').trim().toLowerCase();
+  const free=[...incomes];
+  const take=match=>{const i=free.findIndex(match);if(i<0)return false;free.splice(i,1);return true;};
+  const unnamed=sources.filter(src=>!take(t=>clean(t.desc)===clean(src.name)));
+  return unnamed.filter(src=>{
+    const amount=parseFloat(src.amount)||0,day=parseInt(src.day);
+    return !(amount>0&&day>0&&take(t=>Math.abs(t.amount-amount)<=amount*0.05&&Math.abs(Number(String(t.date).slice(8,10))-day)<=5));
+  });
+}
 function expectedIncomeFor(y,m){
-  const posted=new Set(getMonthTx(y,m).filter(t=>t.type==='income').map(t=>(t.desc||'').trim().toLowerCase()));
-  return monthlyIncomeFor(y,m)+_incomeSourcesFor(y,m).filter(src=>!posted.has((src.name||'').trim().toLowerCase())).reduce((s,src)=>s+(parseFloat(src.amount)||0),0);
+  const incomes=getMonthTx(y,m).filter(t=>t.type==='income');
+  return monthlyIncomeFor(y,m)+_pendingIncomeSources(_incomeSourcesFor(y,m),incomes).reduce((s,src)=>s+(parseFloat(src.amount)||0),0);
 }
 function getMonthlyIncome(){return monthlyIncomeFor(currentYear,currentMonth);}
 
