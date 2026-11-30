@@ -27,3 +27,17 @@ describe('merchant classification', () => {
     expect(read('../../../index.html')).toContain(shared);
   });
 });
+
+describe('merchant votes', () => {
+  it('learns a merchant once two users agree and keeps personal names out', async () => {
+    const { setCrowd, merchantVoteRows } = await import('./categorizeDict.js');
+    const { merchantKey } = await import('./merchants.js');
+    setCrowd([{ merchant: merchantKey('מסעדת הים'), business: false, category: 'תחביבים' }]);
+    expect(categorizeByDictionary('מסעדת הים 12', 'expense', false)).toBe('תחביבים');
+    expect(categorizeByDictionary('מסעדת הים 12', 'expense', true)).toBeNull();
+    setCrowd([]);
+    expect(categorizeByDictionary('מסעדת הים 12', 'expense', false)).toBe('אוכל בחוץ ובילויים');
+    const rows = merchantVoteRows([{ desc: 'שופרסל דיל 123' }, { desc: 'שופרסל דיל 456' }, { desc: 'העברה ליוסי כהן' }, { desc: 'ביט לדנה' }], false, 'שונות');
+    expect(rows.map(r => [r.merchant, r.category])).toEqual([['שופרסל דיל', null]]);
+  });
+});

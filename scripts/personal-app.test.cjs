@@ -1142,7 +1142,7 @@ test('client-requested pending meetings never show the client an approval button
 function applePayContext(rows,over={}) {
   const log=[];
   const query={select(){return query;},eq(){return query;},order(){return query;},limit(){return Promise.resolve({data:rows,error:null});},delete(){return {in(_c,ids){return {eq(){log.push('delete:'+ids.join(','));return Promise.resolve({error:null});}};}};}};
-  const ctx=functions(['pullIncomingExpenses'],{_applePayPulling:false,_aiCatCache:new Map(),_aiCategorizeMerchant:async()=>null,_sb:{from:()=>query},_cloudUser:{id:'u1'},_activeMode:'personal',_localAccountReady:true,document:{hidden:false},navigator:{onLine:true},transactions:[],categorize:d=>d.includes('שופרסל')?'מזון לבית':null,localISO:d=>d.toISOString().slice(0,10),saveData(){log.push('save');},refreshAll(){log.push('refresh');},showToast(m){log.push('toast:'+m);},...over});
+  const ctx=functions(['pullIncomingExpenses'],{_applePayPulling:false,_voteMerchant(d,c){log.push('vote:'+d+':'+c);},_aiCatCache:new Map(),_aiCategorizeMerchant:async()=>null,_sb:{from:()=>query},_cloudUser:{id:'u1'},_activeMode:'personal',_localAccountReady:true,document:{hidden:false},navigator:{onLine:true},transactions:[],categorize:d=>d.includes('שופרסל')?'מזון לבית':null,localISO:d=>d.toISOString().slice(0,10),saveData(){log.push('save');},refreshAll(){log.push('refresh');},showToast(m){log.push('toast:'+m);},...over});
   return {ctx,log};
 }
 
@@ -1152,6 +1152,9 @@ test('apple pay expenses are categorized, saved, and only then removed from the 
   assert.equal(ctx.transactions.length,2);
   assert.equal(ctx.transactions.find(t=>t.srcId==='a1').cat,'מזון לבית');
   assert.equal(ctx.transactions.find(t=>t.srcId==='a2').cat,'שונות');
+  assert.equal(ctx.transactions.find(t=>t.srcId==='a2').needsCat,true);
+  assert.equal(ctx.transactions.find(t=>t.srcId==='a1').needsCat,undefined);
+  assert.ok(log.includes('vote:מקום לא מוכר:null'));
   assert.equal(ctx.transactions.every(t=>t.type==='expense'&&t.amount>0),true);
   assert.ok(log.indexOf('save')>=0&&log.indexOf('save')<log.indexOf('delete:a1,a2'));
 });
@@ -1223,7 +1226,7 @@ test('a client over the upcoming-meeting limit gets a clear message and keeps th
 test('expense classification follows the user rule, then learned choices, then the merchant dictionary',()=>{
   const shared=html.slice(html.indexOf('const MERCHANTS_EXPENSE={'),html.indexOf('let learnedCats'));
   const valid=['מזון לבית','תחביבים','אוכל בחוץ ובילויים','פארם','שונות'];
-  const ctx=vm.createContext({_activeMode:'personal',userSettings:{catRules:[]},learnedCats:{},wizCats:()=>valid});
+  const ctx=vm.createContext({_activeMode:'personal',userSettings:{catRules:[]},learnedCats:{},wizCats:()=>valid,localStorage:{getItem:()=>null,setItem(){}},setTimeout(){},setInterval(){}});
   const source=name=>html.slice(html.indexOf('function '+name+'('),html.indexOf('\n}',html.indexOf('function '+name+'('))+2);
   vm.runInContext(shared+['normDesc','ruleCategory','categorize'].map(source).join('\n'),ctx);
   const run=desc=>ctx.categorize(desc,'expense');
@@ -1235,6 +1238,9 @@ test('expense classification follows the user rule, then learned choices, then t
   assert.equal(run('קפה השכונה 12'),'תחביבים');
   ctx.userSettings.catRules=[{type:'expense',match:'שופרסל',cat:'תחביבים'}];
   assert.equal(run('שופרסל דיל'),'תחביבים');
+  ctx.learnedCats={};ctx.userSettings.catRules=[];
+  vm.runInContext("_crowdCats={'p:קפה הפינה':'תחביבים'}",ctx);
+  assert.equal(run('קפה הפינה 42'),'תחביבים');assert.equal(run('קפה אחר'),'אוכל בחוץ ובילויים');
   assert.ok(!html.includes('window.categorize'));
 });
 test('israeli id check digit',()=>{

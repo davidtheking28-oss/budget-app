@@ -453,3 +453,27 @@
 :global(#mapping-results) .actualChart { height: 220px; margin: 0 auto; }
 :global(#mapping-results) .donut { width: 190px; max-width: 100%; height: 190px; margin: 0 auto; }
 :global(#mapping-results) .donutCenterValue { font-size: var(--text-xl); }
+
+.txCat {
+  flex: 0 0 auto;
+  max-width: 160px;
+  min-height: 32px;
+  background: var(--input-bg);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-xs);
+  color: var(--text2);
+  font-family: inherit;
+  font-size: var(--text-xs);
+  padding: 0 var(--space-2);
+}
+
+.txAmt {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--text);
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.txAmtIncome { color: var(--green); }

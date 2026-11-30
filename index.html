@@ -335,6 +335,7 @@
     .card.fixed-exp .card-amount{color:var(--blue);}
     .tx-tag{display:inline-flex;align-items:center;gap:3px;font-size:0.68rem;font-weight:700;padding:1px 6px;border-radius:6px;white-space:nowrap;flex-shrink:0;}
     .tx-tag.tag-fixed{background:var(--blue-light);color:var(--blue);}
+    .tx-tag.tag-needs{background:var(--yellow-light);color:var(--text);}
     .tx-tag.variable{background:var(--surface2);color:var(--text3);}
     body.dark .tx-tag.variable{background:rgba(255,255,255,0.07);color:var(--text2);}
     .tx-tag.income-fixed{background:var(--green-light);color:var(--green);}
@@ -4112,13 +4113,16 @@ function txFixedLabel(t){
   if(t.fixed===false) return '';
   return t.recurring?'<span class="tx-tag tag-fixed">קבועה</span>':'';
 }
+function _txNeedsLabel(t){
+  return t.needsCat?'<span class="tx-tag tag-needs">לסיווג</span>':'';
+}
 function txHtml(t){
   const icon = catIconSvg(t.cat);
   return '<div class="tx-item" data-txid="'+esc(t.id)+'" tabindex="0" role="button" onclick="editTx('+_jsId(t.id)+')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();editTx('+_jsId(t.id)+');}">'
     +'<div class="tx-icon '+(t.type==='income'?'income-icon':('expense-icon'+(CAT_COLOR[t.cat]?' cat-'+CAT_COLOR[t.cat]:'')))+'">'+icon+'</div>'
     +'<div class="tx-info">'
       +'<div class="tx-desc"><span class="tx-desc-name">'+esc(t.desc)+'</span></div>'
-      +'<div class="tx-meta">'+txFixedLabel(t)+(t.note?'<span style="color:var(--text3);font-size:0.7rem">'+esc(t.note)+'</span>':'')+'</div>'
+      +'<div class="tx-meta">'+_txNeedsLabel(t)+txFixedLabel(t)+(t.note?'<span style="color:var(--text3);font-size:0.7rem">'+esc(t.note)+'</span>':'')+'</div>'
     +'</div>'
     +'<div class="tx-amount '+(t.type==='income'?'income-amt':'expense-amt')+'">'+fmt(t.amount)+'</div>'
     +'<button class="tx-del-btn" onclick="event.stopPropagation();deleteTx('+_jsId(t.id)+')" aria-label="מחק עסקה"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>'
@@ -4134,7 +4138,7 @@ function txSwipeHtml(t){
         +'<div class="tx-icon '+(t.type==='income'?'income-icon':('expense-icon'+(CAT_COLOR[t.cat]?' cat-'+CAT_COLOR[t.cat]:'')))+'">'+icon+'</div>'
         +'<div class="tx-info">'
           +'<div class="tx-desc"><span class="tx-desc-name">'+esc(t.desc)+'</span></div>'
-          +'<div class="tx-meta">'+txFixedLabel(t)+(t.note?'<span style="color:var(--text3);font-size:0.7rem">'+esc(t.note)+'</span>':'')+'</div>'
+          +'<div class="tx-meta">'+_txNeedsLabel(t)+txFixedLabel(t)+(t.note?'<span style="color:var(--text3);font-size:0.7rem">'+esc(t.note)+'</span>':'')+'</div>'
         +'</div>'
         +'<div class="tx-amount '+(t.type==='income'?'income-amt':'expense-amt')+'">'+fmt(t.amount)+'</div>'
       +'</div>'
@@ -4519,7 +4523,7 @@ function toggleExpGroup(key){
 function _expTxCardHtml(t){
   return '<div class="budget-tx-card" data-txid="'+esc(t.id)+'">'
     +'<button type="button" class="budget-tx-top" onclick="event.stopPropagation();editTx('+_jsId(t.id)+')">'
-      +'<div class="budget-tx-desc-wrap"><div class="budget-tx-desc">'+esc(t.desc)+'</div><div class="budget-tx-date">'+heDate(t.date)+'</div></div>'
+      +'<div class="budget-tx-desc-wrap"><div class="budget-tx-desc">'+esc(t.desc)+'</div><div class="budget-tx-date">'+heDate(t.date)+(t.needsCat?' <span class="tx-tag tag-needs">לסיווג</span>':'')+'</div></div>'
       +'<div class="budget-tx-amt">-'+fmt(t.amount)+'</div>'
     +'</button>'
     +'<div class="budget-tx-bottom">'
@@ -4644,7 +4648,8 @@ function renderTxCategorized(byCat){
     [...new Set([...Object.keys(_budgetsFor(vk)),..._spentCats])].filter(c=>_varCats.includes(c)).forEach(cat=>{
       const amount=(byCat[cat]||[]).filter(t=>!t.fx).reduce((s,t)=>s+t.amount,0);
       const key='var:'+cat;
-      const rowHtml=_expRowHtml({key,cat,amount,editable:!locked,
+      const needs=(byCat[cat]||[]).filter(t=>t.needsCat).length;
+      const rowHtml=_expRowHtml({key,cat,amount,editable:!locked,badge:needs?needs+' לסיווג':'',
         onEdit:'editBudgetCat(\''+attrArg(cat)+'\')',
         onDelete:'deleteBudget(\''+attrArg(cat)+'\')',
         body:_expTxListHtml(cat,byCat)});
@@ -6815,26 +6820,29 @@ async function pullIncomingExpenses(){
     const {data,error}=await _sb.from('incoming_expenses').select('id,merchant,amount,occurred_at').eq('user_id',uid).order('created_at',{ascending:true}).limit(100);
     if(error||!Array.isArray(data)||!data.length)return;
     if(_activeMode!==mode||_cloudUser?.id!==uid)return;
-    const ids=[];let added=0,aiCalls=0;
+    const ids=[];let added=0,aiCalls=0,flagged=0;
     for(const row of data){
       ids.push(row.id);
       const amount=Number(row.amount),desc=String(row.merchant||'').replace(/[\u0000-\u001f]/g,' ').trim().slice(0,80);
       if(!Number.isFinite(amount)||amount<=0||amount>100000||!desc)continue;
       if(transactions.some(t=>t.srcId===row.id))continue;
-            let cat=categorize(desc,'expense');
+      const known=categorize(desc,'expense');
+      let cat=known;
       if(!cat&&(_aiCatCache.has(desc)||aiCalls<8)){
         if(!_aiCatCache.has(desc))aiCalls++;
         cat=await _aiCategorizeMerchant(desc);
         if(_activeMode!==mode||_cloudUser?.id!==uid)return;
       }
       cat=cat||'שונות';
+      const needsCat=!known&&cat==='שונות';
+      if(needsCat){flagged++;_voteMerchant(desc,null);}
       const when=new Date(row.occurred_at);
-      transactions.unshift({id:Date.now()+Math.random(),type:'expense',cat,desc,amount,date:localISO(Number.isFinite(when.getTime())?when:new Date()),recurring:false,fixed:false,note:'',srcId:row.id});
+      transactions.unshift({id:Date.now()+Math.random(),type:'expense',cat,desc,amount,date:localISO(Number.isFinite(when.getTime())?when:new Date()),recurring:false,fixed:false,note:'',srcId:row.id,...(needsCat?{needsCat:true}:{})});
       added++;
     }
     if(added)saveData();
     if(ids.length)await _sb.from('incoming_expenses').delete().in('id',ids).eq('user_id',uid);
-    if(added){refreshAll();showToast('✓ נוספו '+added+(added===1?' הוצאה':' הוצאות')+' מ-Apple Pay');if(!_applePayToken&&document.getElementById('page-settings')?.classList.contains('active'))renderApplePaySection();}
+    if(added){refreshAll();showToast('✓ נוספו '+added+(added===1?' הוצאה':' הוצאות')+' מ-Apple Pay'+(flagged?' · '+flagged+' לסיווג':''));if(!_applePayToken&&document.getElementById('page-settings')?.classList.contains('active'))renderApplePaySection();}
   }catch(e){}finally{_applePayPulling=false;}
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){pullIncomingExpenses();_applePayCheckTest();}});
@@ -7217,6 +7225,7 @@ function saveEditTx(){
   const amount = parseFloat(document.getElementById('editTxAmount').value);
   const date   = document.getElementById('editTxDate').value;
   const cat    = document.getElementById('editTxCat').value;
+  const prevDesc=tx.desc,prevCat=tx.cat;
   if(!desc){_showInputError('editTxDesc','כתוב תיאור קצר לעסקה');return;}
   if(!amount||amount<=0){_showInputError('editTxAmount','הזן סכום גדול מאפס');return;}
   if(!date){_showInputError('editTxDate','בחר תאריך לעסקה');return;}
@@ -7228,6 +7237,8 @@ function saveEditTx(){
   tx.fixed     = !!(document.getElementById('editTxFixed')?.checked);
   tx.note      = document.getElementById('editTxNote')?.value.trim()||'';
   learnCat(desc, cat, tx.type, amount); // עדכון ידני = הלמידה הכי חזקה
+  if(tx.srcId&&tx.type==='expense'&&(tx.needsCat||cat!==prevCat))_voteMerchant(prevDesc,cat);
+  delete tx.needsCat;
   saveData();
   refreshAll();
   closeSheet('editTxSheet');
@@ -7512,6 +7523,37 @@ function merchantMatch(entries,desc){
   }
   return best;
 }
+function merchantKey(desc){
+  return merchantNorm(desc).replace(/[0-9]+/g,' ').replace(/\s+/g,' ').trim().slice(0,60);
+}
+function merchantVotable(desc){
+  const key=merchantKey(desc);
+  return key.length>=2&&!/(^| )(העברה|העברת|ביט|bit|paybox|פייבוקס|משיכה|משיכת|הפקדה|שיק|זיכוי|החזר)( |$)/.test(key)?key:'';
+}
+
+let _crowdCats={};
+try{_crowdCats=JSON.parse(localStorage.getItem('budget_crowd_cats')||'{}').map||{};}catch(e){_crowdCats={};}
+async function _loadCrowdCats(){
+  if(!_sb||!_cloudUser||!navigator.onLine)return;
+  try{
+    const saved=JSON.parse(localStorage.getItem('budget_crowd_cats')||'{}');
+    if(saved.ts&&Date.now()-saved.ts<864e5)return;
+  }catch(e){}
+  const {data,error}=await _sb.rpc('merchant_crowd');
+  if(error||!Array.isArray(data))return;
+  const map={};
+  data.forEach(r=>{map[(r.business?'b:':'p:')+r.merchant]=r.category;});
+  _crowdCats=map;
+  try{localStorage.setItem('budget_crowd_cats',JSON.stringify({ts:Date.now(),map}));}catch(e){}
+}
+function _voteMerchant(desc,category){
+  const merchant=merchantVotable(desc);
+  if(!merchant||!_sb||!_cloudUser)return;
+  const row={merchant,business:false,category:category&&category!=='שונות'?category:null,source:'applepay',updated_at:new Date().toISOString()};
+  _sb.from('merchant_votes').upsert(row,{onConflict:'user_id,merchant,business',ignoreDuplicates:!row.category}).then(()=>{},()=>{});
+}
+setTimeout(()=>_loadCrowdCats(),5000);
+setInterval(()=>_loadCrowdCats(),600000);
 const MERCHANT_DICTS={
   expense:merchantDict(MERCHANTS_EXPENSE),
   income:merchantDict(MERCHANTS_INCOME),
@@ -7572,6 +7614,8 @@ function categorize(desc, type){
   const learned=merchantMatch(merchantEntries(Object.entries(learnedCats).filter(([k,c])=>k.length>=3&&valid.includes(c))),desc);
   if(learned)return learned;
   const income=type==='income';
+  const voted=income?null:_crowdCats[(_activeMode==='business'?'b:':'p:')+merchantKey(desc)];
+  if(voted&&valid.includes(voted))return voted;
   const found=merchantMatch(MERCHANT_DICTS[_activeMode==='business'?(income?'businessIncome':'businessExpense'):(income?'income':'expense')],desc);
   if(!found)return null;
   if(valid.includes(found))return found;
@@ -8216,7 +8260,10 @@ function openMoveTxCat(id){
 function moveTxToCat(cat){
   const t=transactions.find(x=>x.id===_moveTxId);
   if(!t)return;
+  if(t.srcId&&(t.needsCat||t.cat!==cat))_voteMerchant(t.desc,cat);
+  delete t.needsCat;
   t.cat=cat;
+  learnCat(t.desc,cat,t.type);
   saveData();
   closeSheet('moveCatSheet');
   showToast('✓ הועבר ל'+cat);

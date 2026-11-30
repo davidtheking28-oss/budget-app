@@ -123,3 +123,10 @@ export function merchantMatch(entries,desc){
   }
   return best;
 }
+export function merchantKey(desc){
+  return merchantNorm(desc).replace(/[0-9]+/g,' ').replace(/\s+/g,' ').trim().slice(0,60);
+}
+export function merchantVotable(desc){
+  const key=merchantKey(desc);
+  return key.length>=2&&!/(^| )(העברה|העברת|ביט|bit|paybox|פייבוקס|משיכה|משיכת|הפקדה|שיק|זיכוי|החזר)( |$)/.test(key)?key:'';
+}

@@ -3,8 +3,8 @@ import { Chart as ChartJS, BarElement, ArcElement, CategoryScale, LinearScale, T
 import { Bar, Doughnut } from 'react-chartjs-2';
 import { useEconomicMapping } from './useEconomicMapping.js';
 import { computeCategoryAverages, computeCashflowSummary, looksLikeCardCharge, dropRepeatedAcrossFiles, excludeCardTotals, computeExpenseTypeBreakdown, computeMappingRows, mortgageMappingAmount } from './mappingMath.js';
-import { categorizeByDictionary } from './categorizeDict.js';
-import { lookupLearnedCategory, syncLearnedFromAccount } from './learnedCategories.js';
+import { categorizeByDictionary, loadCrowd, merchantVoteRows } from './categorizeDict.js';
+import { learnCategory, lookupLearnedCategory, normalizeDescription, syncLearnedFromAccount } from './learnedCategories.js';
 import { resizeImageToJpeg } from './resizeImage.js';
 import { EXPENSE_CATS, INCOME_CATS, chartTheme } from '../categories.js';
 import { useClientBudget, BudgetModeContext } from '../budget/useClientBudget.js';
@@ -34,13 +34,15 @@ const SETS = {
     labelOf,
     income: INCOME_TEMPLATE, savings: SAVINGS_TEMPLATE, fixed: FIXED_TEMPLATE, variable: VARIABLE_TEMPLATE, home: [],
     fixedKeys: FIXED_KEYS, homeKeys: [],
-    incomeAdd: INCOME_ADD_CATS, fixedAdd: FIXED_ADD_CATS, variableAdd: VARIABLE_ADD_CATS
+    incomeAdd: INCOME_ADD_CATS, fixedAdd: FIXED_ADD_CATS, variableAdd: VARIABLE_ADD_CATS,
+    incomeCats: INCOME_CATS, expenseCats: MAPPING_EXPENSE_CATS
   },
   business: {
     labelOf: businessLabelOf,
     income: BUSINESS_INCOME_TEMPLATE, savings: BUSINESS_SAVINGS_TEMPLATE, fixed: BUSINESS_FIXED_TEMPLATE, variable: BUSINESS_VARIABLE_TEMPLATE, home: BUSINESS_HOME_TEMPLATE,
     fixedKeys: BUSINESS_FIXED_KEYS, homeKeys: BUSINESS_HOME_KEYS,
-    incomeAdd: keysOf(BUSINESS_INCOME_TEMPLATE), fixedAdd: BUSINESS_FIXED_KEYS, variableAdd: keysOf(BUSINESS_VARIABLE_TEMPLATE)
+    incomeAdd: keysOf(BUSINESS_INCOME_TEMPLATE), fixedAdd: BUSINESS_FIXED_KEYS, variableAdd: keysOf(BUSINESS_VARIABLE_TEMPLATE),
+    incomeCats: [...keysOf(BUSINESS_INCOME_TEMPLATE), 'אחר'], expenseCats: [...keysOf(BUSINESS_SAVINGS_TEMPLATE), ...BUSINESS_FIXED_KEYS, ...keysOf(BUSINESS_VARIABLE_TEMPLATE), ...BUSINESS_HOME_KEYS]
   }
 };
 import { supabase, SUPA_URL } from '../supabaseClient.js';
@@ -354,6 +356,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
     setConfirmText(null);
     setProcessing(true);
     if (!business) await syncLearnedFromAccount(supabase);
+    await loadCrowd(supabase);
     const { allTx: parsedTx, finalItems } = await processQueue(queue, setQueue, business);
     const data = latest.current;
     const kept = retrying ? (data?.transactions || []).filter(t => !t.manual) : [];
@@ -404,6 +407,8 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
       // ones — otherwise a partial-batch failure disappears the moment the save succeeds
       setQueue(failed);
       if (failed.length) toast(`${failed.length} קבצים לא עובדו בהצלחה — ניתן להסיר או להעלות מחדש`, 'error');
+      const misses = merchantVoteRows(parsedTx.filter(t => t.type === 'expense' && t.category === 'שונות'), business, null);
+      if (misses.length) supabase.from('merchant_votes').upsert(misses, { onConflict: 'user_id,merchant,business', ignoreDuplicates: true }).then(() => {}, () => {});
     }
   }
 
@@ -497,6 +502,23 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
     if (ok !== false) toast('המיפוי שוחזר', 'success');
   }
 
+  async function reassignCategory(index, category) {
+    const target = data.transactions[index];
+    const merchant = normalizeDescription(target?.desc);
+    const same = (t, i) => i === index || (!t.manual && t.type === target?.type && merchant.length >= 3 && normalizeDescription(t.desc) === merchant);
+    const transactions = data.transactions.map((t, i) => (same(t, i) ? { ...t, category } : t));
+    const changed = transactions.filter((t, i) => t !== data.transactions[i]).length;
+    if (!business && target?.type !== 'income') learnCategory(target?.desc, category);
+    const { averages, monthsCovered } = computeCategoryAverages(transactions);
+    const ok = await save({ period_start: data.period_start, period_end: data.period_end, transactions, category_averages: averages, months_covered: monthsCovered });
+    if (ok === false) return;
+    toast(changed > 1 ? `הקטגוריה עודכנה ב-${changed} תנועות של אותו בית עסק` : 'הקטגוריה עודכנה', 'success');
+    if (target?.type !== 'income') {
+      const votes = merchantVoteRows([target], business, category);
+      if (votes.length) supabase.from('merchant_votes').upsert(votes, { onConflict: 'user_id,merchant,business' }).then(() => {}, () => {});
+    }
+  }
+
   async function linkToBudget(kind) {
     if (linking) return;
     const amount = parseFloat(linkForm.amount);
@@ -511,6 +533,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
     setLinkForm(null);
   }
 
+  const unclassified = (data?.transactions || []).map((t, i) => ({ t, i })).filter(({ t }) => !t.manual && !t.excluded && (!t.category || t.category === 'שונות' || (t.type === 'income' && t.category === 'אחר')));
   const loanCandidates = recurringCandidates(LOAN_CATEGORY, (budgetData?.loans || []).filter(l => !l.closed && !isLoanEnded(l)).map(l => l.name));
   const savingsCandidates = recurringCandidates(SAVINGS_CATEGORY, (budgetData?.assets || []).map(a => a.name));
 
@@ -826,6 +849,25 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
           <Button onClick={() => process(false)} disabled={!queue.length || processing}>{processing ? 'מעבד…' : 'עבד וחשב מיפוי'}</Button>
         </div>
       </div>
+
+      {unclassified.length > 0 && (
+        <div className={styles.card + ' ' + styles.cardStandalone}>
+          <h2 className={styles.cardTitle}>תנועות ללא סיווג</h2>
+          <div className={styles.coverageNote}>{unclassified.length === 1 ? 'תנועה אחת מדפי החשבון לא זוהתה' : `${unclassified.length} תנועות מדפי החשבון לא זוהו`}. בחירת קטגוריה מעדכנת את כל התנועות של אותו בית עסק ונלמדת להעלאות הבאות.</div>
+          <div className={styles.list}>
+            {unclassified.map(({ t, i }) => (
+              <div key={i} className={styles.txRow}>
+                <span className={styles.txDate}>{t.date || '—'}</span>
+                <span className={styles.txDesc} title={t.desc}>{t.desc}</span>
+                <select className={styles.txCat} aria-label={'קטגוריה עבור ' + t.desc} value={t.category || (t.type === 'income' ? 'אחר' : 'שונות')} onChange={e => reassignCategory(i, e.target.value)}>
+                  {(t.type === 'income' ? set.incomeCats : set.expenseCats).map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
+                <span className={styles.txAmt + (t.type === 'income' ? ' ' + styles.txAmtIncome : '')}>{t.type === 'income' ? '+' : ''}{fmt(t.amount)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {(loanCandidates.length > 0 || savingsCandidates.length > 0) && (
         <div className={styles.card + ' ' + styles.cardStandalone}>

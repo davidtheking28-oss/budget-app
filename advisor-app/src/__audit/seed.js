@@ -151,6 +151,7 @@ const economicMapping = {
     { date: d(1), desc: 'משכורת', amount: 14200, type: 'income', category: 'שכר', source_month: `${Y}-${pad(M + 1)}` },
     { date: d(3), desc: 'סופר יוחננוף', amount: 1240.5, type: 'expense', category: EXPENSE_CATS[0], source_month: `${Y}-${pad(M + 1)}` },
     { date: d(7), desc: 'רמי לוי', amount: 380, type: 'expense', category: EXPENSE_CATS[0], source_month: `${Y}-${pad(M + 1)}` },
+    { date: d(9), desc: 'חנות לא מוכרת', amount: 120, type: 'expense', category: 'שונות', source_month: `${Y}-${pad(M + 1)}` },
     { date: d(5), desc: 'ארוחת ערב במסעדה', amount: 268, type: 'expense', category: EXPENSE_CATS[1], source_month: `${Y}-${pad(M + 1)}` },
     { date: d(8), desc: 'סופר פארם', amount: 154.9, type: 'expense', category: EXPENSE_CATS[2], source_month: `${Y}-${pad(M + 1)}` },
     { date: d(9), desc: 'דלק פז', amount: 410, type: 'expense', category: EXPENSE_CATS[3], source_month: `${Y}-${pad(M + 1)}` },
