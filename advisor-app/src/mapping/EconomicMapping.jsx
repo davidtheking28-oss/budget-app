@@ -148,8 +148,8 @@ async function callParseStatement(page, monthHint, business, attempt = 0) {
 }
 
 function pickCategory(t, type, business) {
-  if (business) return t.category || (type === 'income' ? 'אחר' : 'שונות');
   const fallback = type === 'income' ? 'אחר' : 'שונות';
+  if (business) return categorizeByDictionary(t.desc, type, true) || t.category || fallback;
   const fromModel = t.category || null;
   if (fromModel === SAVINGS_CATEGORY) return fromModel;
   if (type === 'income') return fromModel || categorizeByDictionary(t.desc, type) || fallback;

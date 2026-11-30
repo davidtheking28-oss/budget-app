@@ -5026,7 +5026,6 @@ function _applyMerged(m){
   transactions=m.transactions;goals=m.goals;subscriptions=m.subscriptions;loans=m.loans;payments=m.payments;fixedExpenses=m.fixed_expenses;insurances=m.insurances;budgets=m.budgets;
   _rebuildShadow();
   let normalized=_migrateCats();   // cloud rows may still carry the old category names
-  normalized=_fixRefinedCats()||normalized;
   if(normalized)_stampChanges();
   Object.assign(m,{transactions,goals,subscriptions,loans,payments,fixed_expenses:fixedExpenses,insurances,budgets});
   localStorage.setItem(_modeKey('budget_tx'),JSON.stringify(transactions));
@@ -6802,7 +6801,7 @@ async function _aiCategorizeMerchant(desc){
     });
     if(!res.ok)return null;
     const data=await res.json();
-    const cat=EXPENSE_CATS.includes(data&&data.category)?data.category:null;
+    const cat=wizCats('expense').includes(data&&data.category)?data.category:null;
     _aiCatCache.set(desc,cat);
     return cat;
   }catch(e){return null;}
@@ -7373,7 +7372,7 @@ async function callAiCategorize(val){
     const res=await fetch(`${SUPA_URL}/functions/v1/parse-expense`,{
       method:'POST',
       headers:{'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`,'apikey':SUPA_ANON},
-      body:JSON.stringify({message:val,customCats:userSettings.customCats||[]})
+      body:JSON.stringify({message:val,customCats:userSettings.customCats||[],business:_activeMode==='business'})
     });
     if(!res.ok)return;
     const data=await res.json();
@@ -7388,146 +7387,140 @@ async function callAiCategorize(val){
 }
 
 // ── wizDescNlp: auto-suggest category from description ───────────
-const NLP_MAP = {
-  'קפה':'אוכל','בית קפה':'אוכל','נספרסו':'אוכל',
-  'סופר':'אוכל','מכולת':'אוכל','שופרסל':'אוכל','רמי לוי':'אוכל','ויקטורי':'אוכל','מגה':'אוכל','חצי חינם':'אוכל','יינות ביתן':'אוכל',
-  'מסעדה':'אוכל','פיצה':'אוכל','שווארמה':'אוכל','אוכל':'אוכל','בורגר':'אוכל','סושי':'אוכל','פלאפל':'אוכל','אינדומי':'אוכל',
-  'דלק':'תחבורה ונסיעות','פז':'תחבורה ונסיעות','סונול':'תחבורה ונסיעות',
-  'אוטובוס':'תחבורה ונסיעות','רכבת':'תחבורה ונסיעות','מונית':'תחבורה ונסיעות','אובר':'תחבורה ונסיעות','גט':'תחבורה ונסיעות',
-  'חשמל':'חשמל ומים','מים':'חשמל ומים','גז':'גז',
-  'שכירות':'שכר דירה','שכר דירה':'שכר דירה','ארנונה':'ארנונה',
-  'ספורט':'ספורט','כושר':'ספורט','מכון':'ספורט',
-  'רופא':'בריאות','פארמה':'בריאות','תרופות':'בריאות','קופת חולים':'בריאות','קופח':'בריאות',
-  'ביגוד':'ביגוד והנעלה','בגדים':'ביגוד והנעלה','נעליים':'ביגוד והנעלה','זארה':'ביגוד והנעלה',
-  'ספר':'חינוך','קורס':'חינוך','לימודים':'חינוך',
-  'ביטוח':'ביטוח חיים','ביטוח לאומי':'ביטוח לאומי','ביטוח בריאות':'ביטוח בריאות','ביטוח רכב':'ביטוח רכב','ביטוח חובה':'ביטוח רכב','ביטוח מקיף':'ביטוח רכב','ביטוח דירה':'ביטוח דירה','ביטוח תכולה':'ביטוח דירה','ביטוח חיים':'ביטוח חיים','ביטוח משכנתא':'ביטוח חיים','ריסק':'ביטוח חיים',
-  'נטפליקס':'בילויים','ספוטיפי':'בילויים','סרט':'בילויים','קולנוע':'בילויים',
-  'חופשה':'חופשות וטיולים','טיול':'חופשות וטיולים','מלון':'חופשות וטיולים','טיסה':'חופשות וטיולים',
-  'מתנה':'מתנות ואירועים','יום הולדת':'מתנות ואירועים',
-  // ── הרחבת מותגים ישראליים ──
-  'טיב טעם':'אוכל','אושר עד':'אוכל','יוחננוף':'אוכל','am:pm':'אוכל','אי אם פי אם':'אוכל','מחסני השוק':'אוכל','שוק':'אוכל','מאפיה':'אוכל','מקדונלדס':'אוכל','ארומה':'אוכל','קפה קפה':'אוכל','לנדוור':'אוכל','גרג':'אוכל','וולט':'אוכל','wolt':'אוכל','תן ביס':'אוכל','המבורגר':'אוכל','BBB':'אוכל',
-  'דור אלון':'תחבורה ונסיעות','טן':'תחבורה ונסיעות','דלק מנטה':'תחבורה ונסיעות','yellow':'תחבורה ונסיעות','ילו':'תחבורה ונסיעות','פנגו':'תחבורה ונסיעות','pango':'תחבורה ונסיעות','סלופארק':'תחבורה ונסיעות','חניה':'תחבורה ונסיעות','חניון':'תחבורה ונסיעות','רב קו':'תחבורה ונסיעות','רב-קו':'תחבורה ונסיעות','כביש 6':'תחבורה ונסיעות','טסט':'תיקוני רכב','מוסך':'תיקוני רכב','טיפול לרכב':'תיקוני רכב','gett':'תחבורה ונסיעות','uber':'תחבורה ונסיעות','yango':'תחבורה ונסיעות','יאנגו':'תחבורה ונסיעות','ביטוח רכב':'ביטוח רכב',
-  'סלקום':'תקשורת','פרטנר':'תקשורת','פלאפון':'תקשורת','הוט':'תקשורת','hot':'תקשורת','בזק':'תקשורת','גולן':'תקשורת','019':'תקשורת','012':'תקשורת','אינטרנט':'תקשורת','סלולר':'תקשורת',
-  'סופר פארם':'בריאות','סופרפארם':'בריאות','בי דראגסטור':'בריאות','מכבי':'בריאות','כללית':'בריאות','מאוחדת':'בריאות','לאומית':'בריאות','שיניים':'בריאות','משקפיים':'בריאות','אופטיקה':'בריאות',
-  'yes':'בילויים','דיסני':'בילויים','disney':'בילויים','hbo':'בילויים','אפל':'בילויים','spotify':'בילויים','youtube':'בילויים','הופעה':'בילויים','בר':'בילויים','פאב':'בילויים',
-  'h&m':'ביגוד והנעלה','קסטרו':'ביגוד והנעלה','פוקס':'ביגוד והנעלה','גולף':'ביגוד והנעלה','טרמינל':'ביגוד והנעלה','נייקי':'ביגוד והנעלה','אדידס':'ביגוד והנעלה','שופינג':'ביגוד והנעלה',
-  'גן':'חינוך','צהרון':'חינוך','חוג':'חינוך','בית ספר':'חינוך','אוניברסיטה':'חינוך','מכללה':'חינוך','שכר לימוד':'חינוך',
-  'וטרינר':'בעלי חיים','חיות':'בעלי חיים','כלב':'בעלי חיים','חתול':'בעלי חיים',
-  'אינסטלטור':'תיקונים ואחזקה','חשמלאי':'תיקונים ואחזקה','תיקון':'תיקונים ואחזקה','איקאה':'תיקונים ואחזקה','ace':'תיקונים ואחזקה','הום סנטר':'תיקונים ואחזקה',
-  'תרומה':'צדקה','צדקה':'צדקה',
-  'משכורת':'שכר','שכר':'שכר','ביט':'אחר','paybox':'אחר',
+const MERCHANTS_EXPENSE={
+'מזון לבית':'שופרסל|shufersal|רמי לוי|rami levy|ramilevy|ויקטורי|victory|יוחננוף|yochananof|אושר עד|osher ad|טיב טעם|tiv taam|קרפור|carrefour|יינות ביתן|yeinot bitan|חצי חינם|hazi hinam|מחסני השוק|mahsanei hashuk|machsanei hashuk|am pm|אי אם פי אם|קשת טעמים|סופר יודה|super yoda|פרש מרקט|fresh market|גוד מרקט|good market|מגה בעיר|מגה|mega|זול ובגדול|זול סטוק|zol stock|סטופ מרקט|stop market|שוק העיר|סופר ספיר|סופר דוש|נתיב החסד|יש חסד|אקסטרה|אלונה מרקט|מחסני להב|סופר ברקת|שערי רווחה|פוליצר|נטו חיסכון|מעיין אלפיים|king store|קינג סטור|מרקט|market|מינימרקט|מינימרקט השכונה|מרכול|מכולת|מעדנייה|מעדניית|סופר|סופרמרקט|supermarket|grocery|קצביה|קצבייה|קצביית|קצב|אטליז|ירקן|ירקות|פירות|ביצים|לחם|חלב|מאפיה|מאפייה|מאפיית|bakery|אנגל|angel bakery|ברמן|נספרסו|nespresso|אוכל|מזון|אינדומי|שוק',
+'אוכל בחוץ ובילויים':'וולט|wolt|תן ביס|ten bis|10bis|סיבוס|cibus|pluxee|uber eats|bolt food|מקדונלדס|mcdonalds|mcdonald|בורגר קינג|burger king|בורגר ראנץ|burger ranch|בורגר|burger|המבורגר|bbb|מוזס|moses|אגאדיר|agadir|גירף|giraffe|ארומה|aroma|קפה קפה|cafe cafe|cafe|coffee|קופיקס|cofix|קופיקס|גרג|greg|לנדוור|landwer|ארקפה|arcaffe|רולדין|roladin|סטארבקס|starbucks|ביגה|בית קפה|קפה|קונדיטוריה|קונדיטוריית|דומינוס|דומינו|dominos|domino|פיצה האט|pizza hut|פיצה|pizza|פיצריה|ספארו|sbarro|kfc|שיפודי התקווה|שיפודי|שיפודיה|שווארמה|פלאפל|חומוס|חומוסיה|שניצליה|סטייק|סטקיה|סושי|sushi|japanika|גפניקה|מסעדה|מסעדת|מסעדות|restaurant|ביסטרו|bistro|פאב|pub|בירה|קולה|סודה|שתייה|קינוח|גלידה|גלידריה|נקניקיה|נקנקיה|נקניקייה|נקנקייה|הוט דוג|הוטדוג|אנילוס|מנטה ריי|טיפ|משלוח|סינמה סיטי|cinema city|יס פלאנט|yes planet|רב חן|לב סמדר|lev cinema|לב קולנוע|קולנוע|סרט|תיאטרון|הופעה|כרטיסים|לונה פארק|באולינג|בילוי|בילויים|מסיבה|netflix|נטפליקס|spotify|ספוטיפי|ספוטיפיי|disney|דיסני|youtube|יוטיוב|hbo|yes',
+'פארם':'סופר פארם|סופרפארם|super pharm|superpharm|be pharm|בי פארם|בי דראגסטור|ניו פארם|new pharm|גוד פארם|good pharm|פארם|pharm',
+'דלק וחניה':'פז|paz|פז יילו|paz yellow|yellow|ילו|דלק|delek|סונול|sonol|דור אלון|dor alon|אלונית|alonit|טן|ten|טן דלק|דלק מנטה|תחנת דלק|פנגו|pango|סלופארק|cellopark|אחוזות החוף|איזי פארק|easy park|easypark|סנטרל פארק|centralpark|חניון|חניה|חנייה|parking',
+'תחב״צ':'רב קו|rav kav|ravkav|רכבת ישראל|israel railways|רכבת|אגד|egged|דן|מטרופולין|metropoline|קווים|סופרבוס|אפיקים|אוטובוס|moovit|מוביט|הופאון|hopon|gett|גט טקסי|uber|אובר|yango|יאנגו|ינגו|bolt|בולט|מונית|מוניות|taxi',
+'כבישי אגרה':'כביש 6|כביש שש|kvish 6|highway 6|דרך ארץ|derech eretz|כרמלטון|carmelton|מנהרות הכרמל|חוצה ישראל|cross israel|נתיב מהיר|כביש אגרה',
+'ביגוד והנעלה':'זארה|zara|h&m|קסטרו|castro|פוקס|fox|גולף|golf|רנואר|renuar|טרמינל איקס|טרמינל|terminal x|נייקי|nike|אדידס|adidas|פומה|puma|ריבוק|reebok|מנגו|mango|אמריקן איגל|american eagle|טוונטי פור סבן|twenty four seven|twentyfourseven|הוניגמן|hoodies|הודיס|תמנון|נעלי גלי|סקופ|scoop|גלי|טופ טן|sacara|בגדים|ביגוד|אופנה|נעליים|הנעלה|חולצה|מכנס|מכנסיים|שמלה|חגורה|שילב|shilav|מגה ספורט|foot locker',
+'בריאות':'מכבי|maccabi|כללית|clalit|מאוחדת|meuhedet|לאומית|leumit|קופת חולים|קופח|בית מרקחת|מרקחת|תרופה|תרופות|פארמה|רופא|מרפאה|בית חולים|שיניים|dental|אופטיקה|אופטיקנה|optic|משקפיים|עדשות|פיזיותרפיה|פסיכולוג|מעבדה|רדיולוג',
+'בעלי חיים':'פט שופ|pet shop|petshop|פטשופ|פט פלוס|פט ווליו|פט מרקט|פטמרקט|אנימל|אנימל שופ|animal shop|זולנד|zooland|ביופארם|וטרינר|חיות|כלב|כלבים|חתול|חתולים|אוכל לכלבים|אוכל לחתולים|מזון לכלבים|מזון לחתולים|מזון כלבים|מזון חתולים',
+'תחביבים':'סטימצקי|steimatzky|צומת ספרים|פלייסטיישן|playstation|steam|xbox|nintendo|הולמס פלייס|holmes place|holmes|גו אקטיב|go active|goactive|פיט ספוט|מכון כושר|חדר כושר|כושר|ספורט|פילאטיס|יוגה|בריכה|דקטלון|decathlon',
+'חופשה/טיול':'אל על|el al|elal|ישראייר|israir|ארקיע|arkia|wizz air|wizzair|ryanair|easyjet|booking|בוקינג|airbnb|agoda|expedia|פתאל|fattal|ישרוטל|isrotel|דן אכדיה|מלון|מלונות|hotel|צימר|נופש|אתר נופש|חופשה|טיול|טיסה|שמורת טבע|רשות הטבע|אגודת הטבע|duty free|ג׳יימס ריצרדסון|james richardson',
+'תספורת וקוסמטיקה':'תספורת|מספרה|מספרת|barber|קוסמטיקה|קוסמטיק|קוסמטיקאית|מניקור|פדיקור|סלון יופי|ספא|spa|קרליטה|לק גל',
+'סיגריות':'סיגריות|טבק|עישון|איקוס|iqos|vape|ויפ',
+'תיקוני רכב':'מוסך|צמיגים|צמיגי|פנצר|פנצריה|פנצרייה|חלפים|טסט|רישוי|טיפול רכב|טיפול לרכב|איתוראן|ituran|פוינטר|pointer|שטיפת רכב|פחחות',
+'מתנות לאירועים ולשמחות':'מתנה|מתנות|חנות מתנות|פרחים|פרחי|בלונים|יום הולדת|חתונה|בר מצווה|בת מצווה|ברית|buyme|ביי מי',
+'עזרת/שמרטף':'שמרטף|בייביסיטר|babysitter|מטפלת|עוזרת|מנקה',
+'דמי כיס/ילדים':'דמי כיס|ילדים|צעצועים|toys|טויס',
+'יהדות/חגים':'בית כנסת|מזוזה|תפילין|אתרוג|לולב|ארבעת המינים|סידור|ציצית|נרות שבת|מעשר|צדקה|תרומה|כשרות|חג|פסח|חנוכה',
+'ביטוח לאומי':'ביטוח לאומי',
+'ביטוחים':'ביטוח|ביטוח בריאות|ביטוח משכנתא|ביטוח נסיעות|ביטוח תכולה|ביטוח חובה|ביטוח מקיף|ביטוח דירה|ביטוח חיים|ביטוח רכב|ביטוח ישיר|מגדל ביטוח|מנורה מבטחים|איילון|שירביט|ליברה|aig',
+'חשמל':'חברת חשמל|חשבון חשמל|חשמל|iec',
+'מים וביוב':'תאגיד מים|מים וביוב|מי שבע|מי אביבים|מקורות|הגיחון|מי רעננה|מי כרמל',
+'גז':'סופרגז|supergas|סופר גז|אמישראגז|amisragas|פזגז|pazgas',
+'ארנונה':'ארנונה',
+'ועד בית':'ועד בית|דמי ניהול',
+'דיור':'שכר דירה|שכירות',
+'משכנתא':'משכנתא',
+'החזר הלוואות + חיוב קבוע':'הלוואה|החזר הלוואה|משכנתה',
+'מנויים ושירותים':'סלקום|cellcom|פרטנר|partner|פלאפון|pelephone|הוט מובייל|hot mobile|גולן טלקום|רמי לוי תקשורת|019 mobile|012 mobile|icloud|apple com bill|google one|youtube premium|chatgpt|openai|anthropic|claude ai',
+'חינוך, חוגים וקייטנות':'קייטנה|חוג',
+'עמלת פעולות בערוץ ישיר':'עמלת פעולה|עמלת ערוץ ישיר',
+'עמלת SMS':'עמלת sms',
+'ריבית על המינוס':'ריבית חובה|ריבית על חריגה',
+'דמי כרטיס אשראי':'דמי כרטיס|דמי כרטיס אשראי',
+'הזמנות מחו״ל':'aliexpress|ali express|alibaba|temu|shein|ebay|amazon|amzn|asos|iherb|etsy|wish com|taobao|עלי אקספרס',
+'שונות':'מחסני חשמל|mahsanei hashmal|machsanei hashmal|mahsanei chashmal|ksp|איקאה|ikea|הום סנטר|home center|ace|אייס|באג|bug|אמזון|facebook|paybox|פייבוקס|ביט|bit|photo center|אינטרנט|בזק|bezeq|hot|הוט|חשמלאי|אינסטלטור|שיפוץ|ריהוט|מקרר|מזגן|תיקון|קורס|לימודים|אוניברסיטה|מכללה|שכר לימוד|בית ספר|צהרון|גן ילדים|שיעור|ספרים|ספר|הפניקס|הראל|מנורה|הכשרה|כלל ביטוח|עמלת בנק|ריבית'
 };
-// keyword dictionary was written against the old expense categories — remap its
-// values onto the current list (income values are untouched: not keys in the map)
-Object.keys(NLP_MAP).forEach(k=>{ const n=_CAT_MIGRATE[NLP_MAP[k]]; if(n)NLP_MAP[k]=n; });
-// המילון הזה מכיל את הסיווגים המדויקים לפי הקטגוריות הנוכחיות. מילון EXTRA
-// (בהמשך הקובץ) נטען אחרון ומכיל ערכים ישנים/כלליים יותר לחלק מאותן מילות
-// מפתח — לכן הוא מוחל שוב אחרי EXTRA (ראה _reapplyRefinements) כדי שהסיווג
-// המדויק תמיד ינצח.
-const _REFINEMENTS={
-  'סופר פארם':'פארם','סופרפארם':'פארם','פארם':'פארם','בי דראגסטור':'פארם','ניו פארם':'פארם',
-  'חניה':'דלק וחניה','חנייה':'דלק וחניה','פנגו':'דלק וחניה','סלופארק':'דלק וחניה','דלק':'דלק וחניה',
-  'רב קו':'תחב״צ','רב-קו':'תחב״צ','רכבת':'תחב״צ','אוטובוס':'תחב״צ','מטרופולין':'תחב״צ','אגד':'תחב״צ','דן':'תחב״צ',
-  'כביש 6':'כבישי אגרה','כביש שש':'כבישי אגרה','דרך ארץ':'כבישי אגרה','כרמלטון':'כבישי אגרה','חוצה ישראל':'כבישי אגרה',
-  'תספורת':'תספורת וקוסמטיקה','מספרה':'תספורת וקוסמטיקה','קוסמטיקה':'תספורת וקוסמטיקה','ספא':'תספורת וקוסמטיקה',
-  'סיגריות':'סיגריות','טבק':'סיגריות','עישון':'סיגריות',
-  'שמרטף':'עזרת/שמרטף','בייביסיטר':'עזרת/שמרטף','מטפלת':'עזרת/שמרטף','עוזרת':'עזרת/שמרטף',
-  'מוסך':'תיקוני רכב','צמיגים':'תיקוני רכב','טסט':'תיקוני רכב','טיפול רכב':'תיקוני רכב','טיפול לרכב':'תיקוני רכב',
-  'דמי כיס':'דמי כיס/ילדים','ילדים':'דמי כיס/ילדים',
-  'חג':'יהדות/חגים','בית כנסת':'יהדות/חגים','כשרות':'יהדות/חגים','פסח':'יהדות/חגים','חנוכה':'יהדות/חגים','תרומה':'יהדות/חגים',
-  'ביטוח לאומי':'ביטוח לאומי',
-  'בירה':'אוכל בחוץ ובילויים','קולה':'אוכל בחוץ ובילויים',
-  // The category is literally named 'אוכל בחוץ ובילויים' but the singular
-  // 'בילוי' matched nothing, so the model guessed and filed nights out
-  // under דלק וחניה.
-  'בילוי':'אוכל בחוץ ובילויים','בילויים':'אוכל בחוץ ובילויים',
-  // Private policies are tracked as their own entity (מנויים/ביטוחים), not as a
-  // spending category. The stale dictionaries filed car policies under תיקוני רכב
-  // and life/travel policies plus private insurers under ביטוח לאומי — which is the
-  // National Insurance Institute, a FIXED_AUTO category whose total they corrupted.
-  'ביטוח בריאות':'שונות',
-  'ביטוח רכב':'שונות','ביטוח חובה':'שונות','ביטוח מקיף':'שונות',
-  'ביטוח חיים':'שונות','ביטוח נסיעות':'שונות','ביטוח משכנתא':'שונות',
-  'הפניקס':'שונות','מנורה':'שונות','כלל ביטוח':'שונות','הכשרה':'שונות',
-  'ביט':'שונות','paybox':'שונות',
-  // שמות בית עסק כפי שמופיעים ב-Apple Pay: לעיתים באנגלית, בלי עברית
-  "shufersal":"מזון לבית","rami levy":"מזון לבית","ramilevy":"מזון לבית","victory":"מזון לבית","yochananof":"מזון לבית","osher ad":"מזון לבית","tiv taam":"מזון לבית","carrefour":"מזון לבית","yeinot bitan":"מזון לבית","hazi hinam":"מזון לבית","שופרסל":"מזון לבית","ויקטורי":"מזון לבית","יינות ביתן":"מזון לבית","חצי חינם":"מזון לבית","קרפור":"מזון לבית","מגה בעיר":"מזון לבית",
-  "super-pharm":"פארם","super pharm":"פארם","superpharm":"פארם","be pharm":"פארם","new pharm":"פארם",
-  "sonol":"דלק וחניה","delek":"דלק וחניה","dor alon":"דלק וחניה","alonit":"דלק וחניה","pango":"דלק וחניה","cellopark":"דלק וחניה","דור אלון":"דלק וחניה","אלונית":"דלק וחניה","סונול":"דלק וחניה","דלק":"דלק וחניה","סלופארק":"דלק וחניה",
-  "rav-kav":"תחב״צ","rav kav":"תחב״צ","ravkav":"תחב״צ","israel railways":"תחב״צ","egged":"תחב״צ","metropoline":"תחב״צ","moovit":"תחב״צ","gett":"תחב״צ","uber":"תחב״צ","bolt":"תחב״צ","yango":"תחב״צ","גט טקסי":"תחב״צ","אובר":"תחב״צ","בולט":"תחב״צ","יאנגו":"תחב״צ","רכבת ישראל":"תחב״צ",
-  "kvish 6":"כבישי אגרה","highway 6":"כבישי אגרה","derech eretz":"כבישי אגרה","carmelton":"כבישי אגרה","cross israel":"כבישי אגרה","כביש אגרה":"כבישי אגרה",
-  "aroma":"אוכל בחוץ ובילויים","cafe cafe":"אוכל בחוץ ובילויים","cofix":"אוכל בחוץ ובילויים","greg":"אוכל בחוץ ובילויים","landwer":"אוכל בחוץ ובילויים","mcdonald":"אוכל בחוץ ובילויים","burger ranch":"אוכל בחוץ ובילויים","burger king":"אוכל בחוץ ובילויים","dominos":"אוכל בחוץ ובילויים","domino's":"אוכל בחוץ ובילויים","pizza hut":"אוכל בחוץ ובילויים","bolt food":"אוכל בחוץ ובילויים","starbucks":"אוכל בחוץ ובילויים","סטארבקס":"אוכל בחוץ ובילויים","super yoda":"מזון לבית","סופר יודה":"מזון לבית","fresh market":"מזון לבית","פרש מרקט":"מזון לבית","uber eats":"אוכל בחוץ ובילויים","ten bis":"אוכל בחוץ ובילויים","10bis":"אוכל בחוץ ובילויים","cinema city":"אוכל בחוץ ובילויים","yes planet":"אוכל בחוץ ובילויים","lev cinema":"אוכל בחוץ ובילויים","דומינוס":"אוכל בחוץ ובילויים","דומינו":"אוכל בחוץ ובילויים","בורגר ראנץ":"אוכל בחוץ ובילויים","סינמה סיטי":"אוכל בחוץ ובילויים","יס פלאנט":"אוכל בחוץ ובילויים","לב קולנוע":"אוכל בחוץ ובילויים","תן ביס":"אוכל בחוץ ובילויים",
-  "zara":"ביגוד והנעלה","h&m":"ביגוד והנעלה","castro":"ביגוד והנעלה","fox":"ביגוד והנעלה","golf":"ביגוד והנעלה","renuar":"ביגוד והנעלה","shein":"ביגוד והנעלה","terminal x":"ביגוד והנעלה","nike":"ביגוד והנעלה","adidas":"ביגוד והנעלה","פוקס":"ביגוד והנעלה","גולף":"ביגוד והנעלה","רנואר":"ביגוד והנעלה","שיין":"ביגוד והנעלה","נייקי":"ביגוד והנעלה","אדידס":"ביגוד והנעלה","טרמינל איקס":"ביגוד והנעלה",
-  "steimatzky":"תחביבים","סטימצקי":"תחביבים","צומת ספרים":"תחביבים",
-  "pet shop":"בעלי חיים","petshop":"בעלי חיים","פט שופ":"בעלי חיים","פט פלוס":"בעלי חיים","וטרינר":"בעלי חיים",
-  "maccabi":"בריאות","clalit":"בריאות","meuhedet":"בריאות","leumit":"בריאות","מאוחדת":"בריאות","לאומית שירותי בריאות":"בריאות",
-  "el al":"חופשה/טיול","elal":"חופשה/טיול","israir":"חופשה/טיול","arkia":"חופשה/טיול","wizz air":"חופשה/טיול","ryanair":"חופשה/טיול","booking":"חופשה/טיול","airbnb":"חופשה/טיול","ישראייר":"חופשה/טיול","ארקיע":"חופשה/טיול"
+const MERCHANTS_BUSINESS={
+'קידום ממומן':'ממומן|פייסבוק אדס|facebook ads|facebk|facebook|meta ads|meta platforms|גוגל אדס|google ads|adwords|טאבולה|taboola|outbrain|אאוטבריין|tiktok ads|גוגל תקציב',
+'קמפיינים':'קמפיין|קמפיינים',
+'שיווק':'שיווק|פרסום|אינסטגרם|instagram|דפוס|flyer|מיתוג',
+'מנויים ושירותים':'אחסון אתר|hosting|דומיין|godaddy|wix|תוכנה|office 365|microsoft|google workspace|google cloud|אדובי|adobe|saas|שרת|aws|canva|zoom|slack|notion|monday|openai|chatgpt|anthropic|figma|dropbox|בזק|bezeq|סלקום|פרטנר|פלאפון|הוט מובייל|אינטרנט|חשבונית ירוקה|greeninvoice|ריווחית|icount',
+'צרכי משרד':'ציוד משרדי|צרכי משרד|מדפסת|טונר|נייר משרדי|אופיס דיפו|office depot|קרביץ|kravitz|ksp|באג|ikea|איקאה',
+'משכורות עובדים':'שכר עובדים|משכורת עובד|משכורות|תלוש שכר',
+'משכורת לחשבון הבית':'משכורת לחשבון הבית|משכורת בעלים',
+'רואה חשבון':'רואה חשבון|רואי חשבון|רוח|הנהלת חשבונות|יועץ מס',
+'שכירות':'שכירות|שכר דירה|שכד|שכירות משרד',
+'ועד בית':'ועד בית|דמי ניהול',
+'חשמל':'חברת חשמל|חשמל',
+'מים וביוב':'תאגיד מים|מים וביוב|מי אביבים|הגיחון|מי שבע',
+'ארנונה':'ארנונה|עיריית|עירית',
+'גז':'סופרגז|אמישראגז|פזגז|סופר גז',
+'ספקים':'ספק|ספקים|שילוח|דואר שליחים|שליחויות|מחסן|לוגיסטיקה|דואר ישראל|dhl|fedex|ups|צ׳יטה|hfd',
+'סחורה':'סחורה|רכישת מלאי|מלאי|aliexpress|alibaba|temu|amazon',
+'מע״מ':'מע מ|מעמ',
+'מקדמות מס הכנסה':'מס הכנסה|מקדמות מס',
+'מקדמות ביטוח לאומי':'ביטוח לאומי',
+'ביטוח לאומי עובדים':'ביטוח לאומי עובדים|ביטוח לאומי ניכויים',
+'ביטוחים':'ביטוח|ביטוח עסקי|אחריות מקצועית',
+'קורסים מקצועיים':'קורס|סדנה|סדנת|כנס|השתלמות|udemy',
+'צילום':'צלם|צלמת|צילום',
+'עריכה':'עריכה|עריכת|עורך וידאו|עורכת וידאו',
+'פרילנסרים':'פרילנסר|פרילנסרית|freelance|fiverr|upwork',
+'עמלות וריביות בנקים':'עמלה|עמלות|עמלת|ריבית|דמי כרטיס',
+'החזר הלוואות + חיוב קבוע':'הלוואה|החזר הלוואה',
+'עסקאות בתשלומים':'תשלומים'
 };
-Object.assign(NLP_MAP,_REFINEMENTS);
-// שני המילונים נכתבו כשכל האוכל היה קטגוריה אחת, ולכן מסעדות ומשלוחים היגרו יחד
-// עם הסופרים אל "מזון לבית". ההפרדה מוחלת אחרי שכל המילונים נטענו (ראה _reapplyRefinements).
-const _FOOD_SPLIT={
-  'מסעדה':'אוכל בחוץ ובילויים','מסעדות':'אוכל בחוץ ובילויים','פיצה':'אוכל בחוץ ובילויים','שווארמה':'אוכל בחוץ ובילויים',
-  'בורגר':'אוכל בחוץ ובילויים','המבורגר':'אוכל בחוץ ובילויים','סושי':'אוכל בחוץ ובילויים','פלאפל':'אוכל בחוץ ובילויים',
-  'חומוס':'אוכל בחוץ ובילויים','שניצליה':'אוכל בחוץ ובילויים','סטייק':'אוכל בחוץ ובילויים','מקדונלדס':'אוכל בחוץ ובילויים',
-  'בורגר קינג':'אוכל בחוץ ובילויים','BBB':'אוכל בחוץ ובילויים','ארומה':'אוכל בחוץ ובילויים','קפה קפה':'אוכל בחוץ ובילויים',
-  'קופיקס':'אוכל בחוץ ובילויים','לנדוור':'אוכל בחוץ ובילויים','גרג':'אוכל בחוץ ובילויים','בית קפה':'אוכל בחוץ ובילויים',
-  'קפה':'אוכל בחוץ ובילויים','וולט':'אוכל בחוץ ובילויים','wolt':'אוכל בחוץ ובילויים','תן ביס':'אוכל בחוץ ובילויים',
-  'משלוח':'אוכל בחוץ ובילויים','סודה':'אוכל בחוץ ובילויים','שתייה':'אוכל בחוץ ובילויים','קינוח':'אוכל בחוץ ובילויים',
-  'גלידה':'אוכל בחוץ ובילויים','נקנקיה':'אוכל בחוץ ובילויים','נקנקייה':'אוכל בחוץ ובילויים','נקניקיה':'אוכל בחוץ ובילויים','נקניקייה':'אוכל בחוץ ובילויים','הוט דוג':'אוכל בחוץ ובילויים','הוטדוג':'אוכל בחוץ ובילויים',
-  'קצב':'מזון לבית','קצביה':'מזון לבית','אטליז':'מזון לבית','ירקן':'מזון לבית','ירקות':'מזון לבית','פירות':'מזון לבית',
-  'מעדנייה':'מזון לבית','מכולת':'מזון לבית','סופר':'מזון לבית','נספרסו':'מזון לבית','מאפיה':'מזון לבית',
-  'לחם':'מזון לבית','חלב':'מזון לבית'
+const MERCHANTS_BUSINESS_INCOME={
+'סליקה':'סליקה|חשבונית מכירה|תשלום לקוח|מכירה|ישראכרט|isracard|max|כאל|cal|visa|ויזה|טרנזילה|tranzila|משולם|meshulam|paypal',
+'העברות':'העברה|העברות|זיכוי מהעברה',
+'ביט':'ביט|bit|פייבוקס|paybox',
+'הפקדות מזומן':'הפקדת מזומן|הפקדות מזומן|הפקדה במזומן'
 };
-const _DICT_EXTRA={
-  'מחסני חשמל':'שונות','mahsanei hashmal':'שונות','machsanei hashmal':'שונות','mahsanei chashmal':'שונות',
-  'מסעדת':'אוכל בחוץ ובילויים','kfc':'אוכל בחוץ ובילויים','רולדין':'אוכל בחוץ ובילויים','קונדיטוריה':'אוכל בחוץ ובילויים','קונדיטוריית':'אוכל בחוץ ובילויים',
-  'מנטה ריי':'אוכל בחוץ ובילויים','sbarro':'אוכל בחוץ ובילויים','ספארו':'אוכל בחוץ ובילויים','לונה פארק':'אוכל בחוץ ובילויים','באולינג':'אוכל בחוץ ובילויים',
-  'מרקט':'מזון לבית','נתיב החסד':'מזון לבית','יש חסד':'מזון לבית','אקסטרה':'מזון לבית','קשת טעמים':'מזון לבית','קצבייה':'מזון לבית','קצביית':'מזון לבית','מאפיית':'מזון לבית',
-  'אוכל לכלבים':'בעלי חיים','אוכל לחתולים':'בעלי חיים','מזון לכלבים':'בעלי חיים','מזון לחתולים':'בעלי חיים','מזון כלבים':'בעלי חיים','מזון חתולים':'בעלי חיים','כלבים':'בעלי חיים','חתולים':'בעלי חיים',
-  'אנימל':'בעלי חיים','פט ווליו':'בעלי חיים','פט מרקט':'בעלי חיים','פטמרקט':'בעלי חיים',
-  'מונית':'תחב״צ','קווים':'תחב״צ','מטרופולין':'תחב״צ','נתיב מהיר':'כבישי אגרה','מנהרות הכרמל':'כבישי אגרה',
-  'קוסמטיק':'תספורת וקוסמטיקה','מניקור':'תספורת וקוסמטיקה','פדיקור':'תספורת וקוסמטיקה','סלון יופי':'תספורת וקוסמטיקה','קרליטה':'תספורת וקוסמטיקה',
-  'מנגו':'ביגוד והנעלה','שילב':'ביגוד והנעלה','אופנה':'ביגוד והנעלה','פרחים':'מתנות לאירועים ולשמחות','בלונים':'מתנות לאירועים ולשמחות','חנות מתנות':'מתנות לאירועים ולשמחות',
-  'פלייסטיישן':'תחביבים','playstation':'תחביבים','איקוס':'סיגריות','iqos':'סיגריות',
-  'שמורת טבע':'חופשה/טיול','אגודת הטבע':'חופשה/טיול','אתר נופש':'חופשה/טיול','מנקה':'עזרת/שמרטף',
-  'רישוי':'תיקוני רכב','פנצר':'תיקוני רכב','חלפים':'תיקוני רכב','איתוראן':'תיקוני רכב','אחוזות החוף':'דלק וחניה',
-  'אופטיקנה':'בריאות','פיזיותרפיה':'בריאות','בית חולים':'בריאות','רדיולוג':'בריאות','פסיכולוג':'בריאות','מעבדה':'בריאות',
-  'מזוזה':'יהדות/חגים','תפילין':'יהדות/חגים','ארבעת המינים':'יהדות/חגים','אתרוג':'יהדות/חגים','לולב':'יהדות/חגים','סידור':'יהדות/חגים','ציצית':'יהדות/חגים','נרות שבת':'יהדות/חגים','מעשר':'יהדות/חגים','צדקה':'יהדות/חגים'
+const MERCHANTS_INCOME={
+'שכר':'משכורת|שכר|salary',
+'קצבת ילדים':'קצבת ילדים',
+'קצבאות':'קצבה|קצבאות|ביטוח לאומי',
+'מזונות':'מזונות',
+'הכנסה מנכס':'שכר דירה|שכירות'
 };
-function _reapplyRefinements(){ try{ Object.assign(NLP_MAP,_REFINEMENTS,_FOOD_SPLIT,_DICT_EXTRA); }catch(e){} }
-_reapplyRefinements();
-
-// מילון מיפוי לעסקאות במצב עסקי (_activeMode==='business') — אל מול
-// EXPENSE_CATS_BUSINESS / INCOME_CATS_BUSINESS, לא הקטגוריות האישיות.
-const BUSINESS_NLP_MAP = {
-  'פייסבוק אדס':'קידום ממומן','גוגל אדס':'קידום ממומן','טאבולה':'קידום ממומן','גוגל תקציב':'קידום ממומן','ממומן':'קידום ממומן',
-  'קמפיין':'קמפיינים',
-  'פרסום':'שיווק','שיווק':'שיווק','אינסטגרם':'שיווק',
-  'אחסון אתר':'מנויים ושירותים','hosting':'מנויים ושירותים','דומיין':'מנויים ושירותים','תוכנה':'מנויים ושירותים','office 365':'מנויים ושירותים','microsoft':'מנויים ושירותים','google workspace':'מנויים ושירותים','אדובי':'מנויים ושירותים','saas':'מנויים ושירותים','שרת':'מנויים ושירותים',
-  'ציוד משרדי':'צרכי משרד','מדפסת':'צרכי משרד','טונר':'צרכי משרד','נייר משרדי':'צרכי משרד','אופיס דיפו':'צרכי משרד',
-  'שכר עובדים':'משכורות עובדים','משכורת עובד':'משכורות עובדים','תלוש שכר':'משכורות עובדים',
-  'רואה חשבון':'רואה חשבון','הנהלת חשבונות':'רואה חשבון',
-  'שכירות משרד':'שכירות','שכ"ד משרד':'שכירות',
-  'ספק':'ספקים','שילוח':'ספקים','דואר שליחים':'ספקים','מחסן':'ספקים','לוגיסטיקה':'ספקים',
-  'סחורה':'סחורה','רכישת מלאי':'סחורה',
-  'מע"מ':'מע״מ',
-  'מס הכנסה':'מקדמות מס הכנסה',
-  'ביטוח לאומי עסק':'מקדמות ביטוח לאומי',
-  'ביטוח עסקי':'ביטוחים','ביטוח אחריות מקצועית':'ביטוחים',
-  'קורס':'קורסים מקצועיים','סדנה':'קורסים מקצועיים','כנס':'קורסים מקצועיים','השתלמות':'קורסים מקצועיים',
-  'צלם':'צילום','צילום':'צילום',
-  'עורך וידאו':'עריכה','עריכת':'עריכה',
-  'פרילנסר':'פרילנסרים',
-  'עמלה':'עמלות וריביות בנקים','ריבית':'עמלות וריביות בנקים',
-  'סליקה':'סליקה','חשבונית מכירה':'סליקה','תשלום לקוח':'סליקה','מכירה':'סליקה',
-  'העברה':'העברות',
-  'ביט':'ביט',
-  'הפקדת מזומן':'הפקדות מזומן',
+function merchantNorm(s){
+  return String(s||'').toLowerCase()
+    .replace(/[ךםןףץ]/g,c=>({'ך':'כ','ם':'מ','ן':'נ','ף':'פ','ץ':'צ'})[c])
+    .replace(/בע["״]?מ(?![א-ת])/g,' ')
+    .replace(/["'`´׳״’]/g,'')
+    .replace(/[^a-z0-9א-ת&]+/g,' ')
+    .trim();
+}
+function merchantEntries(pairs){
+  return pairs.map(([word,cat])=>({key:merchantNorm(word),cat})).filter(e=>e.key.length>=2);
+}
+function merchantDict(groups){
+  return merchantEntries(Object.entries(groups).flatMap(([cat,words])=>words.split('|').map(w=>[w,cat])));
+}
+function merchantOneEdit(a,b){
+  if(Math.abs(a.length-b.length)>1)return false;
+  let i=0;
+  while(i<a.length&&i<b.length&&a[i]===b[i])i++;
+  const x=a.length>=b.length?1:0,y=b.length>=a.length?1:0;
+  return a.slice(i+x)===b.slice(i+y);
+}
+function merchantMatch(entries,desc){
+  const text=merchantNorm(desc);
+  if(!text)return null;
+  const words=text.split(' ');
+  const grams=new Set();
+  for(let i=0;i<words.length;i++)for(let n=1;n<=3&&i+n<=words.length;n++)grams.add(words.slice(i,i+n).join(''));
+  const padded=' '+text+' ';
+  let best=null,bestScore=0;
+  for(const {key,cat} of entries){
+    const flat=key.replace(/ /g,'');
+    const single=!key.includes(' ');
+    let bonus=0;
+    if(padded.includes(' '+key+' '))bonus=5;
+    else if(flat.length>=4&&grams.has(flat))bonus=4;
+    else if(flat.length>=3&&words.some(w=>/^[הבלוש]/.test(w)&&w.slice(1)===key))bonus=3;
+    else if(single&&key.length>=5&&words.some(w=>w.startsWith(key)))bonus=2;
+    else if(single&&key.length>=6&&words.some(w=>w.length>=6&&merchantOneEdit(w,key)))bonus=1;
+    if(!bonus)continue;
+    const score=bonus===1?flat.length:flat.length*10+bonus;
+    if(score>bestScore){best=cat;bestScore=score;}
+  }
+  return best;
+}
+const MERCHANT_DICTS={
+  expense:merchantDict(MERCHANTS_EXPENSE),
+  income:merchantDict(MERCHANTS_INCOME),
+  businessExpense:merchantDict(MERCHANTS_BUSINESS),
+  businessIncome:merchantDict(MERCHANTS_BUSINESS_INCOME)
 };
 
 // ── מנוע קטגוריזציה לומד ─────────────────────────────────────────
-// שכבה 1: מיפוי אישי שנלמד מהעסקאות שאתה שומר (localStorage). שכבה 2: מילון NLP_MAP.
+// שכבה 1: מיפוי אישי שנלמד מהעסקאות שאתה שומר (localStorage). שכבה 2: מילון בתי העסק המשותף עם הפלטפורמה.
 let learnedCats = {};
 try{ learnedCats = JSON.parse(localStorage.getItem('budget_learned_cats')||'{}'); }catch(e){ learnedCats = {}; }
 let learnedAmts = {};
@@ -7536,31 +7529,6 @@ function normDesc(s){
   return String(s||'').toLowerCase().replace(/[\d.,!?"'()\[\]{}:;₪$%*+#@\/\\-]/g,' ').replace(/\s+/g,' ').trim();
 }
 
-// תיקון חד-פעמי: תיאורים שהמילון ממפה במפורש היום, אבל נשמרו לפני שהתיקון נכנס
-// — ואז סווגו על ידי ניחוש של ה-AI. מוגבל למפתחות מדויקים כדי שסיווגים
-// שהמשתמש בחר ידנית לא יידרסו.
-const _REFINED_EXACT=Object.assign({},_REFINEMENTS,_FOOD_SPLIT);
-function _fixRefinedCats(){
-  // learnCat() writes on every save, so a learned entry is not proof the user chose
-  // it — the AI's guesses are in there too. Purge the ones the dictionary contradicts
-  // once, then the dictionary is authoritative for these exact words.
-  if(localStorage.getItem('budget_refine_fix')!=='2'){
-    Object.keys(_REFINED_EXACT).forEach(k=>{
-      if(learnedCats[k]&&learnedCats[k]!==_REFINED_EXACT[k])delete learnedCats[k];
-    });
-    try{
-      localStorage.setItem('budget_learned_cats',JSON.stringify(learnedCats));
-      localStorage.setItem('budget_refine_fix','2');
-    }catch(e){}
-  }
-  let changed=false;
-  transactions.forEach(t=>{
-    if(t.type!=='expense'||t.fx)return;
-    const n=_REFINED_EXACT[normDesc(t.desc)];
-    if(n&&n!==t.cat){t.cat=n;changed=true;}
-  });
-  return changed;
-}
 function learnCat(desc, cat, type, amount){
   const key = normDesc(desc);
   if(!key || key.length < 2) return;
@@ -7595,34 +7563,19 @@ function applyCatRule(rule){
   return n;
 }
 function categorize(desc, type){
-  const isBiz = _activeMode==='business';
-  const validCats = isBiz ? getEffectiveCats(type) : (type === 'income' ? INCOME_CATS : EXPENSE_CATS);
-  const key = normDesc(desc);
-  if(!key) return null;
-  // 0) חוק שהמשתמש הגדיר — גובר על כל מה שנלמד
-  const byRule = ruleCategory(desc, type, validCats);
-  if(byRule) return byRule;
-  // 1) התאמה מדויקת ממה שנלמד
-  if(learnedCats[key] && validCats.includes(learnedCats[key])) return learnedCats[key];
-  // 2) התאמה חלקית ממה שנלמד — המפתח הארוך ביותר שמוכל בתיאור
-  let best = null, bestLen = 0;
-  for(const k of Object.keys(learnedCats)){
-    if(k.length > bestLen && k.length >= 3 && key.includes(k) && validCats.includes(learnedCats[k])){
-      best = learnedCats[k]; bestLen = k.length;
-    }
-  }
-  if(best) return best;
-  // 3) מילון המותגים — עסקי או אישי לפי המצב הפעיל — המפתח הארוך ביותר שמוכל
-  // בתיאור, אחרת "סופר פארם" נתפס כ"סופר"
-  const dict = isBiz ? BUSINESS_NLP_MAP : NLP_MAP;
-  const lower = String(desc||'').toLowerCase();
-  let bestCat = null, bestKey = 0;
-  for(const [k, c] of Object.entries(dict)){
-    if(k.length > bestKey && k.length >= 3 && lower.includes(k) && validCats.includes(c)){
-      bestCat = c; bestKey = k.length;
-    }
-  }
-  return bestCat;
+  const key=normDesc(desc);
+  if(!key)return null;
+  const valid=wizCats(type);
+  const byRule=ruleCategory(desc,type,valid);
+  if(byRule)return byRule;
+  if(learnedCats[key]&&valid.includes(learnedCats[key]))return learnedCats[key];
+  const learned=merchantMatch(merchantEntries(Object.entries(learnedCats).filter(([k,c])=>k.length>=3&&valid.includes(c))),desc);
+  if(learned)return learned;
+  const income=type==='income';
+  const found=merchantMatch(MERCHANT_DICTS[_activeMode==='business'?(income?'businessIncome':'businessExpense'):(income?'income':'expense')],desc);
+  if(!found)return null;
+  if(valid.includes(found))return found;
+  return !income&&valid.includes('שונות')?'שונות':null;
 }
 function lookupLastAmount(desc){
   const key = normDesc(desc);
@@ -9861,10 +9814,9 @@ function finishOnboarding(){
 function init(){
   const _catsMigrated=_migrateCats();         // remap locally-stored data from the old category list
   const _paysMigrated=_migratePayments();     // anchor legacy payment progress to the current month
-  const _refineFixed=_fixRefinedCats();       // repair rows the AI guessed before the dictionary knew the word
   if(_localStorageOwner==='guest')_syncPlan();
   else if(_recordPlan())_persistPlan();
-  if(_fxApply()||_catsMigrated||_paysMigrated||_refineFixed)saveData();  // materialize this month's fixed expenses
+  if(_fxApply()||_catsMigrated||_paysMigrated)saveData();  // materialize this month's fixed expenses
   var _tmode=localStorage.getItem('budget_theme');
   if(!_tmode){ var _od=localStorage.getItem('budget_dark'); _tmode=_od==='1'?'dark':(_od==='0'?'light':'system'); }
   var _sysDark=window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches;
@@ -10670,41 +10622,6 @@ function showGif(src, durationMs){
   if(window.AppBus) AppBus.on('view:refreshed', applyAmbient);
 })();
 
-
-/* ALIVE part 3 — smarter auto-categorisation (keeps learning, upgrades dictionary) */
-(function(){
-  "use strict";
-  var EXTRA={"וולט":"אוכל","wolt":"אוכל","תן ביס":"אוכל","מקדונלדס":"אוכל","בורגר קינג":"אוכל","ארומה":"אוכל","קופיקס":"אוכל","לחם":"אוכל","מאפיה":"אוכל","קצביה":"אוכל","ירקות":"אוכל","פירות":"אוכל","חלב":"אוכל","אושר עד":"אוכל","טיב טעם":"אוכל","יוחננוף":"אוכל","המבורגר":"אוכל","חומוס":"אוכל","גלידה":"אוכל","מכולת":"אוכל",
-  "חניה":"תחבורה ונסיעות","חנייה":"תחבורה ונסיעות","פנגו":"תחבורה ונסיעות","סלופארק":"תחבורה ונסיעות","דור אלון":"תחבורה ונסיעות","רב קו":"תחבורה ונסיעות","רכבת ישראל":"תחבורה ונסיעות","בולט":"תחבורה ונסיעות","bolt":"תחבורה ונסיעות","yango":"תחבורה ונסיעות","ינגו":"תחבורה ונסיעות","רכב":"תחבורה ונסיעות","צמיגים":"תיקוני רכב","טסט":"תיקוני רכב","מוסך":"תיקוני רכב",
-  "סלקום":"תקשורת","פרטנר":"תקשורת","פלאפון":"תקשורת","הוט":"תקשורת","בזק":"תקשורת","אינטרנט":"תקשורת","סלולר":"תקשורת",
-  "חברת חשמל":"חשמל ומים","תאגיד מים":"חשמל ומים","מי אביבים":"חשמל ומים",
-  "נעליים":"ביגוד והנעלה","בגדים":"ביגוד והנעלה","קסטרו":"ביגוד והנעלה","פוקס":"ביגוד והנעלה","גולף":"ביגוד והנעלה","רנואר":"ביגוד והנעלה","אדידס":"ביגוד והנעלה","נייקי":"ביגוד והנעלה","חולצה":"ביגוד והנעלה","מכנס":"ביגוד והנעלה","שמלה":"ביגוד והנעלה",
-  "מכבי":"בריאות","כללית":"בריאות","מאוחדת":"בריאות","לאומית":"בריאות","סופרפארם":"בריאות","ניו פארם":"בריאות","בית מרקחת":"בריאות","שיניים":"בריאות","אופטיקה":"בריאות","משקפיים":"בריאות","תרופה":"בריאות","מרפאה":"בריאות",
-  "נטפליקס":"בילויים","netflix":"בילויים","ספוטיפיי":"בילויים","spotify":"בילויים","דיסני":"בילויים","disney":"בילויים","סינמה סיטי":"בילויים","יס פלאנט":"בילויים","תיאטרון":"בילויים","הופעה":"בילויים","כרטיסים":"בילויים","יוטיוב":"בילויים","youtube":"בילויים",
-  "הולמס פלייס":"ספורט","holmes":"ספורט","גו אקטיב":"ספורט","כושר":"ספורט","חדר כושר":"ספורט","בריכה":"ספורט","יוגה":"ספורט","פילאטיס":"ספורט",
-  "בית ספר":"חינוך","צהרון":"חינוך","חוג":"חינוך","קורס":"חינוך","אוניברסיטה":"חינוך","מכללה":"חינוך","שיעור":"חינוך","ספרים":"חינוך","גן ילדים":"חינוך",
-  "מלון":"חופשות וטיולים","צימר":"חופשות וטיולים","airbnb":"חופשות וטיולים","בוקינג":"חופשות וטיולים","booking":"חופשות וטיולים","טיסה":"חופשות וטיולים","אל על":"חופשות וטיולים","נופש":"חופשות וטיולים",
-  "וטרינר":"בעלי חיים","כלב":"בעלי חיים","חתול":"בעלי חיים","פטשופ":"בעלי חיים","ביופארם":"בעלי חיים",
-  "איקאה":"תיקונים ואחזקה","ikea":"תיקונים ואחזקה","הום סנטר":"תיקונים ואחזקה","חשמלאי":"תיקונים ואחזקה","אינסטלטור":"תיקונים ואחזקה","שיפוץ":"תיקונים ואחזקה","מקרר":"תיקונים ואחזקה","ריהוט":"תיקונים ואחזקה","מזגן":"תיקונים ואחזקה",
-  "אמזון":"אחר","amazon":"אחר","עלי אקספרס":"אחר","aliexpress":"אחר","ksp":"אחר",
-  "הראל":"ביטוח בריאות","הפניקס":"ביטוח חיים","מנורה":"ביטוח חיים","כלל ביטוח":"ביטוח חיים","הכשרה":"ביטוח רכב","ביטוח לאומי":"ביטוח לאומי","ביטוח רכב":"ביטוח רכב","ביטוח דירה":"ביטוח דירה","ביטוח חובה":"ביטוח רכב","ביטוח מקיף":"ביטוח רכב",
-  "תרומה":"אחר","מעשר":"אחר","הלוואה":"אחר","משכנתא":"שכר דירה","ריבית":"אחר","גז":"חשמל ומים","מעגל":"חשמל ומים","חג":"מתנות ואירועים","פסח":"מתנות ואירועים","חנוכה":"מתנות ואירועים"};
-  /* this dictionary predates the current category list — remap its values */
-  Object.keys(EXTRA).forEach(function(k){ var n=_CAT_MIGRATE[EXTRA[k]]; if(n)EXTRA[k]=n; });
-  try{ if(typeof NLP_MAP!=="undefined") Object.assign(NLP_MAP,EXTRA); }catch(e){}
-  /* EXTRA is a stale dictionary loaded last — reapply the accurate mappings so they win */
-  try{ if(typeof _reapplyRefinements==="function") _reapplyRefinements(); }catch(e){}
-  function norm(s){ return (s||"").toString().toLowerCase().replace(/[֑-ׇ]/g,"").replace(/[׳״'"]/g,"").replace(/[־–—_-]/g," ").replace(/\s+/g," ").trim(); }
-  function uf(s){ return s.replace(/ם/g,"מ").replace(/ן/g,"נ").replace(/ך/g,"כ").replace(/ף/g,"פ").replace(/ץ/g,"צ"); }
-  var PREF=["מה","לה","שה","וה","כש","ב","ל","ה","ו","מ","ש","כ"],MEM="מ",DICT=null;
-  function forms(tok){ var f=[{v:tok,p:""}]; for(var i=0;i<PREF.length;i++){ var p=PREF[i]; if(tok.length>p.length+1&&tok.indexOf(p)===0) f.push({v:tok.slice(p.length),p:p}); } return f; }
-  // כולל גם BUSINESS_NLP_MAP כשורות נפרדות (לא ממוזג לתוך אותו מפתח) — כדי
-  // שמילה שקיימת בשני המילונים לא תדרוס אחת את השנייה; smart() מסנן בכל מקרה
-  // לפי valid (העסקי/האישי) בהתאם ל-_activeMode.
-  function build(){ var l=[]; try{Object.keys(NLP_MAP).forEach(function(k){l.push({k:k,c:NLP_MAP[k]});});}catch(e){} try{if(typeof BUSINESS_NLP_MAP!=="undefined")Object.keys(BUSINESS_NLP_MAP).forEach(function(k){l.push({k:k,c:BUSINESS_NLP_MAP[k]});});}catch(e){} var out=l.map(function(e){var nk=uf(norm(e.k));return{key:nk,cat:e.c,phrase:/\s/.test(nk)};}).filter(function(e){return e.key.length>=2;}); out.sort(function(a,b){return b.key.length-a.key.length;}); return out; }
-  function smart(desc,valid){ if(!DICT)DICT=build(); var input=uf(norm(desc)); if(!input||input.length<2)return null; var toks=input.split(" "); for(var i=0;i<DICT.length;i++){ var e=DICT[i]; if(valid.indexOf(e.cat)===-1)continue; if(e.phrase){ if(input.indexOf(e.key)!==-1)return e.cat; continue;} var sh=e.key.length<=3; for(var t=0;t<toks.length;t++){ var c=forms(toks[t]); for(var j=0;j<c.length;j++){ var f=c[j]; if(sh){ if(f.p.charAt(0)!==MEM&&f.v===e.key)return e.cat;} else { if(f.v===e.key||f.v.indexOf(e.key)!==-1)return e.cat;} } } } return null; }
-  window.categorize=function(desc,type){ try{ var valid=(typeof _activeMode!=="undefined"&&_activeMode==='business')?getEffectiveCats(type):(type==="income"?INCOME_CATS:EXPENSE_CATS); var k=normDesc(desc); if(!k)return null; if(learnedCats[k]&&valid.indexOf(learnedCats[k])!==-1)return learnedCats[k]; var best=null,bl=0; for(var lk in learnedCats){ if(lk.length>bl&&lk.length>=3&&k.indexOf(lk)!==-1&&valid.indexOf(learnedCats[lk])!==-1){best=learnedCats[lk];bl=lk.length;} } if(best)return best; return smart(desc,valid); }catch(e){ return null; } };
-})();
 
 
 document.addEventListener('DOMContentLoaded', init);

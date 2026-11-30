@@ -569,7 +569,7 @@ test('category suggestions ignore a response for an older description',async()=>
   const desc={value:'טקסט חדש'};
   const shown=[];
   const ctx=functions(['callAiCategorize'],{
-    txTypeFilter:'expense',_sb:{auth:{getSession:async()=>({data:{session:{access_token:'test'}}})}},
+    _activeMode:'personal',txTypeFilter:'expense',_sb:{auth:{getSession:async()=>({data:{session:{access_token:'test'}}})}},
     SUPA_URL:'https://example.invalid',SUPA_ANON:'test',userSettings:{},
     getEffectiveCats:()=>['מזון לבית'],document:{getElementById:()=>desc},
     fetch:async()=>({ok:true,json:async()=>({category:'מזון לבית'})}),
@@ -582,7 +582,7 @@ test('category suggestions ignore a response for an older description',async()=>
 test('category suggestions still accept a response for the current description',async()=>{
   const shown=[];
   const ctx=functions(['callAiCategorize'],{
-    txTypeFilter:'expense',_sb:{auth:{getSession:async()=>({data:{session:{access_token:'test'}}})}},
+    _activeMode:'personal',txTypeFilter:'expense',_sb:{auth:{getSession:async()=>({data:{session:{access_token:'test'}}})}},
     SUPA_URL:'https://example.invalid',SUPA_ANON:'test',userSettings:{},
     wizCats:()=>['מזון לבית'],document:{getElementById:()=>({value:'סופר'})},
     fetch:async()=>({ok:true,json:async()=>({category:'מזון לבית'})}),
@@ -1204,7 +1204,7 @@ test('apple pay merchants the dictionary cannot place are categorized by the AI 
 
 test('the AI merchant lookup accepts only known expense categories and survives failures',async()=>{
   let answer={category:'אוכל בחוץ ובילויים'},calls=0,ok=true;
-  const make=()=>functions(['_aiCategorizeMerchant'],{_aiCatCache:new Map(),_sb:{auth:{getSession:async()=>({data:{session:{access_token:'tok'}}})}},SUPA_URL:'https://x.test',SUPA_ANON:'anon',userSettings:{},EXPENSE_CATS:['אוכל בחוץ ובילויים','שונות'],AbortController,setTimeout,clearTimeout,fetch:async()=>{calls++;if(!ok)throw new Error('offline');return {ok:true,json:async()=>answer};}});
+  const make=()=>functions(['_aiCategorizeMerchant'],{_aiCatCache:new Map(),_sb:{auth:{getSession:async()=>({data:{session:{access_token:'tok'}}})}},SUPA_URL:'https://x.test',SUPA_ANON:'anon',userSettings:{},wizCats:()=>['אוכל בחוץ ובילויים','שונות'],AbortController,setTimeout,clearTimeout,fetch:async()=>{calls++;if(!ok)throw new Error('offline');return {ok:true,json:async()=>answer};}});
   const ctx=make();
   assert.equal(await ctx._aiCategorizeMerchant('A'),'אוכל בחוץ ובילויים');
   assert.equal(await ctx._aiCategorizeMerchant('A'),'אוכל בחוץ ובילויים');assert.equal(calls,1);
@@ -1220,12 +1220,22 @@ test('a client over the upcoming-meeting limit gets a clear message and keeps th
   assert.equal(ctx.reloaded,undefined);
   assert.equal(ctx._advisorMeetings.length,0);
 });
-test('every category named in the extra dictionary exists in the personal expense categories',()=>{
-  const cats=vm.runInNewContext(html.match(/const EXPENSE_CATS=(\[[^\]]*\]);/)[1]);
-  const block=html.match(/const _DICT_EXTRA=\{([^]*?)\n\};/)[1];
-  const values=[...block.matchAll(/:'([^']+)'/g)].map(m=>m[1]);
-  assert.ok(values.length>50);
-  assert.deepEqual(values.filter(v=>!cats.includes(v)),[]);
+test('expense classification follows the user rule, then learned choices, then the merchant dictionary',()=>{
+  const shared=html.slice(html.indexOf('const MERCHANTS_EXPENSE={'),html.indexOf('let learnedCats'));
+  const valid=['מזון לבית','תחביבים','אוכל בחוץ ובילויים','פארם','שונות'];
+  const ctx=vm.createContext({_activeMode:'personal',userSettings:{catRules:[]},learnedCats:{},wizCats:()=>valid});
+  const source=name=>html.slice(html.indexOf('function '+name+'('),html.indexOf('\n}',html.indexOf('function '+name+'('))+2);
+  vm.runInContext(shared+['normDesc','ruleCategory','categorize'].map(source).join('\n'),ctx);
+  const run=desc=>ctx.categorize(desc,'expense');
+  assert.equal(run('SUPER-PHARM'),'פארם');
+  assert.equal(run('מגהץ'),null);
+  assert.equal(run('חברת חשמל'),'שונות');
+  ctx.learnedCats={'אוכ':'אוכל בחוץ ובילויים','קפה השכונה':'תחביבים'};
+  assert.equal(run('אוכל לכלבים'),'שונות');
+  assert.equal(run('קפה השכונה 12'),'תחביבים');
+  ctx.userSettings.catRules=[{type:'expense',match:'שופרסל',cat:'תחביבים'}];
+  assert.equal(run('שופרסל דיל'),'תחביבים');
+  assert.ok(!html.includes('window.categorize'));
 });
 test('israeli id check digit',()=>{
   const ctx=functions(['_normalizeIsraeliId','_isValidIsraeliId']);
@@ -1720,10 +1730,6 @@ test('every income source carries to the next months',()=>{
   assert.equal(names(2026,11),'משכורת,סוני');
   assert.equal(names(2027,0),'משכורת,סוני');
   assert.equal(names(2026,9),'משכורת');
-});
-test('an electronics chain from the wallet is not filed under groceries',()=>{
-  const line=html.match(/const _DICT_EXTRA=\{\r?\n(.*)/)[1];
-  for(const name of ['מחסני חשמל','mahsanei hashmal'])assert.ok(line.includes("'"+name+"':'שונות'"));
 });
 test('two income sources cannot share a name',()=>{
   const ctx=functions(['_incomeDailyError']);

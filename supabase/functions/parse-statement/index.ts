@@ -76,6 +76,17 @@ const BUSINESS_EXPENSE_CATEGORIES = [
 ]
 const BUSINESS_INCOME_CATEGORIES = ['סליקה','העברות','ביט','הפקדות מזומן']
 
+const GUIDE = `Category guide (Israeli merchants, names may be Hebrew or English):
+- מזון לבית: supermarkets, grocery, minimarket, butcher, greengrocer, bakery (שופרסל, רמי לוי, ויקטורי, יוחננוף, אושר עד, AM:PM)
+- אוכל בחוץ ובילויים: restaurants, cafes, fast food, delivery (Wolt, תן ביס, סיבוס), cinema, shows, streaming
+- פארם: drugstores (סופר-פארם, Be, ניו פארם). Health funds, clinics, doctors, optics are בריאות
+- דלק וחניה: fuel stations (פז, דלק, סונול, דור אלון, טן), parking (פנגו, סלופארק)
+- תחב״צ: bus, train, rav-kav, taxis (Gett, Uber, Yango). Toll roads (כביש 6) are כבישי אגרה
+- ביגוד והנעלה: clothing and shoes. תחביבים: books, games, gym, sport
+- חופשה/טיול: airlines, hotels, booking sites. תיקוני רכב: garages, tyres, vehicle test
+- Electronics, furniture and home stores (KSP, באג, איקאה, מחסני חשמל) are שונות
+Use the guide only for categories that appear in the allowed list.`
+
 // free-tier availability varies per model; try in order and use the first that answers
 const MODELS = ['qwen/qwen3.8-27b']
 
@@ -125,6 +136,8 @@ For each transaction:
 4. type: "income" if money entered the account (salary, deposit, transfer in) or "expense" if money left it (purchase, withdrawal, standing order, transfer out). For a refund, cancellation or credit of an earlier purchase set type to "refund".
 
 5. category: if type is "income", exactly one of [${incomeCategories.join(', ')}]. If type is "expense", exactly one of [${expenseCategories.join(', ')}] — use "${SAVINGS_CATEGORY}" specifically for a standing transfer into a savings/deposit/investment account, not for regular spending.
+Credit-card statements often have a branch column (ענף) next to each merchant (for example מזון, מסעדות, אנרגיה, תקשורת, ביטוח, ביגוד, פארם). When it exists, rely on it together with the merchant name.
+${business === true ? 'This is a business account. Ad platforms (Facebook, Google Ads, Taboola) are קידום ממומן, software and phone services are מנויים ושירותים, couriers are ספקים.' : GUIDE}
 
 Also report for the page:
 - document_type: "card" for a credit-card company's itemised charges, "bank" for a current-account (עו״ש) statement, null if unclear

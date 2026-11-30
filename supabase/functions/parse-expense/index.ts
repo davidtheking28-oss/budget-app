@@ -54,6 +54,23 @@ const CATEGORIES = [
   'יהדות/חגים','ביטוח לאומי','שונות'
 ]
 
+const BUSINESS_CATEGORIES = [
+  'סחורה','קידום ממומן','צרכי משרד','קמפיינים','שיווק','ספקים','משכורות עובדים','פרילנסרים','צילום','עריכה','ביטוח לאומי עובדים','קורסים מקצועיים',
+  'משכורת לחשבון הבית','שכירות','ועד בית','חשמל','מים וביוב','ארנונה','גז','עמלות וריביות בנקים','ביטוחים','מנויים ושירותים','רואה חשבון',
+  'מקדמות ביטוח לאומי','מקדמות מס הכנסה','מע״מ','החזר הלוואות + חיוב קבוע','עסקאות בתשלומים','שונות'
+]
+
+const GUIDE = `Category guide (Israeli merchants, names may be Hebrew or English):
+- מזון לבית: supermarkets, grocery, minimarket, butcher, greengrocer, bakery (שופרסל, רמי לוי, ויקטורי, יוחננוף, אושר עד, AM:PM)
+- אוכל בחוץ ובילויים: restaurants, cafes, fast food, delivery (Wolt, תן ביס, סיבוס), cinema, shows, streaming
+- פארם: drugstores (סופר-פארם, Be, ניו פארם). Health funds, clinics, doctors, optics are בריאות
+- דלק וחניה: fuel stations (פז, דלק, סונול, דור אלון, טן), parking (פנגו, סלופארק)
+- תחב״צ: bus, train, rav-kav, taxis (Gett, Uber, Yango). Toll roads (כביש 6) are כבישי אגרה
+- ביגוד והנעלה: clothing and shoes. תחביבים: books, games, gym, sport
+- חופשה/טיול: airlines, hotels, booking sites. תיקוני רכב: garages, tyres, vehicle test
+- Electronics, furniture and home stores (KSP, באג, איקאה, מחסני חשמל) are שונות
+Use the guide only for categories that appear in the allowed list.`
+
 // free-tier availability varies per model; try in order and use the first that answers
 const MODELS = ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b']
 
@@ -87,12 +104,13 @@ Deno.serve(async (req) => {
 
     if (!await checkRateLimit(req)) return json({ error: 'rate_limited' }, 429)
 
-    const { message, customCats } = await req.json()
+    const { message, customCats, business } = await req.json()
     if (!message) return json({ error: 'missing_message' }, 400)
 
+    const base = business === true ? BUSINESS_CATEGORIES : CATEGORIES
     const cats = customCats?.length
-      ? [...CATEGORIES.slice(0, -1), ...customCats, 'שונות']
-      : CATEGORIES
+      ? [...base.slice(0, -1), ...customCats, 'שונות']
+      : base
 
     const system = `You are a budget categorization assistant for a Hebrew personal finance app.
 Given a transaction description (in Hebrew or English), extract:
@@ -101,6 +119,7 @@ Given a transaction description (in Hebrew or English), extract:
 3. description: clean short name of the merchant/purchase
 
 If unsure about the category, use "שונות".
+${business === true ? 'This is a business account. Ad platforms (Facebook, Google Ads, Taboola) are קידום ממומן, software and phone services are מנויים ושירותים, couriers are ספקים.' : GUIDE}
 Output ONLY a JSON object: {"category":"...","amount":null,"description":"..."}`
 
     const out = await callGroq(GROQ_KEY, [
