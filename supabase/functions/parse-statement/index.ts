@@ -55,7 +55,9 @@ const EXPENSE_CATEGORIES = [
   'מזון לבית','אוכל בחוץ ובילויים','פארם','דלק וחניה','מתנות לאירועים ולשמחות',
   'ביגוד והנעלה','תחב״צ','כבישי אגרה','תספורת וקוסמטיקה','תחביבים','סיגריות',
   'חופשה/טיול','עזרת/שמרטף','תיקוני רכב','בריאות','בעלי חיים','דמי כיס/ילדים',
-  'יהדות/חגים','ביטוח לאומי','שונות'
+  'יהדות/חגים','ביטוח לאומי',
+  'דיור','ועד בית','גז','ארנונה','מים וביוב','חשמל','ביטוחים','החזר הלוואות + חיוב קבוע','מנויים ושירותים',
+  'חינוך, חוגים וקייטנות','עמלת פעולות בערוץ ישיר','דמי כרטיס אשראי','ריבית על המינוס','שונות'
 ]
 // A transfer into savings is an expense line on the statement (money leaving the
 // account) but the advisor still needs to see it split out — it is the one
@@ -76,12 +78,13 @@ async function callGroq(key: string, messages: unknown[]) {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
       body: JSON.stringify({
-        model, messages, ...(model.startsWith('qwen/') ? { reasoning_effort: 'none' } : {}), temperature: 0, max_tokens: 2048,
+        model, messages, ...(model.startsWith('qwen/') ? { reasoning_effort: 'none' } : {}), temperature: 0, max_tokens: 4096,
         response_format: { type: 'json_object' },
       }),
     })
     const ai = await res.json()
     const text = ai?.choices?.[0]?.message?.content
+    if (res.ok && ai?.choices?.[0]?.finish_reason === 'length') return { truncated: true as const }
     if (res.ok && text) return { text, model }
     last = { status: res.status, detail: ai?.error?.message ?? 'no text in response' }
     console.error('groq failed', model, res.status, String(last.detail).slice(0, 200))
@@ -108,12 +111,17 @@ Deno.serve(async (req) => {
 For each transaction:
 1. date: transaction date as YYYY-MM-DD. These are Israeli documents: a comma is a THOUSANDS separator, not a decimal point — "3,770" means 3770, not 3.77. If the year is missing or ambiguous on the page${monthHint ? ` and the advisor has tagged this file as the month ${monthHint}, prefer that month/year` : ''}, use your best judgement from context on the page.
 2. desc: short merchant/description in Hebrew if possible
-3. amount: the transaction amount as a positive number regardless of direction (do not use a minus sign)
-4. type: "income" if money entered the account (salary, deposit, refund, transfer in) or "expense" if money left it (purchase, withdrawal, standing order, transfer out) — this is a bank account statement, not only a credit card, so both directions appear
+3. amount: the amount actually charged in shekels in this billing cycle, as a positive number (do not use a minus sign). For an installment purchase use this installment's charge, not the full price. For a foreign purchase use the shekel amount charged, not the foreign amount. Never use the running balance.
+4. type: "income" if money entered the account (salary, deposit, transfer in) or "expense" if money left it (purchase, withdrawal, standing order, transfer out). For a refund, cancellation or credit of an earlier purchase set type to "refund".
+
 5. category: if type is "income", exactly one of [${INCOME_CATEGORIES.join(', ')}]. If type is "expense", exactly one of [${ALL_EXPENSE_CATEGORIES.join(', ')}] — use "${SAVINGS_CATEGORY}" specifically for a standing transfer into a savings/deposit/investment account, not for regular spending.
 
+Also report for the page:
+- document_type: "card" for a credit-card company's itemised charges, "bank" for a current-account (עו״ש) statement, null if unclear
+- statement_month: "YYYY-MM" of the billing or statement month this page belongs to (for a card page the month of the charge date, not of the purchases), null if the page does not show it or spans several months
+
 Output ONLY a JSON object:
-{"transactions":[{"date":"YYYY-MM-DD","desc":"...","amount":123.4,"type":"income","category":"..."}],"page_looks_like_statement":true}
+{"document_type":"bank","statement_month":"YYYY-MM","transactions":[{"date":"YYYY-MM-DD","desc":"...","amount":123.4,"type":"income","category":"..."}],"page_looks_like_statement":true}
 
 If the page is not a statement page with transaction lines (e.g. a cover page, an ad, or unreadable), output {"transactions":[],"page_looks_like_statement":false}.`
 
@@ -127,28 +135,35 @@ If the page is not a statement page with transaction lines (e.g. a cover page, a
         ],
       },
     ])
+    if ('truncated' in out) return json({ error: 'truncated' }, 422)
     if ('error' in out) return json({ error: 'upstream', status: out.error.status }, 502)
     const text = out.text
 
     let parsed
-    try { parsed = JSON.parse(text) } catch { return json({ error: 'bad_json' }, 502) }
+    try { parsed = JSON.parse(text.replace(/^\s*```(?:json)?|```\s*$/g, '')) } catch { return json({ error: 'bad_json' }, 502) }
     if (!Array.isArray(parsed?.transactions)) return json({ error: 'bad_json' }, 502)
 
+    const toNumber = (value: unknown) => typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value.replace(/[^\d.\-]/g, '')) : NaN
     const transactions = parsed.transactions
-      .filter((t: unknown) => t && typeof (t as { amount?: unknown }).amount === 'number')
-      .map((t: { date?: unknown; desc?: unknown; amount: number; type?: unknown; category?: unknown }) => {
-        const type = t.type === 'income' ? 'income' : 'expense'
+      .filter((t: unknown) => t && Number.isFinite(toNumber((t as { amount?: unknown }).amount)))
+      .map((t: { date?: unknown; desc?: unknown; amount: unknown; type?: unknown; category?: unknown }) => {
+        const kind = String(t.type || '').toLowerCase()
+        const refund = kind === 'refund'
+        const type = refund || kind === 'income' || kind === 'credit' ? 'income' : 'expense'
         const validCats = type === 'income' ? INCOME_CATEGORIES : ALL_EXPENSE_CATEGORIES
         return {
           date: typeof t.date === 'string' ? t.date : null,
           desc: typeof t.desc === 'string' ? t.desc : '',
-          amount: Math.abs(t.amount),
+          amount: Math.abs(toNumber(t.amount)),
           type,
+          refund,
           category: validCats.includes(t.category as string) ? t.category : null,
         }
       })
 
-    return json({ transactions, page_looks_like_statement: !!parsed.page_looks_like_statement }, 200)
+    const document_type = parsed.document_type === 'bank' || parsed.document_type === 'card' ? parsed.document_type : null
+    const statement_month = /^\d{4}-(0[1-9]|1[0-2])$/.test(parsed.statement_month || '') ? parsed.statement_month : null
+    return json({ transactions, document_type, statement_month, page_looks_like_statement: !!parsed.page_looks_like_statement }, 200)
   } catch (err) {
     console.error('parse-statement', err)
     return json({ error: 'server' }, 500)

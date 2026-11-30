@@ -249,3 +249,18 @@ describe('mapping monthly row consistency', () => {
     expect(computeExpenseTypeBreakdown(computeCategoryAverages(transactions).averages).reduce((sum, part) => sum + part.value, 0)).toBe(summary.expense);
   });
 });
+
+describe('statement cleanup', () => {
+  it('drops a statement uploaded twice but keeps two real identical purchases', async () => {
+    const { dropRepeatedAcrossFiles } = await import('./mappingMath.js');
+    const row = file => ({ date: '2026-11-01', desc: 'x', amount: 15, type: 'expense', source_month: '2026-11', file });
+    expect(dropRepeatedAcrossFiles([row(1), row(1), row(2), row(2)])).toHaveLength(2);
+  });
+  it('excludes the card total from the bank page only when that month has a card file', async () => {
+    const { excludeCardTotals } = await import('./mappingMath.js');
+    const total = { doc: 'bank', desc: 'כאל', type: 'expense', source_month: '2026-11' };
+    expect(excludeCardTotals([total])[0].excluded).toBeUndefined();
+    expect(excludeCardTotals([total, { doc: 'card', desc: 'y', type: 'expense', source_month: '2026-11' }])[0].excluded).toBe(true);
+    expect(excludeCardTotals([{ ...total, desc: 'ביטוח ישראכרט' }, { doc: 'card', source_month: '2026-11' }])[0].excluded).toBeUndefined();
+  });
+});

@@ -15,10 +15,33 @@ export function manualMonthly(t) {
   return isPeriodTotal(t) ? amount / MANUAL_PERIOD_MONTHS : amount;
 }
 
-const CARD_CHARGE = /כרטיס אשראי|ישראכרט|לאומי קארד|דיינרס|אמריקן אקספרס|חיוב\s+(ויזה|כאל|מקס)|visa cal|isracard|max it/i;
+const CARD_CHARGE = /כרטיסי? אשראי|ישראכרט|ישרכרט|לאומי\s*(קארד|ויזה)|דיינרס|אמריקן אקספרס|מסטרקא?רד|מקס\s*איט|max\s*(it|איט)|isracard|visa cal|ויזה\s*כאל|(^|\s)(כאל|max|cal)(\s|$)|חיוב.{0,20}(ויזה|כאל|מקס)/i;
+const NOT_CARD_CHARGE = /דמי|ביטוח|עמל/;
 
 export function looksLikeCardCharge(t) {
-  return t.type !== 'income' && CARD_CHARGE.test(String(t.desc || ''));
+  const desc = String(t.desc || '');
+  return t.type !== 'income' && !NOT_CARD_CHARGE.test(desc) && CARD_CHARGE.test(desc);
+}
+
+export function dropRepeatedAcrossFiles(rows) {
+  const key = t => [t.date, t.desc, t.amount, t.type, t.source_month].join('|');
+  const perFile = new Map();
+  for (const t of rows) {
+    const counts = perFile.get(key(t)) || perFile.set(key(t), new Map()).get(key(t));
+    counts.set(t.file, (counts.get(t.file) || 0) + 1);
+  }
+  const left = new Map([...perFile].map(([k, counts]) => [k, Math.max(...counts.values())]));
+  return rows.filter(t => {
+    const k = key(t);
+    if (!left.get(k)) return false;
+    left.set(k, left.get(k) - 1);
+    return true;
+  });
+}
+
+export function excludeCardTotals(rows) {
+  const cardMonths = new Set(rows.filter(t => t.doc === 'card').map(t => t.source_month));
+  return rows.map(t => (t.doc === 'bank' && cardMonths.has(t.source_month) && looksLikeCardCharge(t) ? { ...t, excluded: true } : t));
 }
 
 function statementMonthCount(allTransactions) {

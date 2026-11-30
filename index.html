@@ -11147,66 +11147,84 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)_followMon
   };
 
   /* ----- enhanced importBankCSV with Max/Cal credit-card detection ----- */
+  window.parseStatementCsv=function(text){
+    function parseLine(line,sep){ var out=[],cur='',inQ=false; for(var i=0;i<line.length;i++){ var ch=line[i]; if(inQ){ if(ch==='"'){ if(line[i+1]==='"'){cur+='"';i++;} else inQ=false; } else cur+=ch; } else { if(ch==='"'&&cur==='')inQ=true; else if(ch===sep){out.push(cur);cur='';} else cur+=ch; } } out.push(cur); return out.map(function(c){return c.replace(/[‎‏‪-‮]/g,'').trim();}); }
+    var lines=text.split(/\r?\n/).filter(function(r){return r.trim();});
+    var sample=lines.slice(0,20).join('\n'),count=function(c){return sample.split(c).length-1;};
+    var sep=count('\t')>=count(',')&&count('\t')>count(';')?'\t':count(';')>count(',')?';':',';
+    var rows=lines.map(function(l){return parseLine(l,sep);});
+    function normDate(v){ var iso=String(v).match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/); if(iso)return iso[1]+'-'+iso[2].padStart(2,'0')+'-'+iso[3].padStart(2,'0'); var m=String(v).match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/); if(!m)return ''; return (m[3].length===2?'20'+m[3]:m[3])+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'); }
+    function normAmt(v){ var c=String(v).replace(/[^\d.\-]/g,''); if(/^\d+(\.\d+)?-$/.test(c))c='-'+c.slice(0,-1); if(!/^-?\d+(\.\d+)?$/.test(c)) return null; return parseFloat(c); }
+    var out=[];
+    var head=rows.slice(0,20).findIndex(function(r){var j=r.join(' ');return /תארי/.test(j)&&/סכום|חובה|זכות/.test(j);});
+    if(head<0)return out;
+    var header=rows[head],body=rows.slice(head+1);
+    function col(re){return header.findIndex(function(h){return re.test(h);});}
+    var ciOut=col(/חובה/),ciIn=col(/זכות/),ciCharge=col(/תאריך\s*ה?חיוב/),ciDate=header.findIndex(function(h){return /תארי/.test(h)&&!/חיוב|ערך/.test(h);});
+    if(ciDate<0)ciDate=col(/תארי/);
+    var ciDesc=col(/בית\s*ה?עסק|שם\s*בית|תיאור|פרטים|פעולה/);if(ciDesc<0)ciDesc=col(/שם/);
+    if(ciDate<0||ciDesc<0)return out;
+    if(ciOut>=0&&ciIn>=0){
+      body.forEach(function(c){
+        var date=normDate(c[ciDate]||''),desc=(c[ciDesc]||'').trim(),spent=normAmt(c[ciOut]||''),got=normAmt(c[ciIn]||'');
+        if(!date||!desc)return;
+        if(spent)out.push({date:date,desc:desc,amount:Math.abs(spent),type:'expense',bank:true});
+        else if(got)out.push({date:date,desc:desc,amount:Math.abs(got),type:'income',bank:true});
+      });
+      return out;
+    }
+    var ciAmt=col(/סכום\s*ה?חיוב/);if(ciAmt<0)ciAmt=col(/סכום\s*ה?עסק/);if(ciAmt<0)ciAmt=col(/סכום/);
+    if(ciAmt<0)return out;
+    var parsed=[];
+    body.forEach(function(c){
+      var date=normDate(c[ciDate]||''),desc=(c[ciDesc]||'').trim(),amount=normAmt(c[ciAmt]||'');
+      if(!date||!desc||!amount)return;
+      var part=c.join(' ').match(/תשלום\s*(\d+)\s*(?:מתוך|מ-?|\/)\s*(\d+)/);
+      if(part){desc+=' (תשלום '+part[1]+'/'+part[2]+')';if(ciCharge>=0)date=normDate(c[ciCharge]||'')||date;}
+      parsed.push({date:date,desc:desc,amount:amount});
+    });
+    var flip=parsed.filter(function(r){return r.amount<0;}).length>parsed.length/2?-1:1;
+    parsed.forEach(function(r){
+      var signed=r.amount*flip;
+      out.push(signed>0?{date:r.date,desc:r.desc,amount:signed,type:'expense'}:{date:r.date,desc:'זיכוי · '+r.desc,amount:-signed,type:'income'});
+    });
+    return out;
+  };
+  window.newStatementRows=function(rows){
+    var seen={},key=function(t){return t.date+'|'+t.desc+'|'+Math.abs(t.amount);};
+    transactions.forEach(function(t){seen[key(t)]=(seen[key(t)]||0)+1;});
+    return rows.filter(function(t){var k=key(t);if(seen[k]>0){seen[k]--;return false;}return true;});
+  };
+  window.isCardTotalRow=function(t){
+    var d=String(t.desc||'');
+    return t.type==='expense'&&!/דמי|ביטוח|עמל/.test(d)&&/כרטיסי? אשראי|ישראכרט|ישרכרט|לאומי\s*(קארד|ויזה)|דיינרס|אמריקן אקספרס|מסטרקא?רד|מקס\s*איט|max\s*(it|איט)|isracard|visa cal|ויזה\s*כאל|(^|\s)(כאל|max|cal)(\s|$)|חיוב.{0,20}(ויזה|כאל|מקס)/i.test(d);
+  };
   window.importBankCSV=function(){
-    var input=document.createElement('input'); input.type='file'; input.accept='.csv,.txt';
+    var input=document.createElement('input'); input.type='file'; input.accept='.csv,.txt,.tsv';
     input.onchange=function(e){
       var file=e.target.files[0]; if(!file) return;
       var reader=new FileReader();
-      reader.onload=function(ev){
+      reader.onload=async function(ev){
         try{
           var buf=ev.target.result;
           var text=new TextDecoder('utf-8').decode(buf);
           if(text.indexOf('�')!==-1){ try{ text=new TextDecoder('windows-1255').decode(buf); }catch(_e){} }
-          function parseLine(line){ var out=[],cur='',inQ=false; for(var i=0;i<line.length;i++){ var ch=line[i]; if(inQ){ if(ch==='"'){ if(line[i+1]==='"'){cur+='"';i++;} else inQ=false; } else cur+=ch; } else { if(ch==='"'&&cur==='')inQ=true; else if(ch===','){out.push(cur);cur='';} else cur+=ch; } } out.push(cur); return out.map(function(c){return c.trim();}); }
-          var rawRows=text.split(/\r?\n/).filter(function(r){return r.trim();});
-          if(!rawRows.length){ if(typeof showToast==='function') showToast('❌ לא נמצאו עסקאות בקובץ'); return; }
-          var existing=new Set(transactions.map(function(t){return t.date+'|'+t.desc+'|'+Math.abs(t.amount);}));
-          var imported=0, skippedDup=0;
-          function normDate(v){ var m=String(v).match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/); if(!m)return ''; var d=m[1].padStart(2,'0'),mo=m[2].padStart(2,'0'),y=m[3].length===2?'20'+m[3]:m[3]; return y+'-'+mo+'-'+d; }
-          function normAmt(v){ var c=String(v).replace(/[₪,\s]/g,'').replace(/[^\d.\-]/g,''); if(!/^-?\d+(\.\d+)?$/.test(c)) return null; return parseFloat(c); }
-          function addTx(date,desc,amount,forceType){ if(!date||!desc||!amount) return; var key=date+'|'+desc+'|'+Math.abs(amount); if(existing.has(key)){skippedDup++;return;} var type=forceType||(amount<0?'expense':'income'); var cat=categorize(desc,type)||(type==='expense'?(_activeMode==='business'?'אחר':'שונות'):'אחר'); transactions.push({id:Date.now()+Math.random(),type:type,cat:cat,desc:desc,amount:Math.abs(amount),date:date,recurring:false}); existing.add(key); imported++; }
           function detectSubs(){ var byDesc={}; transactions.filter(function(t){return t.type==='expense';}).forEach(function(t){var k=(t.desc||'').toLowerCase().trim();if(!byDesc[k])byDesc[k]=[];byDesc[k].push(t);}); var existingNames=new Set(subscriptions.map(function(s){return(s.name||'').toLowerCase();})); var found=[]; Object.keys(byDesc).forEach(function(k){var txs=byDesc[k];if(txs.length<2)return;if(existingNames.has(k))return;txs.sort(function(a,b){return a.date.localeCompare(b.date);}); var amounts=txs.map(function(t){return t.amount;}); var avg=amounts.reduce(function(s,a){return s+a;},0)/amounts.length; var ok=amounts.every(function(a){return Math.abs(a-avg)/avg<0.15;}); if(!ok)return; var dates=txs.map(function(t){return new Date(t.date);}); var intervals=[]; for(var i=1;i<dates.length;i++)intervals.push((dates[i]-dates[i-1])/86400000); var avgI=intervals.reduce(function(s,a){return s+a;},0)/intervals.length; var cycle=avgI>=25&&avgI<=35?'monthly':avgI>=340&&avgI<=390?'annual':null; if(!cycle)return; found.push({name:txs[0].desc,amount:Math.round(avg*100)/100,cycle:cycle});}); return found; }
-          function finish(){ if(imported>0){ saveData(); refreshAll(); showPage('dashboard',document.getElementById('nav-dashboard')); var msg='✓ יובאו '+imported+' עסקאות'+(skippedDup>0?' · '+skippedDup+' כפילויות דולגו':''); var subs=detectSubs(); if(subs.length){showDetectedSubs(subs,msg);}else{showToast(msg);} } else if(skippedDup>0){ showToast('כל העסקאות בקובץ כבר קיימות ('+skippedDup+' כפילויות)'); } else { showToast('❌ לא נמצאו עסקאות בקובץ'); } }
-
-          var header=parseLine(rawRows[0]); var hjoin=header.join(' ');
-          var isCard = /תארי/.test(hjoin) && /(בית\s*עסק|בית\s*העסק|שם)/.test(hjoin) && /סכום/.test(hjoin);
-          if(isCard){
-            function findCol(re){ for(var i=0;i<header.length;i++){ if(re.test(header[i])) return i; } return -1; }
-            var ciDate=findCol(/תארי/);
-            var ciDesc=findCol(/בית\s*עסק|בית\s*העסק|שם\s*בית|תיאור/); if(ciDesc<0) ciDesc=findCol(/שם/);
-            var ciAmt=findCol(/סכום\s*חיוב/); if(ciAmt<0) ciAmt=findCol(/סכום\s*עסק/); if(ciAmt<0) ciAmt=findCol(/סכום/);
-            if(ciDate>=0 && ciDesc>=0 && ciAmt>=0){
-              for(var r=1;r<rawRows.length;r++){
-                var cols=parseLine(rawRows[r]); if(cols.length<=Math.max(ciDate,ciDesc,ciAmt)) continue;
-                var dt=normDate(cols[ciDate]||''); var ds=(cols[ciDesc]||'').trim(); var am=normAmt(cols[ciAmt]||'');
-                if(dt&&ds&&am) addTx(dt,ds,Math.abs(am),'expense');
-              }
-              finish(); return;
-            }
-          }
-          var ciOut=header.findIndex(function(h){return /חובה/.test(h);}), ciIn=header.findIndex(function(h){return /זכות/.test(h);}), ciWhen=header.findIndex(function(h){return /תארי/.test(h);}), ciWhat=header.findIndex(function(h){return /תיאור|פרטים|פעולה/.test(h);});
-          if(ciOut>=0&&ciIn>=0&&ciWhen>=0&&ciWhat>=0){
-            rawRows.slice(1).forEach(function(row){
-              var cols=parseLine(row), dt=normDate(cols[ciWhen]||''), ds=(cols[ciWhat]||'').trim();
-              var out=normAmt(cols[ciOut]||''), inc=normAmt(cols[ciIn]||'');
-              if(out) addTx(dt,ds,Math.abs(out),'expense'); else if(inc) addTx(dt,ds,Math.abs(inc),'income');
-            });
-            finish(); return;
-          }
-          /* fallback: generic heuristic */
-          rawRows.forEach(function(row){
-            var cols=parseLine(row); if(cols.length<3) return;
-            var date='',desc='',nums=[];
-            for(var i=0;i<cols.length;i++){ var v=cols[i];
-              if(/^\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}$/.test(v)){ date=normDate(v); }
-              else { var clean=v.replace(/[,₪\s]/g,''); if(/^-?\d+(\.\d+)?$/.test(clean)&&clean!==''){ var n=parseFloat(clean); var isRef=clean.indexOf('.')===-1 && /^\d{6,}$/.test(clean.replace('-','')); if(!isRef&&Math.abs(n)>0&&Math.abs(n)<1000000) nums.push(n); } else if(v.length>1&&!/^\d+$/.test(v)){ desc=desc||v; } }
-            }
-            var cand=nums.slice(); if(cand.length>=2) cand.pop();
-            var amount=cand.find(function(n){return n!==0;})||0;
-            if(date&&desc&&amount!==0) addTx(date,desc,amount);
+          var rows=parseStatementCsv(text);
+          if(!rows.length){ showToast('❌ לא זוהתה טבלה עם תאריך וסכום בקובץ'); return; }
+          var fresh=newStatementRows(rows),skippedDup=rows.length-fresh.length;
+          if(!fresh.length){ showToast('כל העסקאות בקובץ כבר קיימות ('+skippedDup+' כפילויות)'); return; }
+          var cards=fresh.filter(function(t){return t.bank&&isCardTotalRow(t);});
+          if(cards.length&&await confirmSheet({icon:'💳',title:'חיוב כרטיס אשראי בדף הבנק',message:'נמצאו '+cards.length+' שורות של חיוב כרטיס אשראי. אם מייבאים גם את פירוט האשראי, כדאי לדלג עליהן כדי לא לספור פעמיים.',confirmText:'דלג עליהן',cancelText:'ייבא גם אותן'})) fresh=fresh.filter(function(t){return cards.indexOf(t)<0;});
+          var sumOf=function(type){return Math.round(fresh.filter(function(t){return t.type===type;}).reduce(function(s,t){return s+t.amount;},0)).toLocaleString('he-IL');};
+          if(!await confirmSheet({icon:'📄',title:'ייבוא עסקאות',message:'נמצאו '+fresh.length+' עסקאות\nהוצאות: ₪'+sumOf('expense')+'\nהכנסות: ₪'+sumOf('income')+(skippedDup?'\n'+skippedDup+' כפילויות ידולגו':'')+'\n\nלייבא?',confirmText:'ייבא'})) return;
+          fresh.forEach(function(t){
+            var cat=categorize(t.desc,t.type)||(t.type==='expense'?(_activeMode==='business'?'אחר':'שונות'):'אחר');
+            transactions.push({id:Date.now()+Math.random(),type:t.type,cat:cat,desc:t.desc,amount:t.amount,date:t.date,recurring:false});
           });
-          finish();
-        } catch(err){ _DEBUG&&console.warn(err); if(typeof showToast==='function') showToast('❌ לא ניתן לקרוא את הקובץ. נסה קובץ אחר'); }
+          saveData(); refreshAll(); showPage('dashboard',document.getElementById('nav-dashboard'));
+          var msg='✓ יובאו '+fresh.length+' עסקאות'; var subs=detectSubs(); if(subs.length){showDetectedSubs(subs,msg);}else{showToast(msg);}
+        } catch(err){ _DEBUG&&console.warn(err); showToast('❌ לא ניתן לקרוא את הקובץ. נסה קובץ אחר'); }
       };
       reader.readAsArrayBuffer(file);
     };
@@ -11230,20 +11248,15 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)_followMon
           found=found.concat(data.transactions||[]);
         }catch(_e){ failed++; }
       }
-      var existing=new Set(transactions.map(function(t){return t.date+'|'+t.desc+'|'+Math.abs(t.amount);}));
-      var fresh=[], dup=0;
-      found.forEach(function(t){
-        if(!/^\d{4}-\d{2}-\d{2}$/.test(t.date||'')||!t.desc||!t.amount) return;
-        var key=t.date+'|'+t.desc+'|'+t.amount;
-        if(existing.has(key)){ dup++; return; }
-        existing.add(key); fresh.push(t);
-      });
+      var usable=found.filter(function(t){return /^\d{4}-\d{2}-\d{2}$/.test(t.date||'')&&t.desc&&t.amount;});
+      usable.forEach(function(t){if(t.refund)t.desc='זיכוי · '+t.desc;});
+      var fresh=newStatementRows(usable), dup=usable.length-fresh.length, dropped=found.length-usable.length;
       if(!fresh.length){ showToast(dup?'כל העסקאות כבר קיימות ('+dup+' כפילויות)':(failed?'❌ לא הצלחתי לקרוא את התמונות':'❌ לא נמצאו עסקאות בתמונות')); return; }
       var sumOf=function(type){ return Math.round(fresh.filter(function(t){return t.type===type;}).reduce(function(s,t){return s+t.amount;},0)); };
-      var msg='נמצאו '+fresh.length+' עסקאות\nהוצאות: ₪'+sumOf('expense').toLocaleString('he-IL')+'\nהכנסות: ₪'+sumOf('income').toLocaleString('he-IL')+(dup?'\n'+dup+' כפילויות ידולגו':'')+(failed?'\n'+failed+' תמונות לא נקראו':'')+'\n\nלייבא?';
+      var msg='נמצאו '+fresh.length+' עסקאות\nהוצאות: ₪'+sumOf('expense').toLocaleString('he-IL')+'\nהכנסות: ₪'+sumOf('income').toLocaleString('he-IL')+(dup?'\n'+dup+' כפילויות ידולגו':'')+(failed?'\n'+failed+' תמונות לא נקראו':'')+(dropped?'\n'+dropped+' שורות בלי תאריך ברור לא ייובאו':'')+'\n\nלייבא?';
       if(!await confirmSheet({icon:'📄',title:'ייבוא עסקאות',message:msg,confirmText:'ייבא'})) return;
       fresh.forEach(function(t){
-        var cat=categorize(t.desc,t.type)||(t.type==='expense'?(_activeMode==='business'?'אחר':'שונות'):'אחר');
+        var cat=categorize(t.desc,t.type)||(_activeMode!=='business'&&t.category)||(t.type==='expense'?(_activeMode==='business'?'אחר':'שונות'):'אחר');
         transactions.push({id:Date.now()+Math.random(),type:t.type,cat:cat,desc:t.desc,amount:t.amount,date:t.date,recurring:false});
       });
       saveData(); refreshAll(); showPage('dashboard',document.getElementById('nav-dashboard'));

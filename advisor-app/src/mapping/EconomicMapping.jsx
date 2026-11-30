@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Chart as ChartJS, BarElement, ArcElement, CategoryScale, LinearScale, Tooltip, Legend } from 'chart.js';
 import { Bar, Doughnut } from 'react-chartjs-2';
 import { useEconomicMapping } from './useEconomicMapping.js';
-import { computeCategoryAverages, computeCashflowSummary, looksLikeCardCharge, computeExpenseTypeBreakdown, computeMappingRows, mortgageMappingAmount } from './mappingMath.js';
+import { computeCategoryAverages, computeCashflowSummary, looksLikeCardCharge, dropRepeatedAcrossFiles, excludeCardTotals, computeExpenseTypeBreakdown, computeMappingRows, mortgageMappingAmount } from './mappingMath.js';
 import { categorizeByDictionary } from './categorizeDict.js';
 import { learnCategory, lookupLearnedCategory, normalizeDescription, syncLearnedFromAccount, pushLearnedToAccount } from './learnedCategories.js';
 import { resizeImageToJpeg } from './resizeImage.js';
@@ -109,7 +109,12 @@ async function runPool(items, concurrency, worker) {
   return results;
 }
 
-async function callParseStatement(page, monthHint) {
+const PARSE_ERRORS = {
+  rate_limited: 'נשלחו יותר מדי עמודים בזמן קצר. נסה שוב בעוד כעשר דקות.',
+  truncated: 'יש בעמוד יותר מדי שורות לקריאה אחת. נסה לפצל את הקובץ או לצלם חצי עמוד בכל פעם.'
+};
+
+async function callParseStatement(page, monthHint, attempt = 0) {
   const { data: { session } } = await supabase.auth.getSession();
   const res = await fetch(SUPA_URL + '/functions/v1/parse-statement', {
     method: 'POST',
@@ -117,7 +122,13 @@ async function callParseStatement(page, monthHint) {
     body: JSON.stringify({ image: page.data, mediaType: page.mediaType, monthHint })
   });
   const body = await res.json().catch(() => ({}));
-  if (!res.ok || body.error) throw new Error(body.error || 'שגיאה בעיבוד הקובץ');
+  if (!res.ok || body.error) {
+    if (attempt < 2 && (res.status === 502 || (res.status === 429 && body.error !== 'rate_limited'))) {
+      await new Promise(resolve => setTimeout(resolve, 4000));
+      return callParseStatement(page, monthHint, attempt + 1);
+    }
+    throw new Error(PARSE_ERRORS[body.error] || 'לא ניתן היה לקרוא את הקובץ כרגע. נסה שוב בעוד כמה דקות.');
+  }
   return body;
 }
 
@@ -126,7 +137,8 @@ function pickCategory(t, type) {
   const fromModel = t.category || null;
   if (fromModel === SAVINGS_CATEGORY) return fromModel;
   if (type === 'income') return fromModel || categorizeByDictionary(t.desc, type) || fallback;
-  return lookupLearnedCategory(t.desc) || categorizeByDictionary(t.desc, type) || fromModel || fallback;
+  const known = categorizeByDictionary(t.desc, type);
+  return lookupLearnedCategory(t.desc) || (known !== 'שונות' && known) || fromModel || known || fallback;
 }
 
 async function processQueue(queue, setQueue) {
@@ -145,20 +157,24 @@ async function processQueue(queue, setQueue) {
         setQueue(q => q.map(x => (x.id === item.id ? { ...x, status: `שולח עמוד ${idx + 1}/${pages.length}` } : x)));
         return callParseStatement(page, monthHint);
       });
+      const doc = pageResults.find(r => r.document_type)?.document_type;
+      const billed = pageResults.find(r => /^\d{4}-\d{2}$/.test(r.statement_month || ''))?.statement_month;
       for (const r of pageResults) {
         for (const t of (r.transactions || [])) {
           const sourceMonth = item.monthTag !== 'auto'
             ? item.monthTag
-            : (t.date && /^\d{4}-\d{2}/.test(t.date) ? t.date.slice(0, 7) : null);
+            : r.statement_month || billed || (t.date && /^\d{4}-\d{2}/.test(t.date) ? t.date.slice(0, 7) : null);
           if (!sourceMonth) continue;
-          const type = t.type === 'income' ? 'income' : 'expense';
+          const type = t.type === 'income' && !t.refund ? 'income' : 'expense';
           allTx.push({
             date: t.date || null,
-            desc: t.desc || '',
-            amount: t.amount,
+            desc: t.refund ? 'זיכוי · ' + (t.desc || '') : t.desc || '',
+            amount: t.refund ? -Math.abs(t.amount) : t.amount,
             type,
-            category: pickCategory(t, type),
-            source_month: sourceMonth
+            category: pickCategory(t.refund ? { ...t, category: null } : t, type),
+            source_month: sourceMonth,
+            ...(doc ? { doc } : {}),
+            file: item.id
           });
         }
       }
@@ -178,7 +194,7 @@ async function processQueue(queue, setQueue) {
   return { allTx, finalItems };
 }
 
-const MAX_MONTHS = 3;
+const MAX_FILES = 8;
 
 function addFiles(setQueue, fileList, defaultMonth, onDropped) {
   const added = Array.from(fileList).map(file => ({
@@ -191,7 +207,7 @@ function addFiles(setQueue, fileList, defaultMonth, onDropped) {
     error: null
   }));
   setQueue(q => {
-    const room = Math.max(0, MAX_MONTHS - q.length);
+    const room = Math.max(0, MAX_FILES - q.length);
     if (added.length > room && onDropped) onDropped(added.length - room);
     return [...q, ...added.slice(0, room)];
   });
@@ -291,8 +307,8 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
 
   function pickFiles(fileList) {
     if (!fileList?.length) return;
-    addFiles(setQueue, fileList, opts[1].value, dropped => {
-      toast(`ניתן להעלות עד ${MAX_MONTHS} חודשים בבת אחת — ${dropped} קבצים לא נוספו`, 'error');
+    addFiles(setQueue, fileList, 'auto', dropped => {
+      toast(`ניתן להעלות עד ${MAX_FILES} קבצים בבת אחת — ${dropped} קבצים לא נוספו`, 'error');
     });
   }
 
@@ -312,19 +328,19 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
 
   async function process(confirmed) {
     if (!queue.length || processing) return;
+    const retrying = queue.every(x => x.status === 'error');
     if (!confirmed) {
       const reasons = [];
-      if (data?.transactions?.some(t => !t.manual)) reasons.push('קיים כבר מיפוי שמור עבור לקוח זה, העלאה חדשה תחליף אותו.');
-      const taggedMonths = queue.map(x => x.monthTag).filter(m => m !== 'auto');
-      const dupMonth = taggedMonths.find((m, i) => taggedMonths.indexOf(m) !== i);
-      if (dupMonth) reasons.push(`יותר מקובץ אחד מסומן לאותו חודש (${dupMonth}).`);
+      if (!retrying && data?.transactions?.some(t => !t.manual)) reasons.push('קיים כבר מיפוי שמור עבור לקוח זה, העלאה חדשה תחליף אותו.');
       if (reasons.length) { setConfirmText(reasons.join(' ') + ' להמשיך?'); return; }
     }
     setConfirmText(null);
     setProcessing(true);
     await syncLearnedFromAccount(supabase);
-    const { allTx: statementTx, finalItems } = await processQueue(queue, setQueue);
-    if (!statementTx.length) {
+    const { allTx: parsedTx, finalItems } = await processQueue(queue, setQueue);
+    const kept = retrying ? (data?.transactions || []).filter(t => !t.manual) : [];
+    const statementTx = excludeCardTotals(dropRepeatedAcrossFiles([...kept, ...parsedTx]));
+    if (!parsedTx.length) {
       toast('לא זוהו תנועות בקבצים שהועלו', 'error');
       markUploadFailure(finalItems.filter(x => x.status === 'error').map(x => x.name));
       setProcessing(false);
@@ -363,7 +379,9 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
     });
     setProcessing(false);
     if (ok !== false) {
-      toast('המיפוי נשמר', 'success');
+      const kinds = ['bank', 'card'].map(kind => new Set(parsedTx.filter(t => t.doc === kind).map(t => t.file)).size);
+      const skipped = statementTx.filter(t => t.excluded && looksLikeCardCharge(t)).length;
+      toast(`המיפוי נשמר. זוהו ${kinds[0]} קובצי עו״ש ו-${kinds[1]} פירוטי אשראי${skipped ? `, ו-${skipped} חיובי אשראי בעו״ש הוחרגו כדי לא לספור פעמיים` : ''}`, 'success');
       // keep failed files visible instead of wiping them along with the successful
       // ones — otherwise a partial-batch failure disappears the moment the save succeeds
       setQueue(failed);
@@ -771,21 +789,21 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
             accept="image/*,application/pdf"
             multiple
             onChange={e => { pickFiles(e.target.files); e.target.value = ''; }}
-            disabled={processing || queue.length >= MAX_MONTHS}
+            disabled={processing || queue.length >= MAX_FILES}
           />
           <label
             className={styles.dropLabel}
             role="button"
-            tabIndex={processing || queue.length >= MAX_MONTHS ? -1 : 0}
-            onClick={() => !processing && queue.length < MAX_MONTHS && fileInputRef.current?.click()}
-            onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && !processing && queue.length < MAX_MONTHS) { e.preventDefault(); fileInputRef.current?.click(); } }}
+            tabIndex={processing || queue.length >= MAX_FILES ? -1 : 0}
+            onClick={() => !processing && queue.length < MAX_FILES && fileInputRef.current?.click()}
+            onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && !processing && queue.length < MAX_FILES) { e.preventDefault(); fileInputRef.current?.click(); } }}
           >
             <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 15V3M7 8l5-5 5 5" />
               <path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
             </svg>
-            <span>גרור עד {MAX_MONTHS} חודשי דפי חשבון — 3 החודשים האחרונים (PDF או תמונות) או לחץ לבחירה</span>
-            <span className={styles.dropHint}>כל קובץ מיוצג בנפרד — סמן לאיזה חודש קלנדרי הוא שייך.</span>
+            <span>גרור עד {MAX_FILES} קבצים, עו״ש ופירוט אשראי של 3 החודשים האחרונים (PDF או תמונות), או לחץ לבחירה</span>
+            <span className={styles.dropHint}>החודש וסוג הדף מזוהים אוטומטית. אפשר לקבוע חודש ידנית לכל קובץ.</span>
           </label>
         </div>
 
