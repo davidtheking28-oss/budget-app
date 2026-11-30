@@ -1836,7 +1836,7 @@ test('a renamed category does not come back from a stale device',()=>{
   assert.equal(out.budgets.groceries['2026-12'],500);
 });
 function monthCtx(month,extra={}){
-  const ctx=planCtx(month,{transactions:[],_syncMeta:{del:{tx:{}}},navigator:{onLine:true},...extra});
+  const ctx=planCtx(month,{transactions:[],_syncMeta:{del:{tx:{}}},navigator:{onLine:true},_fillMissedMonths:()=>false,...extra});
   for(const name of ['_fxApply','_fxUpsert','_fxTxId','_fundPostsTx','_varCatsFor','_fundStats']){
     const match=html.match(new RegExp('function '+name+'\\([^]*?\\n\\}'));
     assert.ok(match,'missing '+name);
@@ -1924,4 +1924,28 @@ test('income owned by a source with a day, or removed from the plan, is not copi
   const owned=desc=>ctx._ownedByIncomeSource({type:'income',desc});
   assert.equal(owned('Salary'),true);assert.equal(owned('Old job'),true);assert.equal(owned('Rent'),false);assert.equal(owned('Gift'),false);
   assert.equal(ctx._ownedByIncomeSource({type:'expense',desc:'Salary'}),false);
+});
+
+function missedMonthContext(){
+  const ctx=syncedFixedContext();
+  ctx._curMonthKey=()=> '2027-01';ctx._localStorageOwner='guest';ctx._planCloudReady=false;ctx.loans=[];ctx.payments=[];ctx.FIXED_AUTO={};ctx.FIXED_CATS=['חשמל'];
+  ctx._planFor=(kind,cat,key,live)=>live;ctx._planSource=()=>null;
+  ctx._nextMonthKey=k=>{const [y,m]=k.split('-').map(Number);return m===12?(y+1)+'-01':y+'-'+String(m+1).padStart(2,'0');};
+  ctx._incomeSourcesFor=()=>[{name:'Salary',amount:'100',day:'31'}];ctx._ownedByIncomeSource=t=>t.desc==='Salary';
+  vm.runInContext(html.match(/function _recurId\([^\n]*\}/)[0],ctx);
+  ctx.fixedExpenses=[{id:'חשמל',amount:420}];
+  ctx.transactions=[{id:'fx|2026-11|חשמל',type:'expense',cat:'חשמל',amount:420,date:'2026-11-01',fx:true},{id:7,type:'expense',cat:'x',desc:'gym',amount:50,date:'2026-11-15',recurring:true}];
+  return ctx;
+}
+test('a month nobody opened the app in still gets fixed expenses, salary and recurring rows, once',()=>{
+  const ctx=missedMonthContext();
+  assert.equal(ctx._fillMissedMonths(),true);
+  const dec=ctx.transactions.filter(t=>t.date.startsWith('2026-12')).map(t=>t.id).sort();
+  assert.deepEqual(dec,['fx|2026-12|חשמל','rc|2026-12|7','ri|2026-12|0']);
+  assert.equal(ctx.transactions.find(t=>t.id==='ri|2026-12|0').date,'2026-12-31');
+  assert.equal(ctx._fillMissedMonths(),false);
+});
+test('missed months are not invented before the cloud copy arrives or after a deletion',()=>{
+  const waiting=missedMonthContext();waiting._localStorageOwner='user';assert.equal(waiting._fillMissedMonths(),false);
+  const deleted=missedMonthContext();deleted._syncMeta.del.tx={'fx|2026-12|חשמל':1,'rc|2026-12|7':1,'ri|2026-12|0':1};assert.equal(deleted._fillMissedMonths(),false);
 });

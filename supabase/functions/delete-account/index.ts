@@ -8,8 +8,8 @@ const CORS = {
 // Budget owns these. Everything else in this project belongs to the trading
 // journal and must not be touched from here.
 const BY_USER = ['budget_data', 'push_subscriptions', 'push_log', 'ai_requests', 'support_messages', 'client_errors', 'advisor_access_requests', 'expense_hooks', 'incoming_expenses', 'budget_history']
-const BY_CLIENT = ['advisor_clients', 'advisor_meetings', 'advisor_notes', 'advisor_tasks', 'economic_mappings', 'report_shares', 'advisor_client_archive', 'advisor_invites']
-const BY_ADVISOR = ['advisor_client_deals', 'advisor_families', 'advisor_clients', 'advisor_meetings', 'advisor_notes', 'advisor_tasks', 'economic_mappings', 'report_shares', 'advisor_client_archive', 'advisor_prospects', 'advisor_leads', 'advisor_biz_records', 'advisor_merchant_rules', 'advisor_invites']
+const BY_CLIENT = ['advisor_clients', 'advisor_meetings', 'advisor_notes', 'advisor_tasks', 'economic_mappings', 'report_shares', 'advisor_client_archive', 'advisor_invites', 'advisor_client_vault']
+const BY_ADVISOR = ['advisor_client_deals', 'advisor_families', 'advisor_clients', 'advisor_meetings', 'advisor_notes', 'advisor_tasks', 'economic_mappings', 'report_shares', 'advisor_client_archive', 'advisor_prospects', 'advisor_leads', 'advisor_biz_records', 'advisor_merchant_rules', 'advisor_invites', 'advisor_client_vault']
 
 // The Supabase project is shared with the trading-journal app, which means
 // auth.users is shared too. Deleting the auth row for someone who also uses that

@@ -5501,19 +5501,35 @@ async function leaveHousehold(){
   if(!_cloudHousehold||!_sb)return;
   const btn=(typeof event!=='undefined'&&event)?event.target:null;
   const prevLabel=btn?btn.textContent:null;
+  const member=_cloudHousehold.role!=='owner';
+  if(!(await confirmSheet({icon:'👥',title:member?'עזיבת התקציב המשפחתי':'ביטול השיתוף',message:member?'המכשיר יחזור לתקציב האישי שלך. התקציב המשותף יישאר אצל בעליו.':'בן או בת המשפחה לא יראו יותר את התקציב שלך.',confirmText:member?'עזוב':'בטל שיתוף',danger:true})))return;
+  const restore=()=>{if(btn){btn.disabled=false;btn.textContent=prevLabel;}};
   if(btn){btn.disabled=true;btn.textContent='מבטל שיתוף...';}
-  if(_cloudHousehold.role==='owner'){
-    await _sb.from('households').delete().eq('owner_id',_cloudUser.id);
-  } else {
-    await _sb.rpc('leave_household');
-    _householdOwner=null;
+  if(member){
+    _flushLocalSave();
+    if(_syncPending)await _doCloudSave();
+    if(_syncPending){restore();showToast('❌ יש שינויים שעוד לא נשמרו בענן. נסה שוב עם חיבור');return;}
+  }
+  const {error}=member?await _sb.rpc('leave_household'):await _sb.from('households').delete().eq('owner_id',_cloudUser.id);
+  if(error){restore();showToast('❌ הפעולה נכשלה, נסה שוב');return;}
+  if(member){
+    clearTimeout(_cloudSaveTimer);
+    localStorage.removeItem('household_owner_cache');
+    _forgetLocalBudget();
+    location.reload();
+    return;
   }
   _cloudHousehold=null;
   _householdOwner=null;
   try{localStorage.removeItem('household_owner_cache');}catch(e){}
   if(_realtimeChannel){_sb.removeChannel(_realtimeChannel);_realtimeChannel=null;}
   renderCloudSection();
-  showToast('✓ עזבת את התקציב המשפחתי');
+  showToast('✓ השיתוף בוטל');
+}
+function _forgetLocalBudget(){
+  _householdFor=null;
+  const names=['budget_tx','budget_goals','budget_subs','budget_limits','budget_loans','budget_payments','budget_fixed','budget_insurances','budget_settings','budget_settings_ts','budget_settings_base','budget_sync_meta','budget_sync_pending'];
+  [...names,...names.map(name=>name+'_business'),'budget_autobackup','budget_autobackup_prev','budget_autobackup_ts'].forEach(key=>localStorage.removeItem(key));
 }
 // ── Advisor link (client side) ──────────────────────────────────
 let _advisorLink = null;
@@ -6105,8 +6121,10 @@ async function _promptAdvisorInvite(){
 async function removeAdvisorLink(){
   if(!_advisorLink||!_sb)return;
   const btn=(typeof event!=='undefined'&&event)?event.target:null;
+  if(!(await confirmSheet({icon:'💬',title:'ניתוק היועץ',message:'היועץ לא יוכל יותר לראות ולעדכן את התקציב שלך.',confirmText:'נתק',danger:true})))return;
   if(btn)btn.disabled=true;
-  await _sb.from('advisor_clients').delete().eq('id',_advisorLink.id).eq('client_id',_cloudUser.id);
+  const {error}=await _sb.from('advisor_clients').delete().eq('id',_advisorLink.id).eq('client_id',_cloudUser.id);
+  if(error){if(btn)btn.disabled=false;showToast('❌ הניתוק נכשל, נסה שוב');return;}
   _advisorLink=null;
   renderAdvisorLinkSection();
 }
@@ -8729,6 +8747,34 @@ function _fxUpsert(mkey,cat,amount,overwrite){
   if(overwrite&&transactions[i].amount!==amount){transactions[i].amount=amount;return true;}
   return false;
 }
+function _fillMissedMonths(){
+  const current=_curMonthKey();
+  const last=transactions.filter(t=>t.fx&&String(t.id).slice(3,10)<current).map(t=>String(t.id).slice(3,10)).sort().pop();
+  if(!last||_localStorageOwner!=='guest'&&!_planCloudReady)return false;
+  const missed=[];
+  for(let m=_nextMonthKey(last);m<current;m=_nextMonthKey(m))missed.push(m);
+  let changed=false,previous=missed.length>3?null:last;
+  for(const m of missed.slice(-3)){
+    const [year,month]=m.split('-').map(Number),days=new Date(year,month,0).getDate();
+    const dated=day=>m+'-'+String(Math.min(day,days)).padStart(2,'0');
+    const inMonth=key=>transactions.filter(t=>(t.date||'').startsWith(key));
+    const add=tx=>{if(!_syncMeta.del.tx[tx.id]&&!transactions.some(t=>t.id===tx.id)){transactions.unshift(tx);changed=true;}};
+    getEffectiveFixedCats().forEach(cat=>{
+      if(_syncMeta.del.tx[_fxTxId(m,cat)])return;
+      if(_fxRow(cat)?.linkedSource&&inMonth(m).some(t=>!t.fx&&t.cat===cat))return;
+      const amount=_fundPostsTx(cat)?_planSource(cat,m)??_planFor('fixed',cat,m,_fxMonthly(cat)):0;
+      if(amount>0)changed=_fxUpsert(m,cat,amount,false)||changed;
+    });
+    const named=new Set(inMonth(m).map(t=>(t.desc||'')+'|'+t.cat));
+    if(previous)inMonth(previous).filter(t=>t.recurring&&!t.fx&&!_ownedByIncomeSource(t)&&!named.has((t.desc||'')+'|'+t.cat)).forEach(t=>add({id:_recurId(m,t),type:t.type,cat:t.cat,desc:t.desc,amount:t.amount,date:dated(+String(t.date).slice(8,10)||1),recurring:true,fixed:t.fixed}));
+    const received=new Set(inMonth(m).filter(t=>t.type==='income').map(t=>(t.desc||'').trim().toLowerCase()));
+    _incomeSourcesFor(year,month-1).forEach((s,index)=>{
+      if(s.name&&s.amount&&s.day&&!received.has(s.name.trim().toLowerCase()))add({id:'ri|'+m+'|'+index,type:'income',cat:'הכנסה',desc:s.name,amount:parseFloat(s.amount),date:dated(parseInt(s.day)),recurring:true});
+    });
+    previous=m;
+  }
+  return changed;
+}
 function _fxApply(){
   const mkey=_curMonthKey();
   let changed=false;
@@ -8737,6 +8783,7 @@ function _fxApply(){
     _rollPlan();_recordPlan();_persistPlan();
     changed=true;
   }
+  changed=_fillMissedMonths()||changed;
   getEffectiveFixedCats().forEach(cat=>{
     if(_syncMeta.del.tx[_fxTxId(mkey,cat)])return;
     const linked=!!_fxRow(cat)?.linkedSource;
