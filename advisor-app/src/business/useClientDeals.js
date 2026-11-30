@@ -1,4 +1,5 @@
-import { syncJourneyMeetings, meetingPresentationStatus } from './journeyMath.js';
+import { syncJourneyMeetings, meetingPresentationStatus, markUploadedDocuments } from './journeyMath.js';
+import { loadDocumentRows, docsMissing, docsMonths, docsRequired } from './clientDocuments.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../supabaseClient.js';
 import { toast } from '../toast.js';
@@ -17,15 +18,17 @@ export function useClientDeals(advisorId) {
     try {
     const { data: links, error: linkError } = await supabase
       .from('advisor_clients')
-      .select('id, client_id, client_email, name, phone, created_at')
+      .select('id, client_id, client_email, name, phone, created_at, requested_by_client')
       .eq('advisor_id', advisorId)
       .in('status', ['active', 'manual'])
       .order('created_at', { ascending: false });
     if (linkError) throw linkError;
     if (request !== requestRef.current) return;
-    const [{ data: deals, error: dealError }, { data: appointments, error: meetingError }] = await Promise.all([
+    const docClients = (links || []).filter(link => link.client_id && docsRequired(link)).map(link => link.client_id);
+    const [{ data: deals, error: dealError }, { data: appointments, error: meetingError }, documents] = await Promise.all([
       supabase.from('advisor_client_deals').select('*').eq('advisor_id', advisorId),
-      supabase.from('advisor_meetings').select('id,client_id,scheduled_at,status,for_client,summary,decisions,requested_by_client').eq('advisor_id', advisorId)
+      supabase.from('advisor_meetings').select('id,client_id,scheduled_at,status,for_client,summary,decisions,requested_by_client').eq('advisor_id', advisorId),
+      docClients.length ? loadDocumentRows(supabase, docClients).catch(() => null) : null
     ]);
     if (request !== requestRef.current) return;
     if (dealError || meetingError) throw dealError || meetingError;
@@ -34,7 +37,8 @@ export function useClientDeals(advisorId) {
     setRows((links || []).map(link => {
       const clientMeetings = (appointments || []).filter(row => row.client_id === link.client_id);
       const nextAppointment = clientMeetings.filter(row => row.status !== 'declined' && new Date(row.scheduled_at).getTime() > Date.now()).sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at))[0] || null;
-      return { ...link, nextAppointment: nextAppointment ? { ...nextAppointment, status: meetingPresentationStatus(nextAppointment) } : null, deal: { ...(byLink[link.id] || {}), journey: syncJourneyMeetings(byLink[link.id]?.journey, clientMeetings) } };
+      const uploaded = !!documents && docsRequired(link) && !docsMissing(documents.filter(row => row.client_id === link.client_id), docsMonths(link.created_at)).length;
+      return { ...link, nextAppointment: nextAppointment ? { ...nextAppointment, status: meetingPresentationStatus(nextAppointment) } : null, deal: { ...(byLink[link.id] || {}), journey: markUploadedDocuments(syncJourneyMeetings(byLink[link.id]?.journey, clientMeetings), uploaded) } };
     }));
     } catch (err) { if (request === requestRef.current && !background) setError(err); }
     finally { if (request === requestRef.current) setLoading(false); }

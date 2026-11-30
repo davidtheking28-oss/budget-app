@@ -120,6 +120,10 @@ export function nextMeeting(raw) {
   return next ? { title: next.title, date: j.meetings[next.key].date || '', status: j.meetings[next.key].meetingStatus || null } : null;
 }
 
+export function markUploadedDocuments(journey, uploaded) {
+  return uploaded ? { ...journey, onboarding: { ...journey.onboarding, uploaded: true } } : journey;
+}
+
 export function journeyAttention(raw) {
   const j = readJourney(raw);
   const items = [];

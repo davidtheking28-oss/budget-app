@@ -129,3 +129,11 @@ describe('a meeting that already took place', () => {
     expect(syncJourneyMeetings({ meetings: { m1: { done: false, notDoneId: 'x1' } } }, [row], now).meetings.m1.done).toBe(false);
   });
 });
+
+describe('markUploadedDocuments', () => {
+  it('ticks only the uploaded step once all documents are in', async () => {
+    const { markUploadedDocuments, readJourney } = await import('./journeyMath.js');
+    expect(markUploadedDocuments(readJourney(), true).onboarding).toEqual({ uploaded: true });
+    expect(markUploadedDocuments(readJourney(), false).onboarding).toEqual({});
+  });
+});
