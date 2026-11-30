@@ -8,8 +8,9 @@ const GROUPS = [['income', 'הכנסות'], ['fixed', 'הוצאות קבועות
 
 export default function AvgMonthEditor({ snapshot, onChange, onReset }) {
   const totals = avgMonthTotals(snapshot);
-  const setAmount = (index, value) => {
-    const amount = parseFloat(value) || 0;
+  const setAmount = (index, input) => {
+    const amount = parseFloat(input.value);
+    if (!(amount >= 0)) { input.value = snapshot.rows[index].amount; return; }
     if (amount === snapshot.rows[index].amount) return;
     onChange(amount > 0 ? snapshot.rows.map((row, i) => (i === index ? { ...row, amount } : row)) : snapshot.rows.filter((_, i) => i !== index));
   };
@@ -30,7 +31,7 @@ export default function AvgMonthEditor({ snapshot, onChange, onReset }) {
               <div key={snapshot.copiedAt + row.kind + row.name} className={styles.flowLine} style={{ alignItems: 'center', gap: 8 }}>
                 <span style={{ flex: 1, minWidth: 0 }}>{row.name}{row.savings ? ' · חיסכון' : ''}</span>
                 <input className={styles.tblInput} style={{ maxWidth: 120 }} type="number" inputMode="decimal" min="0" aria-label={'סכום בחודש הממוצע · ' + row.name}
-                  defaultValue={row.amount} onWheel={event => event.currentTarget.blur()} onBlur={event => setAmount(index, event.target.value)} />
+                  defaultValue={row.amount} onWheel={event => event.currentTarget.blur()} onBlur={event => setAmount(index, event.target)} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} />
                 <DeleteButton title={'הורד מהחודש הממוצע · ' + row.name} onClick={() => onChange(snapshot.rows.filter((_, i) => i !== index))} />
               </div>
             ))}

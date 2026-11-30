@@ -9,6 +9,8 @@ const listeners = new Map();
 const inflight = new Map();
 const generation = new Map();
 const channels = new Map();
+const saveQueue = new Map();
+const pendingSaves = new Map();
 
 function emit(clientUserId) {
   const set = listeners.get(clientUserId);
@@ -47,7 +49,7 @@ function fetchEntry(clientUserId) {
     .maybeSingle()
     .then(({ data: row, error }) => {
       if (inflight.get(clientUserId) === promise) inflight.delete(clientUserId);
-      if ((generation.get(clientUserId) || 0) !== gen) return;
+      if ((generation.get(clientUserId) || 0) !== gen || pendingSaves.get(clientUserId)) return;
       if (error) { setEntry(clientUserId, { data: null, error, ts: Date.now() }); return; }
       setEntry(clientUserId, { data: row || null, error: null, ts: Date.now() });
     }, error => {
@@ -123,10 +125,17 @@ export function useEconomicMapping(clientUserId, advisorId) {
     const next = { hidden_categories: prev?.hidden_categories, extra_categories: prev?.extra_categories, category_labels: prev?.category_labels, skip_auto: prev?.skip_auto, ...row, advisor_id: advisorId, client_id: clientUserId };
     invalidate(clientUserId);
     setEntry(clientUserId, { data: next, error: null, ts: Date.now() });
-    let error;
-    try {
-      ({ error } = await supabase.from('economic_mappings').upsert(next, { onConflict: 'advisor_id,client_id' }));
-    } catch (err) { error = err; }
+    const write = async () => {
+      try {
+        return (await supabase.from('economic_mappings').upsert(next, { onConflict: 'advisor_id,client_id' })).error;
+      } catch (err) { return err; }
+    };
+    pendingSaves.set(clientUserId, (pendingSaves.get(clientUserId) || 0) + 1);
+    const queued = saveQueue.has(clientUserId) ? saveQueue.get(clientUserId).then(write) : write();
+    saveQueue.set(clientUserId, queued);
+    const error = await queued;
+    pendingSaves.set(clientUserId, pendingSaves.get(clientUserId) - 1);
+    if (saveQueue.get(clientUserId) === queued) saveQueue.delete(clientUserId);
     if (error) {
       // Roll back but leave `error` null: the cache is shared across tabs, and a failed
       // write must not replace every screen's valid data with a full-page error. The

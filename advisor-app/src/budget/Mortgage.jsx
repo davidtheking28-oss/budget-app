@@ -49,7 +49,7 @@ function Field({ label, value, onSave, type = 'number', prefix }) {
       <span className={styles.fieldLabel}>{label}</span>
       <span className={styles.inputWrap}>
         {prefix && <span className={styles.prefix}>{prefix}</span>}
-        <input className={styles.input} type={type} inputMode={type === 'number' ? 'decimal' : undefined} aria-label={label} aria-describedby={saveError ? errorId : undefined} value={draft} disabled={saving} onChange={e => setDraft(e.target.value)} onBlur={submit} />
+        <input className={styles.input} type={type} inputMode={type === 'number' ? 'decimal' : undefined} aria-label={label} aria-describedby={saveError ? errorId : undefined} value={draft} disabled={saving} onChange={e => setDraft(e.target.value)} onBlur={submit} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
       </span>
       {saving && <span className={styles.checkNote} role="status">שומר…</span>}
       {saveError && <span id={errorId} className={styles.saveError} role="alert">הערך לא נשמר. הוא נשאר כאן.<button type="button" className={styles.retry} aria-label={'נסה לשמור שוב: ' + label} onClick={submit}>נסה שוב</button></span>}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { fmt } from '../format.js';
+import { fmt, parseAmount } from '../format.js';
 import { labelOf } from './mappingTemplates.js';
 import styles from './MappingCalculators.module.css';
 
@@ -18,7 +18,7 @@ function Calculator({ category, total, entries, labelFor, onRename, onAdd, onRem
 
   function submit(e) {
     e.preventDefault();
-    const amount = parseFloat(value);
+    const amount = parseAmount(value);
     if (!(amount > 0)) return;
     onAdd(category, '', amount);
     setValue('');

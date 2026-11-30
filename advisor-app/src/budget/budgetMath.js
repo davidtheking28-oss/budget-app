@@ -89,6 +89,8 @@ export function monthSummary(data, year, month) {
 }
 
 
+export const isWizardAdjustment = row => String(row.id).startsWith('adj') && row.desc === 'התאמת ביצוע (אשף תקציב)';
+
 export function budgetActuals(data, transactions) {
   const fixedNames = new Set(fixedCatsFor(data));
   const savingsNames = new Set(['הוראת קבע לחסכון', ...(data?.fixed_expenses || []).filter(row => row.savings).map(row => row.id)]);

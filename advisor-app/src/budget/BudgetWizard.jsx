@@ -12,14 +12,14 @@ import { linkedItems } from './linkedItems.js';
 import { monthEdits, editPlanMonths, renamePlanHistory, recordPlan, liveAmounts } from './planHistory.js';
 import { loanAt, scheduleLoanMonthly } from './loanMath.js';
 import { yearFigures } from './yearSummary.js';
-import { monthKeyOf, incomeSourcesFor, incomeActualsBySource, budgetActuals, averageMonthSummary, renameExpenseCategories, incomeSourcePatch } from './budgetMath.js';
+import { monthKeyOf, incomeSourcesFor, incomeActualsBySource, budgetActuals, averageMonthSummary, renameExpenseCategories, incomeSourcePatch, isWizardAdjustment } from './budgetMath.js';
 import { getCategoryIcon } from '../categoryIcons.jsx';
 import Button from '../components/Button.jsx';
 import DeleteButton from '../components/DeleteButton.jsx';
 import MonthTransactions from './MonthTransactions.jsx';
 import { toast } from '../toast.js';
 import styles from './BudgetWizard.module.css';
-import { fmt } from '../format.js';
+import { fmt, fmtExact } from '../format.js';
 
 ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip);
 
@@ -132,7 +132,9 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
   const monthTx = useMemo(() => getMonthTx(draftData.transactions, year, month), [draftData, year, month]);
   const monthlyActual = useMemo(() => budgetActuals(draftData, monthTx), [draftData, monthTx]);
   const fixedActual = monthlyActual.fixed;
+  const lockedActual = useMemo(() => budgetActuals(draftData, monthTx.filter(t => !isWizardAdjustment(t))), [draftData, monthTx]);
   const fixedNameSet = useMemo(() => new Set(fixedCatsFor(draftData)), [draftData]);
+  const lockedFor = name => (fixedNameSet.has(name) ? lockedActual.fixed[name] : lockedActual.variable[name]) || 0;
   const [rowActualEdits, setRowActualEdits] = useState({});
   const [emptyRowsOpen, setEmptyRowsOpen] = useState({});
   const actualEdits = useMemo(() => Object.fromEntries([...fixed, ...variable]
@@ -144,18 +146,18 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
     const map = { ...variableActualBase };
     Object.entries(actualEdits).forEach(([name, v]) => {
       const n = parseFloat(v);
-      if (!fixedNameSet.has(name) && Number.isFinite(n) && n >= (variableActualBase[name] || 0)) map[name] = n;
+      if (!fixedNameSet.has(name) && Number.isFinite(n) && n >= (lockedActual.variable[name] || 0)) map[name] = n;
     });
     return map;
-  }, [variableActualBase, actualEdits, fixedNameSet]);
+  }, [variableActualBase, lockedActual, actualEdits, fixedNameSet]);
   const fixedActualFinal = useMemo(() => {
     const map = { ...fixedActual };
     Object.entries(actualEdits).forEach(([name, v]) => {
       const n = parseFloat(v);
-      if (fixedNameSet.has(name) && Number.isFinite(n) && n >= (fixedActual[name] || 0)) map[name] = n;
+      if (fixedNameSet.has(name) && Number.isFinite(n) && n >= (lockedActual.fixed[name] || 0)) map[name] = n;
     });
     return map;
-  }, [fixedActual, actualEdits, fixedNameSet]);
+  }, [fixedActual, lockedActual, actualEdits, fixedNameSet]);
 
   const draftSignature = JSON.stringify({ incomes: incomes.map(r => [r.name, String(r.amount ?? ''), String(r.day ?? '')]), fixed: fixed.map(r => [r.name, String(r.amount ?? '')]), variable: variable.map(r => [r.name, String(r.amount ?? '')]), actualEdits });
   const [savedDraft, setSavedDraft] = useState(draftSignature);
@@ -193,7 +195,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
   // fixed expense — that's "with a savings deposit". Add it back for the "without" figure.
   const plannedSavings = totalSavings;
   const savingsNames = new Set([SAVINGS_CATEGORY, ...fixed.filter(isSavingsRow).map(row => row.name.trim())]);
-  const actualSavings = monthlyActual.savings + Object.entries(actualEdits).reduce((sum, [name, value]) => savingsNames.has(name) ? sum + Math.max(0, (parseFloat(value) || 0) - (fixedActual[name] || 0)) : sum, 0);
+  const actualSavings = monthlyActual.savings + Object.entries(actualEdits).reduce((sum, [name, value]) => savingsNames.has(name) && parseFloat(value) >= (lockedActual.fixed[name] || 0) ? sum + parseFloat(value) - (fixedActual[name] || 0) : sum, 0);
 
   const CT = chartTheme();
   const summaryChartOptions = {
@@ -313,7 +315,8 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
 
     if (Object.hasOwn(actualEdits, '')) { invalid('יש לתת שם לקטגוריה לפני שמירת הביצוע.'); return false; }
 
-    const belowRecorded = Object.entries(actualEdits).find(([name, value]) => (parseFloat(value) || 0) < ((fixedNameSet.has(name) ? fixedActual[name] : variableActualBase[name]) || 0));
+    const typedActuals = Object.entries(actualEdits).filter(([, value]) => String(value).trim() !== '');
+    const belowRecorded = typedActuals.find(([name, value]) => (parseFloat(value) || 0) < lockedFor(name));
     if (belowRecorded) {
       invalid('לא ניתן להקטין ביצוע מתחת לסכום שכבר נרשם. יש לערוך או למחוק את העסקאות בתזרים.');
       if (!automatic) wizardRef.current?.querySelector('input[aria-invalid="true"]')?.focus();
@@ -322,9 +325,13 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
 
     const today = new Date();
     const adjustmentDate = `${monthKeyOf(year, month)}-${year === today.getFullYear() && month === today.getMonth() ? String(today.getDate()).padStart(2, '0') : '01'}`;
-    const adjustments = Object.entries(actualEdits)
-      .map(([cat, v]) => ({ cat, delta: (parseFloat(v) || 0) - ((fixedNameSet.has(cat) ? fixedActual[cat] : variableActualBase[cat]) || 0) }))
-      .filter(a => a.delta > 0)
+    const changedActuals = typedActuals.filter(([cat, v]) => Math.abs((parseFloat(v) || 0) - ((fixedNameSet.has(cat) ? fixedActual[cat] : variableActualBase[cat]) || 0)) >= 0.005);
+    const changedCats = new Set(changedActuals.map(([cat]) => cat));
+    const replaced = new Set(monthTx.filter(t => isWizardAdjustment(t) && changedCats.has(t.cat)).map(t => t.id));
+    const keptTx = list => (list || []).filter(t => !replaced.has(t.id));
+    const adjustments = changedActuals
+      .map(([cat, v]) => ({ cat, delta: (parseFloat(v) || 0) - lockedFor(cat) }))
+      .filter(a => a.delta >= 0.005)
       .map((a, i) => ({ id: 'adj' + Date.now() + '_' + i, type: savingsNames.has(a.cat) ? 'saving' : 'expense', cat: a.cat, desc: 'התאמת ביצוע (אשף תקציב)', amount: Math.round(a.delta * 100) / 100, date: adjustmentDate, recurring: false }));
 
     retryAutoSave.current = automatic;
@@ -350,7 +357,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
             ...editPlanMonths(cur, edits, monthKey)
           },
           ...(funds.length ? { fixed_expenses: [...(cur.fixed_expenses || []), ...funds.map(row => ({ id: row.name.trim(), amount: 0, savings: true }))] } : {}),
-          ...(adjustments.length ? { transactions: [...adjustments, ...(cur.transactions || [])] } : {})
+          ...(adjustments.length || replaced.size ? { transactions: [...adjustments, ...keptTx(cur.transactions)] } : {})
         };
       }
       if (amountOnly) {
@@ -370,7 +377,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
           budgets: nextBudgets,
           ...(incomeChanged ? { settings: { ...(cur.settings || {}), ...incomeSourcePatch(cur.settings, cleanIncomes, year, month) } } : {}),
           ...(changedFixed.length ? { fixed_expenses: nextFixed } : {}),
-          ...(adjustments.length ? { transactions: [...adjustments, ...(cur.transactions || [])] } : {})
+          ...(adjustments.length || replaced.size ? { transactions: [...adjustments, ...keptTx(cur.transactions)] } : {})
         };
       }
       const nextBudgets = { ...(cur.budgets || {}) };
@@ -396,7 +403,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
         },
         fixed_expenses: mergedFixed,
         budgets: nextBudgets,
-        ...(adjustments.length || Object.keys(categoryRenames).length ? { transactions: [...adjustments, ...renameExpenseCategories(cur.transactions, categoryRenames)] } : {})
+        ...(adjustments.length || replaced.size || Object.keys(categoryRenames).length ? { transactions: [...adjustments, ...renameExpenseCategories(keptTx(cur.transactions), categoryRenames)] } : {})
       };
     });
     saveInFlight.current = false;
@@ -572,10 +579,10 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
             <span />
           </div>
           {list.map((r, i) => rowFilter(r) && (emptyOpen || !isEmptyRow(r)) && ((() => {
-            const actual = rowActualEdits[r._key] ?? (actualOf(r.name.trim(), r.amount) || 0);
+            const actual = rowActualEdits[r._key] ?? (Math.round((actualOf(r.name.trim(), r.amount) || 0) * 100) / 100);
             const over = (parseFloat(actual) || 0) > (parseFloat(r.amount) || 0);
-            const recorded = (fixedNameSet.has(r.name.trim()) ? fixedActual[r.name.trim()] : variableActualBase[r.name.trim()]) || 0;
-            const belowRecorded = (parseFloat(actual) || 0) < recorded;
+            const recorded = lockedFor(r.name.trim());
+            const belowRecorded = String(actual).trim() !== '' && (parseFloat(actual) || 0) < recorded;
             const errorId = 'budget-actual-' + encodeURIComponent(r.name);
             return (
               <div className={styles.tblRow + (r.name === focusCategory ? ' ' + styles.categoryFocused : '')} data-budget-category={r.name} key={r._key}>
@@ -609,7 +616,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
                   value={r.amount}
                   onChange={e => updateRow(setter, i, { amount: e.target.value })}
                 />
-                  <span className={styles.amountPreview} aria-hidden="true">{fmt(Number(r.amount) || 0)}</span>
+                  <span className={styles.amountPreview} aria-hidden="true">{fmtExact(r.amount)}</span>
                 </div>
                 {editableActual ? (
                   <div className={styles.formattedAmount + " " + styles.tableAmount + (over ? " " + styles.tblOverText : "")}>
@@ -621,20 +628,20 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
                     onKeyDown={event => { if (event.key === 'ArrowUp' || event.key === 'ArrowDown') event.preventDefault(); }}
                     aria-invalid={belowRecorded || undefined}
                     aria-describedby={belowRecorded ? errorId : undefined}
-                    min={(fixedNameSet.has(r.name.trim()) ? fixedActual[r.name.trim()] : variableActualBase[r.name.trim()]) || 0}
+                    min={lockedFor(r.name.trim())}
                     aria-label={'ביצוע · ' + (r.name || 'שורה חדשה')}
                     placeholder="0"
                     data-changed={rowActualEdits[r._key] !== undefined && String(rowActualEdits[r._key]) !== String((actualOf(r.name.trim(), r.amount) || ''))}
                     value={rowActualEdits[r._key] ?? (actualOf(r.name.trim(), r.amount) || '')}
                     onChange={e => { autoSaveRequested.current = e.target.value !== ''; setRowActualEdits(prev => ({ ...prev, [r._key]: e.target.value })); }}
                   />
-                    <span className={styles.amountPreview} aria-hidden="true">{fmt(Number(actual) || 0)}</span>
+                    <span className={styles.amountPreview} aria-hidden="true">{fmtExact(actual)}</span>
                   </div>
                 ) : (
                   <div className={styles.tblValue + (over ? ' ' + styles.tblOverText : '')}>{fmt(actual)}</div>
                 )}
                 {monthKey !== currentKey && data?.fixed_expenses?.find(item => item.id === (r._before?.name || r.name))?.linkedSource ? <span /> : <DeleteButton title={`מחק · ${r.name || 'שורה'}`} onClick={() => removeRow(setter, i)} />}
-                {belowRecorded && <p className={styles.actualError} id={errorId} role="alert">כבר נרשמו {fmt(recorded)}. להקטנת הביצוע יש לערוך או למחוק את העסקאות בתזרים.</p>}
+                {belowRecorded && <p className={styles.actualError} id={errorId} role="alert">כבר נרשמו {fmtExact(recorded)}. להקטנת הביצוע יש לערוך או למחוק את העסקאות בתזרים.</p>}
                 {sourceDetails(r) || transactionDetails(r.name.trim())}
               </div>
             );
@@ -682,7 +689,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
                   value={r.amount}
             onChange={e => updateRow(setter, i, { amount: e.target.value })}
           />
-          <span className={styles.amountPreview} aria-hidden="true">{fmt(Number(r.amount) || 0)}</span>
+          <span className={styles.amountPreview} aria-hidden="true">{fmtExact(r.amount)}</span>
           </div>
         </div>
         {actualOf && (
@@ -695,7 +702,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
                 inputMode="decimal"
                     onWheel={event => event.currentTarget.blur()}
                     onKeyDown={event => { if (event.key === 'ArrowUp' || event.key === 'ArrowDown') event.preventDefault(); }}
-                min={(fixedNameSet.has(r.name.trim()) ? fixedActual[r.name.trim()] : variableActualBase[r.name.trim()]) || 0}
+                min={lockedFor(r.name.trim())}
                 aria-label="ביצוע בפועל"
                 data-changed={rowActualEdits[r._key] !== undefined && String(rowActualEdits[r._key]) !== String((actualOf(r.name.trim(), r.amount) || ''))}
                     value={rowActualEdits[r._key] ?? (actualOf(r.name.trim(), r.amount) || '')}

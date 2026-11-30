@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import DeleteButton from '../components/DeleteButton.jsx';
-import { fmt } from '../format.js';
+import { fmt, parseAmount } from '../format.js';
+import { toast } from '../toast.js';
 import { labelOf } from './mappingTemplates.js';
 import styles from './MappingTable.module.css';
 
@@ -67,9 +68,26 @@ export default function MappingTable({ title, note, rows, template = [], tag, ad
   const shownName = r => (onRenameRow && r.manual && !r.auto ? r.name || r.desc : '') || labelFor(r.category);
   function commitTopUp(r, value) {
     setTopUp(null);
-    const v = parseFloat(value);
+    const v = parseAmount(value);
     if (v > 0) onTopUp(r.id, v);
+    else if (value.trim()) toast('הסכום לא תקין ולא נוסף', 'error');
   }
+  function commitAmount(r, input) {
+    const current = Math.round(r.amount * 100) / 100;
+    const v = parseAmount(input.value);
+    if (v >= 0) {
+      if (v !== current) onAmount(r.id, v);
+      return;
+    }
+    if (input.value.trim()) toast('הסכום לא תקין, נשאר הסכום הקודם', 'error');
+    input.value = current;
+  }
+  function commitNew(r, value) {
+    const v = parseAmount(value);
+    if (v > 0) onAdd(r.category, '', v);
+    else if (value.trim() && v !== 0) toast('הסכום לא תקין ולא נשמר', 'error');
+  }
+  const blurOnEnter = e => { if (e.key === 'Enter') e.currentTarget.blur(); };
   function stopSelecting() { setSelecting(false); setPicked([]); }
   function deletePicked() { onDeleteMany(picked); stopSelecting(); }
 
@@ -85,7 +103,7 @@ export default function MappingTable({ title, note, rows, template = [], tag, ad
 
   function submit(e) {
     e.preventDefault();
-    const value = parseFloat(amount);
+    const value = parseAmount(amount);
     let target = chosen;
     if (allowCustom) {
       const typed = name.trim().replace(/\s+/g, ' ');
@@ -128,7 +146,7 @@ export default function MappingTable({ title, note, rows, template = [], tag, ad
             {r.placeholder ? (
               <span className={styles.field}>
                 <span className={styles.currency} aria-hidden="true">₪</span>
-                <input key={"p:" + r.line} className={styles.input} inputMode="decimal" placeholder="0" aria-label={amountLabel + ': ' + labelFor(r.category)} defaultValue="" onBlur={e => { const v = parseFloat(e.target.value); if (v > 0) onAdd(r.category, '', v); }} />
+                <input key={"p:" + r.line} className={styles.input} inputMode="decimal" placeholder="0" aria-label={amountLabel + ': ' + labelFor(r.category)} defaultValue="" onBlur={e => commitNew(r, e.target.value)} onKeyDown={blurOnEnter} />
               </span>
             ) : r.manual && !quarterManual ? (
               <span className={styles.field}>
@@ -137,7 +155,7 @@ export default function MappingTable({ title, note, rows, template = [], tag, ad
                   <input key={"t:" + r.line} className={styles.input} inputMode="decimal" autoFocus placeholder="סכום להוספה" aria-label={'הוספה לסכום: ' + labelFor(r.category)} onBlur={e => commitTopUp(r, e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); else if (e.key === 'Escape') { e.currentTarget.value = ''; e.currentTarget.blur(); } }} />
                 ) : (
                   <>
-                    <input key={"e:" + r.line + ":" + r.amount} className={styles.input} inputMode="decimal" aria-label={'סכום חודשי: ' + labelFor(r.category)} defaultValue={r.amount} onBlur={e => onAmount(r.id, e.target.value)} />
+                    <input key={"e:" + r.line + ":" + r.amount} className={styles.input} inputMode="decimal" aria-label={'סכום חודשי: ' + labelFor(r.category)} defaultValue={Math.round(r.amount * 100) / 100} onBlur={e => commitAmount(r, e.target)} onKeyDown={blurOnEnter} />
                     <button type="button" className={styles.topUp} title="הוסף סכום לשורה" aria-label={'הוסף סכום ל' + labelFor(r.category)} onClick={() => setTopUp(r.line)}>+</button>
                   </>
                 )}
