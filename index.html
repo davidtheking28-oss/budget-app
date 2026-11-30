@@ -2557,7 +2557,7 @@
   </div>
 
   <div id="page-budget" class="page">
-    <div class="app-page-intro"><h1>סיכום</h1><p id="sumIntro">תכנון מול ביצוע לחודש הנבחר</p></div>
+    <div class="app-page-intro"><h1>סיכום</h1><p id="sumIntro">תקציב מול ביצוע לחודש הנבחר</p></div>
     <div id="sumTabs"></div>
     <div id="sumCard"></div>
   </div>
@@ -8168,7 +8168,7 @@ function _sumDetailHtml(tab,f){
   const {flow,flowNoSav}=_sumFlowOf(d);
   const lineHtml=(label,v)=>'<div class="sum-line"><span>'+label+'</span><span class="sum-fig '+(v<0?'neg':'pos')+'"><bdi dir="ltr">'+(v<0?'-':'')+fmt(Math.abs(v))+'</bdi></span></div>';
   const flowRows=tab==='compare'
-    ?lineHtml('בחשבון · תכנון',_sumFlowOf(f.plan).flow)+lineHtml('בחשבון · ביצוע',_sumFlowOf(f.actual).flow)+lineHtml('בלי חיסכון · תכנון',_sumFlowOf(f.plan).flowNoSav)+lineHtml('בלי חיסכון · ביצוע',_sumFlowOf(f.actual).flowNoSav)
+    ?lineHtml('בחשבון · תקציב',_sumFlowOf(f.plan).flow)+lineHtml('בחשבון · ביצוע',_sumFlowOf(f.actual).flow)+lineHtml('בלי חיסכון · תקציב',_sumFlowOf(f.plan).flowNoSav)+lineHtml('בלי חיסכון · ביצוע',_sumFlowOf(f.actual).flowNoSav)
     :lineHtml('בחשבון',flow)+lineHtml('בלי חיסכון',flowNoSav);
   const b=tab==='compare'?f.actual:d;
   const bFlow=_sumFlowOf(b).flow;
@@ -8201,15 +8201,15 @@ function _sumChartHtml(groups,max){
     '<div class="sum-col"><div class="sum-bar '+b.cls+'" style="height:'+Math.max(b.val/max*100,b.val>0?2:0)+'%"><span class="sum-bv">'+fmt(b.val)+'</span></div></div>'
   ).join('')+'</div>').join('');
   const labels=groups.map(g=>'<div class="sum-xl-item">'+esc(g.label)+'</div>').join('');
-  return '<div class="sum-chart" role="img" aria-label="'+esc(groups.map(g=>g.label+': '+g.bars.map(b=>(g.bars.length>1?(b.cls.includes('plan')?'תכנון ':'ביצוע '):'')+fmt(b.val)).join(', ')).join('; '))+'"><div class="sum-plot" aria-hidden="true">'+grid+'<div class="sum-cols">'+cols+'</div></div><div class="sum-xl">'+labels+'</div></div>';
+  return '<div class="sum-chart" role="img" aria-label="'+esc(groups.map(g=>g.label+': '+g.bars.map(b=>(g.bars.length>1?(b.cls.includes('plan')?'תקציב ':'ביצוע '):'')+fmt(b.val)).join(', ')).join('; '))+'"><div class="sum-plot" aria-hidden="true">'+grid+'<div class="sum-cols">'+cols+'</div></div><div class="sum-xl">'+labels+'</div></div>';
 }
 function renderBudget(){
   const tabsEl=document.getElementById('sumTabs'),cardEl=document.getElementById('sumCard');
   if(!tabsEl||!cardEl)return;
   const tab=['plan','actual','compare'].includes(_sumTab)?_sumTab:'compare';
-  const names={compare:'תכנון מול ביצוע',plan:'תכנון',actual:'ביצוע'};
+  const names={compare:'תקציב מול ביצוע',plan:'תקציב',actual:'ביצוע'};
   const yearly=_sumPeriod==='year';
-  const introEl=document.getElementById('sumIntro');if(introEl)introEl.textContent=yearly?'תכנון מול ביצוע לשנה הנבחרת':'תכנון מול ביצוע לחודש הנבחר';
+  const introEl=document.getElementById('sumIntro');if(introEl)introEl.textContent=yearly?'תקציב מול ביצוע לשנה הנבחרת':'תקציב מול ביצוע לחודש הנבחר';
   tabsEl.innerHTML='<div class="sum-period">'+_sumToggleHtml([['month','חודשי'],['year','שנתי']],_sumPeriod,'setSumPeriod')+'</div><div class="task-tabs sum-tabs" role="group" aria-label="תצוגת סיכום">'+Object.keys(names).map(k=>
     '<button type="button" class="task-tab" aria-pressed="'+(k===tab)+'" onclick="setSumTab(\''+k+'\')">'+names[k]+'</button>').join('')+'</div>';
   const now=new Date();
