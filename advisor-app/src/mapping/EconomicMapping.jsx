@@ -43,7 +43,7 @@ const SETS = {
     income: BUSINESS_INCOME_TEMPLATE, savings: BUSINESS_SAVINGS_TEMPLATE, fixed: BUSINESS_FIXED_TEMPLATE, variable: BUSINESS_VARIABLE_TEMPLATE, home: BUSINESS_HOME_TEMPLATE,
     fixedKeys: BUSINESS_FIXED_KEYS, homeKeys: BUSINESS_HOME_KEYS,
     incomeAdd: keysOf(BUSINESS_INCOME_TEMPLATE), fixedAdd: BUSINESS_FIXED_KEYS, variableAdd: keysOf(BUSINESS_VARIABLE_TEMPLATE),
-    incomeCats: keysOf(BUSINESS_INCOME_TEMPLATE), expenseCats: [...keysOf(BUSINESS_SAVINGS_TEMPLATE), ...BUSINESS_FIXED_KEYS, ...keysOf(BUSINESS_VARIABLE_TEMPLATE), ...BUSINESS_HOME_KEYS]
+    incomeCats: [...keysOf(BUSINESS_INCOME_TEMPLATE), 'אחר'], expenseCats: [...keysOf(BUSINESS_SAVINGS_TEMPLATE), ...BUSINESS_FIXED_KEYS, ...keysOf(BUSINESS_VARIABLE_TEMPLATE), ...BUSINESS_HOME_KEYS]
   }
 };
 import { supabase, SUPA_URL } from '../supabaseClient.js';
@@ -151,7 +151,7 @@ async function callParseStatement(page, monthHint, business, attempt = 0) {
 }
 
 function pickCategory(t, type, business) {
-  if (business) return t.category || (type === 'income' ? 'העברות' : 'שונות');
+  if (business) return t.category || (type === 'income' ? 'אחר' : 'שונות');
   const fallback = type === 'income' ? 'אחר' : 'שונות';
   const fromModel = t.category || null;
   if (fromModel === SAVINGS_CATEGORY) return fromModel;
@@ -270,6 +270,8 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
   const [donutView, setDonutView] = useState('cat');
   const [reviewOnly, setReviewOnly] = useState(false);
   const fileInputRef = useRef(null);
+  const latest = useRef(data);
+  useEffect(() => { latest.current = data; }, [data]);
   const movingInsurance = useRef(false);
   const autoChecked = useRef(false);
   useEffect(() => {
@@ -360,6 +362,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
     setProcessing(true);
     if (!business) await syncLearnedFromAccount(supabase);
     const { allTx: parsedTx, finalItems } = await processQueue(queue, setQueue, business);
+    const data = latest.current;
     const kept = retrying ? (data?.transactions || []).filter(t => !t.manual) : [];
     const statementTx = excludeCardTotals(dropRepeatedAcrossFiles([...kept, ...parsedTx]));
     if (!parsedTx.length) {
@@ -370,7 +373,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
     }
     // a file that finished without throwing but produced no transactions is more likely
     // a silent parse miss than a genuinely empty statement — flag it instead of saving quietly
-    const allTx = [...statementTx, ...manualItems];
+    const allTx = [...statementTx, ...(data?.transactions || []).filter(t => t.manual)];
     const emptyFiles = queue.filter(x =>
       x.status === 'done' && x.monthTag !== 'auto' && !allTx.some(t => t.source_month === x.monthTag)
     );

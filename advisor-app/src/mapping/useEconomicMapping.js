@@ -11,6 +11,7 @@ const generation = new Map();
 const channels = new Map();
 const saveQueue = new Map();
 const pendingSaves = new Map();
+const missedReads = new Set();
 
 function emit(clientUserId) {
   const set = listeners.get(clientUserId);
@@ -49,7 +50,8 @@ function fetchEntry(clientUserId) {
     .maybeSingle()
     .then(({ data: row, error }) => {
       if (inflight.get(clientUserId) === promise) inflight.delete(clientUserId);
-      if ((generation.get(clientUserId) || 0) !== gen || pendingSaves.get(clientUserId)) return;
+      if (pendingSaves.get(clientUserId)) { missedReads.add(clientUserId); return; }
+      if ((generation.get(clientUserId) || 0) !== gen) return;
       if (error) { setEntry(clientUserId, { data: null, error, ts: Date.now() }); return; }
       setEntry(clientUserId, { data: row || null, error: null, ts: Date.now() });
     }, error => {
@@ -146,6 +148,7 @@ export function useEconomicMapping(clientUserId, advisorId, mode = 'personal') {
     const error = await queued;
     pendingSaves.set(clientUserId, pendingSaves.get(clientUserId) - 1);
     if (saveQueue.get(clientUserId) === queued) saveQueue.delete(clientUserId);
+    if (!pendingSaves.get(clientUserId) && missedReads.delete(clientUserId)) { invalidate(clientUserId); fetchEntry(clientUserId); }
     if (error) {
       // Roll back but leave `error` null: the cache is shared across tabs, and a failed
       // write must not replace every screen's valid data with a full-page error. The
@@ -165,6 +168,7 @@ export function useEconomicMapping(clientUserId, advisorId, mode = 'personal') {
     const last_upload_error = failedNames.length ? failedNames.join(', ') : null;
     const last_upload_at = failedNames.length ? new Date().toISOString() : null;
     const prev = cache.get(clientUserId)?.data;
+    if (mode === 'business' && !prev) return;
     const failure = { last_upload_error, last_upload_at };
     const change = mode === 'business' ? { business: { ...prev?.business, ...failure } } : failure;
     if (prev) setEntry(clientUserId, { data: { ...prev, ...change }, error: null, ts: Date.now() });

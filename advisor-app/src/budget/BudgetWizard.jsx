@@ -25,6 +25,7 @@ ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip);
 
 const SAVINGS_CATEGORY = 'הוראת קבע לחסכון';
 const BUSINESS_SALARY = 'משכורת מהעסק';
+const isSalaryRow = r => r.fromBusiness === true || r._before?.name === BUSINESS_SALARY;
 const isHomeRow = r => HOME_CATS_BUSINESS.includes(r.name);
 
 const topLabels = {
@@ -93,7 +94,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
 
   const [incomes, setIncomes] = useState(() => {
     const existing = incomeSourcesFor(data?.settings, year, month);
-    return (existing.length ? existing.map(s => ({ name: s.name || '', amount: s.amount ?? '', day: s.day ?? '' })) : (mode === 'business' ? INCOME_CATS_BUSINESS.slice(0, -1) : ['שכר']).map(name => ({ name, amount: '', day: '' }))).map(trackRow);
+    return (existing.length ? existing.map(s => ({ name: s.name || '', amount: s.amount ?? '', day: s.day ?? '', ...(s.fromBusiness ? { fromBusiness: true } : {}) })) : (mode === 'business' ? INCOME_CATS_BUSINESS.slice(0, -1) : ['שכר']).map(name => ({ name, amount: '', day: '' }))).map(trackRow);
   });
   const [fixed, setFixed] = useState(() => {
     const existing = Object.fromEntries((data?.fixed_expenses || []).map(f => [f.id, f.amount ?? '']));
@@ -292,7 +293,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
       return false;
     }
     const cleanIncomes = incomes.filter(r => r.name.trim() && String(r.amount).trim() !== '' && Number.isFinite(Number(r.amount)) && Number(r.amount) >= 0)
-      .map(r => ({ name: r.name.trim(), amount: parseFloat(r.amount) || 0, day: parseInt(r.day, 10) || undefined }));
+      .map(r => ({ name: r.name.trim(), amount: parseFloat(r.amount) || 0, day: parseInt(r.day, 10) || undefined, ...(r.fromBusiness ? { fromBusiness: true } : {}) }));
     const existingFunds = new Set((data?.fixed_expenses || []).filter(row => row.savings).map(row => row.id));
     const cleanFixed = fixed.filter(r => r.name.trim() && (parseFloat(r.amount) > 0 || existingFunds.has(r._before?.name)))
       .map(r => ({ id: r.name.trim(), amount: parseFloat(r.amount) || 0, ...(r.savings ? { savings: true } : {}) }));
@@ -596,7 +597,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
                     className={styles.itemName}
                     aria-label="שם"
                     onBlur={() => { if (r.name !== r.name.trim()) updateRow(setter, i, { name: r.name.trim() }); }}
-                    readOnly={!!data?.fixed_expenses?.find(item => item.id === (r._before?.name || r.name))?.linkedSource || (monthKey !== currentKey && openedKeys.has(r._key))}
+                    readOnly={!!data?.fixed_expenses?.find(item => item.id === (r._before?.name || r.name))?.linkedSource || (monthKey !== currentKey && openedKeys.has(r._key)) || (business && HOME_CATS_BUSINESS.includes(r._before?.name))}
                     title={data?.fixed_expenses?.find(item => item.id === (r._before?.name || r.name))?.linkedSource ? 'שם ההוצאה מסונכרן מהמקור שלה' : monthKey !== currentKey && openedKeys.has(r._key) ? 'שינוי שם אפשרי מהחודש הנוכחי' : undefined}
                     placeholder={placeholder}
                     data-changed={String(r.name ?? '') !== String(r._before?.name ?? '')}
@@ -638,6 +639,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
                     data-changed={rowActualEdits[r._key] !== undefined && String(rowActualEdits[r._key]) !== String((actualOf(r.name.trim(), r.amount) || ''))}
                     value={rowActualEdits[r._key] ?? (actualOf(r.name.trim(), r.amount) || '')}
                     onChange={e => { autoSaveRequested.current = e.target.value !== ''; setRowActualEdits(prev => ({ ...prev, [r._key]: e.target.value })); }}
+                    onBlur={e => { if (e.target.value === '') setRowActualEdits(({ [r._key]: _cleared, ...rest }) => rest); }}
                   />
                     <span className={styles.amountPreview} aria-hidden="true">{fmtExact(actual)}</span>
                   </div>
@@ -688,8 +690,8 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
                     onWheel={event => event.currentTarget.blur()}
                     onKeyDown={event => { if (event.key === 'ArrowUp' || event.key === 'ArrowDown') event.preventDefault(); }}
             aria-label={actualOf ? 'תכנון הכנסה · ' + (r.name || 'מקור חדש') : 'סכום חודשי'}
-            readOnly={!business && r.name === BUSINESS_SALARY}
-            title={!business && r.name === BUSINESS_SALARY ? 'נמשך אוטומטית מ"משכורת לחשבון הבית" בתקציב העסקי' : undefined}
+            readOnly={!business && isSalaryRow(r)}
+            title={!business && isSalaryRow(r) ? 'נמשך אוטומטית מ"משכורת לחשבון הבית" בתקציב העסקי' : undefined}
             placeholder="0"
             data-changed={String(r.amount ?? '') !== String(r._before?.amount ?? '')}
                   value={r.amount}
@@ -742,12 +744,13 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
                 <input
                   className={styles.itemName}
                   aria-label="שם"
+                  readOnly={!business && isSalaryRow(r)}
                   placeholder={placeholder}
                   data-changed={String(r.name ?? '') !== String(r._before?.name ?? '')}
                     value={r.name}
                   onChange={e => updateRow(setter, i, { name: e.target.value })}
                 />
-                <DeleteButton title={`מחק · ${r.name || 'שורה'}`} onClick={() => removeRow(setter, i)} />
+                {!(!business && isSalaryRow(r)) && <DeleteButton title={`מחק · ${r.name || 'שורה'}`} onClick={() => removeRow(setter, i)} />}
               </div>
               <div className={styles.itemCardAmounts}>{dayBox(r, i)}{amounts(r, i)}</div>
               {actualOf && transactionDetails(r.name, true)}

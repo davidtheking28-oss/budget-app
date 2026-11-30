@@ -3250,14 +3250,15 @@ function _migrateCats(){
   if(userSettings.customCats&&userSettings.customCats.length){
     const kept=userSettings.customCats
       .map(c=>keepCategory(c)?c:(_CAT_MIGRATE[c]||c))
-      .filter(c=>!EXPENSE_CATS.includes(c));
+      .filter(c=>!(typeof _activeMode!=='undefined'&&_activeMode==='business'?EXPENSE_CATS_BUSINESS:EXPENSE_CATS).includes(c));
     if(kept.length!==userSettings.customCats.length||kept.some((c,i)=>c!==userSettings.customCats[i])){
       userSettings.customCats=[...new Set(kept)];changed=true;
     }
   }
   return changed;
 }
-function catIconSvg(c){return CAT_SVGS[c]||CAT_SVGS['שונות'];}
+const BUSINESS_ICON_LIKE={'סליקה':'שכר','העברות':'שכר','הפקדות מזומן':'שכר','סחורה':'ביגוד והנעלה','קידום ממומן':'תחביבים','צרכי משרד':'דיור','קמפיינים':'תחביבים','שיווק':'תחביבים','ספקים':'תחב״צ','משכורות עובדים':'שכר','פרילנסרים':'פרילנס','צילום':'תחביבים','עריכה':'תחביבים','ביטוח לאומי עובדים':'ביטוח לאומי','מזומן ללא מעקב':'שונות','ביט ללא מעקב':'שונות','קורסים מקצועיים':'חינוך, חוגים וקייטנות','משכורת לחשבון הבית':'שכר','שכירות':'דיור','רואה חשבון':'ביטוחים','מקדמות ביטוח לאומי':'ביטוח לאומי','מקדמות מס הכנסה':'ארנונה','מע״מ':'ארנונה','עמלות וריביות בנקים':'ריבית על המינוס'};
+function catIconSvg(c){return CAT_SVGS[c]||CAT_SVGS[BUSINESS_ICON_LIKE[c]]||CAT_SVGS['שונות'];}
 
 const EXPENSE_CATS=['מזון לבית','אוכל בחוץ ובילויים','פארם','דלק וחניה','מתנות לאירועים ולשמחות','ביגוד והנעלה','תחב״צ','כבישי אגרה','תספורת וקוסמטיקה','תחביבים','סיגריות','חופשה/טיול','עזרת/שמרטף','תיקוני רכב','בריאות','בעלי חיים','דמי כיס/ילדים','יהדות/חגים','ביטוח לאומי','שונות'];
 // Pastel chip colors for the budget category strip — base = unselected tile, sel = active tile.
@@ -3833,7 +3834,7 @@ function doSearch(q){
 }
 
 let wizStep=1;
-function wizCats(type){return type==="income"?getEffectiveCats(type):getEffectiveExpenseCats();}
+function wizCats(type){return type==="income"||_activeMode==="business"?getEffectiveCats(type):getEffectiveExpenseCats();}
 function setTxType(type){
   txTypeFilter=type;
   const cats=wizCats(type);
@@ -4718,7 +4719,10 @@ async function _addIncomeEntry(i){
   saveData();refreshAll();
   showToast('✓ נוסף '+fmt(amount));
 }
-function _cloneSources(a){return (a||[]).map(s=>({name:s.name||'',amount:s.amount||'',day:s.day||''}));}
+function _cloneSources(a){return (a||[]).map(s=>({name:s.name||'',amount:s.amount||'',day:s.day||'',...(s.fromBusiness?{fromBusiness:true}:{})}));}
+function _isBusinessSalary(s){
+  return !!s&&(s.fromBusiness===true||s.name==='משכורת מהעסק');
+}
 function _incomeWorkList(){_seedIncomeHistory();return _cloneSources(_incomeSourcesFor(currentYear,currentMonth));}
 function _incomeCommit(list){
   if(!userSettings.incomeHistory)userSettings.incomeHistory={};
@@ -4731,6 +4735,11 @@ function _incomeCommit(list){
 }
 async function _expEditIncome(i){
   const list=_incomeWorkList();const src=list[i];if(!src)return;
+  if(_isBusinessSalary(src)){
+    const d=await promptSheet({title:'משכורת מהעסק',fields:[{label:'יום קבלה בחודש (הסכום נקבע בתקציב העסקי)',type:'number',value:src.day||''}]});
+    if(d===null)return;
+    list[i]={...src,day:d[0]};_incomeCommit(list);return;
+  }
   const v=await promptSheet({title:'עריכת תקציב הכנסה',fields:_incomeFields(src)});
   if(v===null)return;
   const oldName=(src.name||'').trim().toLowerCase();
@@ -4748,6 +4757,7 @@ async function _expEditIncome(i){
 }
 function _expDeleteIncome(i){
   const list=_incomeWorkList();const backup=list[i];if(!backup)return;
+  if(_isBusinessSalary(backup)){showToast('המשכורת מגיעה מהעסק. לשינוי: "משכורת לחשבון הבית" בתקציב העסקי');return;}
   list.splice(i,1);
   _incomeCommit(list);
   showUndoToast('🗑️ מקור ההכנסה הוסר',()=>{const l=_incomeWorkList();l.splice(i,0,backup);_incomeCommit(l);},()=>{});
@@ -7270,7 +7280,7 @@ async function openAddCustomCat(){
   const name=await promptSheet({title:'קטגוריה חדשה',label:'שם הקטגוריה החדשה:'});
   if(!name||!name.trim())return;
   const cat=name.trim();
-  if((userSettings.customCats||[]).includes(cat)||EXPENSE_CATS.includes(cat)){showToast('קטגוריה כבר קיימת');return;}
+  if((userSettings.customCats||[]).includes(cat)||(_activeMode==='business'?getEffectiveCats('expense'):EXPENSE_CATS).includes(cat)){showToast('קטגוריה כבר קיימת');return;}
   if(!userSettings.customCats)userSettings.customCats=[];
   userSettings.customCats.push(cat);
   saveSettingsData();

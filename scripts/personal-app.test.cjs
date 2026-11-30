@@ -288,7 +288,7 @@ test('an installment deal is split by the number of payments and drops out of th
 
 test('editing an income source also updates the income it already posted this month',async()=>{
  const src={name:'משכורת שלי',amount:'10000',day:'1'};let saved=0,committed=null;
- const ctx=functions(['_incomeFromPrompt','_incomeDailyError','_expEditIncome'],{_incomeWorkList:()=>[src],promptSheet:async()=>['משכורת שלי','8055','1'],mk:(y,m)=>y+'-'+String(m+1).padStart(2,'0'),currentYear:2026,currentMonth:10,saveData:()=>{saved++;},_incomeCommit:l=>{committed=l;},_incomeFields:()=>[],
+ const ctx=functions(['_isBusinessSalary','_incomeFromPrompt','_incomeDailyError','_expEditIncome'],{_incomeWorkList:()=>[src],promptSheet:async()=>['משכורת שלי','8055','1'],mk:(y,m)=>y+'-'+String(m+1).padStart(2,'0'),currentYear:2026,currentMonth:10,saveData:()=>{saved++;},_incomeCommit:l=>{committed=l;},_incomeFields:()=>[],
   transactions:[{type:'income',recurring:true,desc:'משכורת שלי',amount:10000,date:'2026-11-01'},{type:'income',recurring:true,desc:'משכורת שלי',amount:10000,date:'2026-10-01'},{type:'income',desc:'בונוס',amount:500,date:'2026-11-05'}]});
  await ctx._expEditIncome(0);
  assert.equal(ctx.transactions[0].amount,8055);assert.equal(ctx.transactions[1].amount,10000);assert.equal(ctx.transactions[2].amount,500);assert.equal(saved,1);assert.ok(committed);
@@ -1994,4 +1994,13 @@ test('personal and platform business categories match',()=>{
     const read=text=>text.match(new RegExp('const '+name+'\\s*=\\s*(\\[[^\\]]*\\])'))[1];
     assert.equal(read(html),read(platform),name);
   }
+});
+
+test('the salary that comes from the business keeps its mark and cannot be renamed or removed',async()=>{
+  const ctx=functions(['_cloneSources','_isBusinessSalary','_expDeleteIncome']);
+  const list=ctx._cloneSources([{name:'משכורת מהעסק',amount:9000,fromBusiness:true}]);
+  assert.equal(list[0].fromBusiness,true);
+  let toast='',committed=0;Object.assign(ctx,{_incomeWorkList:()=>list,showToast:m=>{toast=m},_incomeCommit:()=>committed++});
+  ctx._expDeleteIncome(0);
+  assert.equal(committed,0);assert.equal(list.length,1);assert.match(toast,/מהעסק/);
 });

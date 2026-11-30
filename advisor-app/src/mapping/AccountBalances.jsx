@@ -38,7 +38,7 @@ export default function AccountBalances({ accounts, onChange }) {
       {accounts.map((account, i) => (
         <div key={account.id} className={styles.account}>
           {FIELDS.map(field => (
-            <label key={field.key} className={styles.field}>
+            <label key={field.key + ':' + (account[field.key] ?? '')} className={styles.field}>
               <span>{field.label}</span>
               <input
                 className={table.addField}

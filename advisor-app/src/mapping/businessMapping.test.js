@@ -22,6 +22,9 @@ describe('business mapping', () => {
       row({ id: 2, monthly: true, category: 'סימולציה 1 לסגירת הלוואות', amount: 700 }),
       row({ id: 3, monthly: true })
     ] };
-    expect(linkedFixedBudgetPatch({}, mapping).budgets).toEqual({ 'רואה חשבון': 500 });
+    expect(linkedFixedBudgetPatch({ businessMode: true }, mapping).budgets).toEqual({ 'רואה חשבון': 500 });
+  });
+  it('never turns a personal category with a business name into a fixed one', () => {
+    expect(linkedFixedBudgetPatch({}, { transactions: [row({ monthly: true, category: 'שכירות' })] })).toBeNull();
   });
 });
