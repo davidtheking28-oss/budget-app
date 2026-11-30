@@ -1973,3 +1973,8 @@ test('a loan with a balance stays open when the month counter ran out, without o
   const ctx=functions(['_loanEnded'],{_curMonthKey:()=> '2027-03',_loanMonthsLeft:()=>0,_loanAt:l=>({remaining:l.remaining??null,ended:false})});
   assert.equal(ctx._loanEnded({remaining:1000}),false);assert.equal(ctx._loanEnded({}),true);
 });
+
+test('an empty loan payment is derived from balance, rate and months',()=>{
+  const ctx=functions(['_loanPayment'],{Math,Number});
+  assert.equal(ctx._loanPayment(1200,0,12),100);assert.equal(ctx._loanPayment(100000,6,60),1933.29);assert.equal(ctx._loanPayment(1000,0,0),0);
+});

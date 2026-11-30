@@ -46,6 +46,13 @@ export function loanMoneyPatch(prior, form, todayISO) {
   return { monthly, remaining, asOf: asOfChanged && form.asOf ? form.asOf : todayISO, schedule: later };
 }
 
+export function loanPayment(remaining, rate, months) {
+  const balance = Number(remaining) || 0, count = parseInt(months, 10);
+  if (!(balance > 0) || !(count > 0)) return 0;
+  const r = (Number(rate) || 0) / 1200;
+  return Math.ceil((r > 0 ? balance * r / (1 - (1 + r) ** -count) : balance / count) * 100) / 100;
+}
+
 export function loanEditPatch(prior, form, monthKey, todayISO) {
   if (monthKey <= todayISO.slice(0, 7)) return loanMoneyPatch(prior, form, todayISO);
   const monthly = Math.max(0, Number(form.monthly) || 0);

@@ -94,3 +94,12 @@ describe('scheduleLoanMonthly', () => {
     expect(loanAt({ ...loan, ...patch }, '2026-11')).toMatchObject({ monthly: 1800, remaining: 4000 });
   });
 });
+
+describe('loanPayment', () => {
+  it('pays the balance off in the given number of months', async () => {
+    const { loanPayment } = await import('./loanMath.js');
+    expect(loanPayment(1200, 0, 12)).toBe(100);
+    expect(loanPayment('100000', '6', '60')).toBe(1933.29);
+    expect(loanPayment(1000, 5, '')).toBe(0);
+  });
+});

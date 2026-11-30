@@ -12,7 +12,7 @@ import EditButton from '../components/EditButton.jsx';
 import { toast } from '../toast.js';
 import { addItem, updateItem, removeItem } from './itemHelpers.js';
 import { localISODate, formatDate, loansNow, mk, MONTH_NAMES } from './monthUtils.js';
-import { loanEditPatch, scheduledPayment } from './loanMath.js';
+import { loanEditPatch, loanPayment, scheduledPayment } from './loanMath.js';
 import CreditCards from './CreditCards.jsx';
 import CollapsibleSection from '../components/CollapsibleSection.jsx';
 import styles from './Credit.module.css';
@@ -61,7 +61,8 @@ export default function Credit({ clientUserId, advisorId, focus, year, month }) 
   function resetLoanForm() { setLoanForm(EMPTY_LOAN); setEditingLoanId(null); setLoanError(''); }
   async function submitLoan() {
     if (savingRef.current) return;
-    const monthly = parseFloat(loanForm.monthly) || 0;
+    const computed = String(loanForm.monthly).trim() === '' && !(ahead && editingLoanId != null) ? loanPayment(loanForm.remaining, loanForm.rate, loanForm.monthsLeft) : 0;
+    const monthly = computed || parseFloat(loanForm.monthly) || 0;
     if (!loanForm.name.trim()) { setLoanError('יש להזין שם לחוב.'); return; }
     if (monthly < 0) { setLoanError('ההחזר החודשי לא יכול להיות שלילי.'); return; }
     if (monthly === 0 && !(parseFloat(loanForm.remaining) > 0)) { setLoanError('יש להזין יתרת קרן כשאין החזר חודשי קבוע.'); return; }
@@ -72,7 +73,7 @@ export default function Credit({ clientUserId, advisorId, focus, year, month }) 
     const prior = editingLoanId != null ? (data.loans || []).find(l => l.id === editingLoanId) : null;
     const patch = {
       name: loanForm.name.trim(),
-      ...loanEditPatch(prior, loanForm, editKey, localISODate()),
+      ...loanEditPatch(prior, computed ? { ...loanForm, monthly: computed } : loanForm, editKey, localISODate()),
       original: Math.max(0, parseFloat(loanForm.original) || 0),
       ...(ahead && prior ? {} : {
         rate: parseFloat(loanForm.rate) || 0,
@@ -244,9 +245,9 @@ export default function Credit({ clientUserId, advisorId, focus, year, month }) 
           <label className={styles.formField}>יתרת קרן<input className={styles.input} type="number" inputMode="decimal" placeholder="יתרת קרן" aria-label="יתרת קרן" disabled={locked} value={loanForm.remaining} onChange={e => setLoanForm({ ...loanForm, remaining: e.target.value })} /></label>
           <label className={styles.formField}>נכון לתאריך<input className={styles.input} type="date" aria-label="נכון לתאריך" disabled={locked} value={loanForm.asOf} onChange={e => setLoanForm({ ...loanForm, asOf: e.target.value })} /></label>
           <label className={styles.formField}>ריבית שנתית באחוזים<input className={styles.input} type="number" inputMode="decimal" placeholder="ריבית %" aria-label="ריבית שנתית באחוזים" disabled={locked} value={loanForm.rate} onChange={e => setLoanForm({ ...loanForm, rate: e.target.value })} /></label>
-          <label className={styles.formField}>החזר חודשי (לא חובה)<input className={styles.input} type="number" inputMode="decimal" min="0" placeholder="0 — ללא החזר קבוע" aria-label="החזר חודשי" aria-describedby="loan-payment-hint" value={loanForm.monthly} onChange={e => setLoanForm({ ...loanForm, monthly: e.target.value })} /></label>
+          <label className={styles.formField}>החזר חודשי (לא חובה)<input className={styles.input} type="number" inputMode="decimal" min="0" placeholder="ריק = יחושב" aria-label="החזר חודשי" aria-describedby="loan-payment-hint" value={loanForm.monthly} onChange={e => setLoanForm({ ...loanForm, monthly: e.target.value })} /></label>
           <label className={styles.formField}>תשלומים שנותרו (לא חובה)<input className={styles.input} type="number" inputMode="numeric" min="0" step="1" placeholder="מספר חודשים" aria-label="תשלומים שנותרו" aria-describedby="loan-payment-hint" disabled={locked} value={loanForm.monthsLeft} onChange={e => setLoanForm({ ...loanForm, monthsLeft: e.target.value })} /></label>
-          <p id="loan-payment-hint" className={styles.loanHint}>אין החזר חודשי קבוע? אפשר להשאיר ריק או להזין 0. החוב יופיע ביתרת החובות בלי להוסיף הוצאה חודשית. כשמזינים תשלומים שנותרו, הם יורדים לבד כל חודש, וכשהם נגמרים ההלוואה יורדת מהחישוב ומהתזרים באפליקציה.</p>
+          <p id="loan-payment-hint" className={styles.loanHint}>כשמזינים יתרה ותשלומים שנותרו ומשאירים את ההחזר ריק, הוא יחושב. אין החזר חודשי קבוע? הזינו 0. החוב יופיע ביתרת החובות בלי להוסיף הוצאה חודשית. כשמזינים תשלומים שנותרו, הם יורדים לבד כל חודש, וכשהם נגמרים ההלוואה יורדת מהחישוב ומהתזרים באפליקציה.</p>
           {loanError && <p className={styles.saveError} role="alert">{loanError}</p>}
           {saveError === 'loan' && <p className={styles.saveError} role="alert">ההלוואה לא נשמרה. הפרטים נשארו בטופס — אפשר לנסות שוב.</p>}
           <div className={styles.formActions}>

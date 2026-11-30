@@ -2157,7 +2157,7 @@
     <div class="form-stack">
       <div class="form-field"><label for="loanName">שם ההלוואה</label><input type="text" id="loanName" placeholder="לדוגמה: משכנתא, הלוואת רכב, אוברדראפט" onfocus="this.select()" autocomplete="off" autocorrect="off" spellcheck="false"/></div>
       <div class="form-row">
-        <div class="form-field"><label for="loanMonthly">החזר חודשי (₪)</label><input type="number" id="loanMonthly" placeholder="3,500" min="0" inputmode="decimal" onfocus="this.select()"/></div>
+        <div class="form-field"><label for="loanMonthly">החזר חודשי (₪)</label><input type="number" id="loanMonthly" placeholder="ריק = יחושב" min="0" inputmode="decimal" onfocus="this.select()"/></div>
         <div class="form-field"><label for="loanRemaining">יתרה לתשלום (₪)</label><input type="number" id="loanRemaining" placeholder="450,000" min="0" inputmode="decimal" onfocus="this.select()"/></div>
       </div>
       <button type="button" onclick="this.style.display='none';document.getElementById('loanExtras').style.display='flex'" style="background:none;border:none;color:var(--accent-text);font-size:0.82rem;font-weight:700;cursor:pointer;font-family:inherit;padding:2px 0;text-align:right">+ פרטים נוספים (ריבית, נושה, הערות)</button>
@@ -9348,10 +9348,16 @@ function editLoan(id){
   const btn=document.getElementById('loanSaveBtn');if(btn){btn.textContent='שמור שינויים';btn.disabled=false;}
   openSheet('addLoanSheet');
 }
+function _loanPayment(remaining,rate,months){
+  if(!(remaining>0)||!(months>0))return 0;
+  const r=(Number(rate)||0)/1200;
+  return Math.ceil((r>0?remaining*r/(1-Math.pow(1+r,-months)):remaining/months)*100)/100;
+}
 function saveLoan(){
   const name=document.getElementById('loanName').value.trim();
-  const monthly=parseFloat(document.getElementById('loanMonthly').value)||0;
-  if(!name||!monthly){showToast('₪ נדרשים שם הלוואה וסכום חודשי');return;}
+  const typed=document.getElementById('loanMonthly').value.trim();
+  const monthly=typed?parseFloat(typed)||0:_loanPayment(parseFloat(document.getElementById('loanRemaining').value),parseFloat(document.getElementById('loanRate').value),parseInt(document.getElementById('loanMonthsLeft').value));
+  if(!name||!monthly){showToast('₪ נדרשים שם הלוואה והחזר חודשי, או יתרה ומספר חודשים');return;}
   const patch={
     name,
     lender:document.getElementById('loanLender').value.trim(),
