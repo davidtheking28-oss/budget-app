@@ -351,6 +351,10 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
           ...monthEdits(fixed.map(row => ({ ...row, linked: linked.has(row.name) })), new Map(baseline.fixed), 'fixed'),
           ...monthEdits(variable, new Map(baseline.variable), 'budgets')
         ];
+        if (monthKey > currentKey) {
+          const edited = new Set(edits.map(e => e.cat));
+          variable.filter(row => row.name.trim() && !edited.has(row.name.trim())).forEach(row => edits.push({ kind: 'budgets', cat: row.name.trim(), value: Number(row.amount) || 0 }));
+        }
         const added = (list, known) => list.map(row => row.name.trim()).filter(name => name && !known.includes(name));
         const funds = fixed.filter(row => row.savings && row.name.trim() && !(cur.fixed_expenses || []).some(item => item.id === row.name.trim()));
         return {

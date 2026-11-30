@@ -8637,13 +8637,15 @@ function _planValueAt(series,key){
 }
 function _planRecord(history,live,key){
   const out={};
+  const fixedCats=new Set([...Object.keys(live.fixed),...Object.keys(history?.fixed||{})]);
+  const upTo=series=>Object.fromEntries(Object.entries(series).filter(([k])=>k<=key));
   for(const kind of ['fixed','budgets']){
     const series={...(history?.[kind]||{})};
     for(const cat of new Set([...Object.keys(series),...Object.keys(live[kind])])){
       const value=live[kind][cat]||0;
       if(!history){series[cat]={'0000-00':value};continue;}
       const own=series[cat]||{'0000-00':0};
-      series[cat]=_planValueAt(own,key)===value?own:{...own,[key]:value};
+      series[cat]=_planValueAt(own,key)===value?own:{...(fixedCats.has(cat)?upTo(own):own),[key]:value};
     }
     out[kind]=series;
   }

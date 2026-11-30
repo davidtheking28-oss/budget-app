@@ -134,3 +134,61 @@ describe('planView loans', () => {
     expect(amount(2027, 2)).toBeUndefined();
   });
 });
+
+describe('month plans: variable for that month only, fixed from that month onward', () => {
+  const base = () => data({ budgets: { food: 2000, fuel: 300, rent: 3000 } });
+  const buildDecember = () => {
+    const settings = editPlanMonths(base(), [{ kind: 'budgets', cat: 'food', value: 1500 }, { kind: 'budgets', cat: 'fuel', value: 300 }, { kind: 'fixed', cat: 'rent', value: 3200 }], '2026-12', today);
+    return base() && { ...base(), settings };
+  };
+  it('a budget built for December leaves November as it was', () => {
+    const next = buildDecember();
+    expect(planView(next, 2026, 10, today).budgets).toEqual({ food: 2000, fuel: 300, rent: 3000 });
+    expect(planView(next, 2026, 11, today).budgets).toEqual({ food: 1500, fuel: 300, rent: 3200 });
+  });
+  it('a later change to the current month does not reach the built December variable budget', () => {
+    const next = buildDecember();
+    const patch = withPlan(next, { budgets: { food: 2000, fuel: 500, rent: 3000 } }, today);
+    const after = { ...next, ...patch };
+    expect(planView(after, 2026, 10, today).budgets.fuel).toBe(500);
+    expect(planView(after, 2026, 11, today).budgets.fuel).toBe(300);
+    expect(planView(after, 2027, 0, today).budgets.fuel).toBe(300);
+  });
+  it('a month nobody built starts like the month before it', () => {
+    const patch = withPlan(base(), { budgets: { food: 1800, fuel: 300, rent: 3000 } }, today);
+    const after = { ...base(), ...patch };
+    expect(planView(after, 2026, 11, today).budgets.food).toBe(1800);
+    expect(planView(after, 2027, 2, today).budgets.food).toBe(1800);
+  });
+  it('a fixed expense changed in the current month carries into months already built', () => {
+    const next = buildDecember();
+    const patch = withPlan(next, { budgets: { ...next.budgets, rent: 3500 }, fixed_expenses: [{ id: 'rent', amount: 3500 }] }, today);
+    const after = { ...next, ...patch };
+    expect(planView(after, 2026, 11, today).fixed_expenses.find(r => r.id === 'rent').amount).toBe(3500);
+    expect(planView(after, 2027, 3, today).fixed_expenses.find(r => r.id === 'rent').amount).toBe(3500);
+    expect(planView(after, 2026, 11, today).budgets.food).toBe(1500);
+  });
+  it('a fixed expense changed in a future month applies from it onward and not before', () => {
+    const next = buildDecember();
+    const later = { ...next, settings: { ...next.settings, ...editPlanMonths(next, [{ kind: 'fixed', cat: 'rent', value: 3400 }], '2027-02', today) } };
+    expect(planView(later, 2026, 11, today).fixed_expenses.find(r => r.id === 'rent').amount).toBe(3200);
+    expect(planView(later, 2027, 1, today).fixed_expenses.find(r => r.id === 'rent').amount).toBe(3400);
+    expect(planView(later, 2027, 5, today).fixed_expenses.find(r => r.id === 'rent').amount).toBe(3400);
+    const again = { ...later, settings: { ...later.settings, ...editPlanMonths(later, [{ kind: 'fixed', cat: 'rent', value: 3250 }], '2026-12', today) } };
+    expect(planView(again, 2027, 1, today).fixed_expenses.find(r => r.id === 'rent').amount).toBe(3250);
+    expect(planView(again, 2026, 10, today).fixed_expenses.find(r => r.id === 'rent').amount).toBe(3000);
+  });
+  it('a past month correction changes only that month', () => {
+    const settings = editPlanMonths(base(), [{ kind: 'fixed', cat: 'rent', value: 2800 }, { kind: 'budgets', cat: 'food', value: 900 }], '2026-09', today);
+    const next = { ...base(), settings };
+    expect(planView(next, 2026, 8, today).budgets.food).toBe(900);
+    expect(planView(next, 2026, 8, today).fixed_expenses.find(r => r.id === 'rent').amount).toBe(2800);
+    expect(planView(next, 2026, 9, today).budgets.food).toBe(2000);
+    expect(planView(next, 2026, 9, today).fixed_expenses.find(r => r.id === 'rent').amount).toBe(3000);
+  });
+  it('the built December becomes the live budget when December starts', () => {
+    const next = { ...buildDecember(), settings: { ...buildDecember().settings, planApplied: '2026-11' } };
+    const patch = rollPlan(next, new Date(2026, 11, 1));
+    expect(patch.budgets).toMatchObject({ food: 1500, fuel: 300, rent: 3200 });
+  });
+});

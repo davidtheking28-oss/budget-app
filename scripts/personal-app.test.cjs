@@ -1243,6 +1243,14 @@ test('expense classification follows the user rule, then learned choices, then t
   assert.equal(run('קפה הפינה 42'),'תחביבים');assert.equal(run('קפה אחר'),'אוכל בחוץ ובילויים');
   assert.ok(!html.includes('window.categorize'));
 });
+test('a fixed expense changed this month carries into months planned after it, a variable one does not',()=>{
+  const ctx=functions(['_planValueAt','_planRecord']);
+  const history={fixed:{rent:{'0000-00':3000,'2026-12':3200}},budgets:{rent:{'0000-00':3000,'2026-12':3200},fuel:{'0000-00':300,'2026-12':250}}};
+  const next=ctx._planRecord(history,{fixed:{rent:3500},budgets:{rent:3500,fuel:400},savings:{}},'2026-11');
+  assert.equal(JSON.stringify(next.fixed.rent),JSON.stringify({'0000-00':3000,'2026-11':3500}));
+  assert.equal(JSON.stringify(next.budgets.rent),JSON.stringify({'0000-00':3000,'2026-11':3500}));
+  assert.equal(JSON.stringify(next.budgets.fuel),JSON.stringify({'0000-00':300,'2026-12':250,'2026-11':400}));
+});
 test('israeli id check digit',()=>{
   const ctx=functions(['_normalizeIsraeliId','_isValidIsraeliId']);
   assert.equal(ctx._isValidIsraeliId('000000018'),true);

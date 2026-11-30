@@ -18,15 +18,18 @@ export function liveAmounts(data) {
   };
 }
 
+const upTo = (series, key) => Object.fromEntries(Object.entries(series).filter(([k]) => k <= key));
+
 export function recordPlan(history, live, key) {
   const out = {};
+  const fixedCats = new Set([...Object.keys(live.fixed), ...Object.keys(history?.fixed || {})]);
   for (const kind of ['fixed', 'budgets']) {
     const series = { ...(history?.[kind] || {}) };
     for (const cat of new Set([...Object.keys(series), ...Object.keys(live[kind])])) {
       const value = live[kind][cat] || 0;
       if (!history) { series[cat] = { [START]: value }; continue; }
       const own = series[cat] || { [START]: 0 };
-      series[cat] = valueAt(own, key) === value ? own : { ...own, [key]: value };
+      series[cat] = valueAt(own, key) === value ? own : { ...(fixedCats.has(cat) ? upTo(own, key) : own), [key]: value };
     }
     out[kind] = series;
   }
@@ -37,13 +40,15 @@ export function recordPlan(history, live, key) {
 
 const nextKey = key => { const [y, m] = key.split('-').map(Number); return mk(m === 12 ? y + 1 : y, m === 12 ? 0 : m); };
 
-export function editPlanMonth(history, data, kind, cat, month, value, today = new Date()) {
+export function editPlanMonth(history, data, kind, cat, month, value, today = new Date(), carry = false) {
   const current = mk(today.getFullYear(), today.getMonth());
   const out = recordPlan(history, liveAmounts(data), current);
-  const series = { ...(out[kind][cat] || { [START]: 0 }) };
+  let series = { ...(out[kind][cat] || { [START]: 0 }) };
   if (month < current) {
     const after = nextKey(month);
     if (!(after in series)) series[after] = valueAt(series, after);
+  } else if (carry) {
+    series = upTo(series, month);
   }
   series[month] = value;
   return { ...out, [kind]: { ...out[kind], [cat]: series } };
@@ -110,8 +115,9 @@ export function editPlanMonths(data, edits, month, today = new Date()) {
   const current = mk(today.getFullYear(), today.getMonth());
   const history = edits.reduce((out, { kind, cat, value }) => {
     const base = { ...data, settings: { ...data.settings, planHistory: out } };
-    const next = editPlanMonth(out, base, 'budgets', cat, month, value, today);
-    return kind === 'fixed' ? editPlanMonth(next, base, 'fixed', cat, month, value, today) : next;
+    const fixedCat = kind === 'fixed';
+    const next = editPlanMonth(out, base, 'budgets', cat, month, value, today, fixedCat);
+    return fixedCat ? editPlanMonth(next, base, 'fixed', cat, month, value, today, true) : next;
   }, data.settings?.planHistory);
   return history ? { planHistory: history, planApplied: current } : {};
 }
