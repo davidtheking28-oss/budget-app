@@ -1629,7 +1629,6 @@
     .pay-name-in:focus-visible,
     .pay-field input:focus-visible,
     #settingName:focus-visible,
-    #smsTextInput:focus-visible,
     #householdCodeInput:focus-visible,
     #obNameInput:focus-visible,
     #obEmailInput:focus-visible,
@@ -2434,7 +2433,6 @@
             <button onclick="toggleTxSearchPanel();toggleTxOverflow()" style="display:flex;align-items:center;gap:10px;width:100%;padding:13px 16px;background:none;border:none;color:var(--text);font-size:0.87rem;font-weight:600;cursor:pointer;font-family:inherit;text-align:right;border-bottom:1px solid var(--border)">🔍 חיפוש וסינון תאריכים</button>
             <button onclick="exportCSV();toggleTxOverflow()" style="display:flex;align-items:center;gap:10px;width:100%;padding:13px 16px;background:none;border:none;color:var(--text);font-size:0.87rem;font-weight:600;cursor:pointer;font-family:inherit;text-align:right;border-bottom:1px solid var(--border)">📥 ייצוא CSV</button>
             <button onclick="toggleCalendarView();toggleTxOverflow()" id="calToggleBtn" style="display:flex;align-items:center;gap:10px;width:100%;padding:13px 16px;background:none;border:none;color:var(--text);font-size:0.87rem;font-weight:600;cursor:pointer;font-family:inherit;text-align:right;border-bottom:1px solid var(--border)">📅 לוח שנה</button>
-            <button onclick="openSmsImport();toggleTxOverflow()" style="display:flex;align-items:center;gap:10px;width:100%;padding:13px 16px;background:none;border:none;color:var(--text);font-size:0.87rem;font-weight:600;cursor:pointer;font-family:inherit;text-align:right;border-bottom:1px solid var(--border)">📲 ייבא SMS</button>
             <button onclick="scanReceipt();toggleTxOverflow()" style="display:flex;align-items:center;gap:10px;width:100%;padding:13px 16px;background:none;border:none;color:var(--text);font-size:0.87rem;font-weight:600;cursor:pointer;font-family:inherit;text-align:right;">📷 סרוק קבלה</button>
           </div>
         </div>
@@ -2851,24 +2849,6 @@
     <div class="form-row" style="gap:8px">
       <button class="btn btn-outline" style="flex:1" onclick="closeSheet('splitTxSheet')">ביטול</button>
       <button class="btn btn-primary" style="flex:2" onclick="saveSplitTx()">שמור פיצול</button>
-    </div>
-  </div>
-</div>
-
-<!-- SMS import sheet -->
-<div class="sheet-overlay" id="smsImportSheet" onclick="if(event.target===this)closeSheet('smsImportSheet')">
-  <div class="sheet">
-    <div class="sheet-handle"></div>
-    <div class="sheet-title">📲 ייבוא מ-SMS</div>
-    <div style="font-size:0.82rem;color:var(--text2);margin-bottom:10px">הדבק הודעות SMS מהבנק. הסכומים יזוהו אוטומטית</div>
-    <textarea id="smsTextInput" aria-label="הדבק כאן הודעת SMS מהבנק" placeholder="לדוגמה:&#10;עסקת חיוב בגובה 145.50 ₪ בKFC&#10;נרשמה עסקה בסך 89 ₪ ברשת שופרסל" style="width:100%;height:120px;border:1.5px solid var(--border);border-radius:10px;padding:10px 12px;font-size:0.88rem;font-family:inherit;color:var(--text);background:var(--surface2);outline:none;resize:none;box-sizing:border-box;direction:rtl;margin-bottom:10px;"></textarea>
-    <button class="btn btn-primary btn-full" onclick="parseSmsText()" style="margin-bottom:12px">🔍 נתח הודעות</button>
-    <div id="smsParsedList"></div>
-    <div id="smsImportActions" style="display:none">
-      <div class="form-row" style="gap:8px;margin-top:10px">
-        <button class="btn btn-outline" style="flex:1" onclick="closeSheet('smsImportSheet')">ביטול</button>
-        <button class="btn btn-primary" style="flex:2" onclick="confirmSmsImport()">✓ ייבא הכל</button>
-      </div>
     </div>
   </div>
 </div>
@@ -9700,107 +9680,6 @@ function saveSplitTx(){
   saveData();refreshAll();
   closeSheet('splitTxSheet');
   showToast('✓ העסקה פוצלה ל-'+parts.length+' חלקים');
-}
-
-// ── Feature 10: SMS Import ────────────────────────────────────────
-let _smsParsed=[];
-function openSmsImport(){
-  document.getElementById('smsTextInput').value='';
-  document.getElementById('smsParsedList').innerHTML='';
-  document.getElementById('smsImportActions').style.display='none';
-  _smsParsed=[];
-  openSheet('smsImportSheet');
-  setTimeout(()=>{if([..._openSheets].pop()==='smsImportSheet')document.getElementById('smsTextInput').focus();},150);
-}
-function parseSmsText(){
-  const raw=document.getElementById('smsTextInput').value||'';
-  const lines=raw.split(/\n+/).map(l=>l.trim()).filter(Boolean);
-  _smsParsed=[];
-  const CUR='(?:₪|ש"ח|ש״ח|שח|שקלים|שקל|NIS|ILS)';
-  const NUM='([\\d,]+(?:\\.\\d{1,2})?)';
-  const patterns=[
-    new RegExp('(?:בגובה|על סך|בסך|בסכום(?: של)?|סכום[^\\d]*)\\s*'+NUM+'\\s*'+CUR,'i'),
-    new RegExp('(?:בגובה|על סך|בסך|בסכום(?: של)?)\\s*'+CUR+'\\s*'+NUM,'i'),
-    new RegExp(CUR+'\\s*'+NUM),
-    new RegExp(NUM+'\\s*'+CUR,'i'),
-  ];
-  const merchantPats=[
-    new RegExp('(?:בבית העסק|בבית עסק|בית עסק)[:\\s]+([א-תA-Za-z\\d][א-תA-Za-z\\d\\s\\.\\-\'&]{1,30}?)(?=$|[,·\\|\\n]|\\s+ב-?\\d|\\s+בתאריך|\\s+בסך)'),
-    new RegExp(CUR+'\\s+ב-?\\s?(?!סך|סכום|תאריך|בית|גובה)([א-תA-Za-z][א-תA-Za-z\\d\\s\\.\\-\'&]{1,30}?)(?=$|[,·\\|\\n]|\\s+ב-?\\d|\\s+בתאריך)'),
-    /(?:לטובת|אצל|עבור)\s+([א-תA-Za-z][א-תA-Za-z\d\s\.\-'&]{1,30}?)(?=$|[,·\|\n]|\s+ב-?\d)/,
-    /\bב-(?!סך|סכום|תאריך|בית|גובה)([א-תA-Za-z][א-תA-Za-z\d\s\.\-'&]{1,30}?)(?=$|[,·\|\n]|\s+ב-?\d|\s+בתאריך|\s+בסך)/,
-    /\sב(?!סך|סכום|תאריך|בית|גובה)([א-ת][א-ת\w\s\.]{1,29})(?=$|[\s,·\.\|])/,
-  ];
-  const today=new Date();
-  lines.forEach(line=>{
-    if(/קוד האימות|קוד חד|סיסמ|otp/i.test(line))return;
-    let amount=null;
-    for(const pat of patterns){
-      const m=line.match(pat);
-      if(m){amount=parseFloat(m[1].replace(/,/g,''));break;}
-    }
-    if(!amount||amount<=0)return;
-    const isIncome=/קיבלת|התקבל|זוכה|זיכוי|הועבר(?:ו)? אליך|העביר לך/.test(line)&&!/העברת|שילמת|חויב/.test(line);
-    let desc='';
-    for(const mp of merchantPats){
-      const mM=line.match(mp);
-      if(mM){desc=mM[1].trim().replace(/\s{2,}/g,' ');break;}
-    }
-    if(/ביט|bit/i.test(line)&&!desc)desc=isIncome?'העברת ביט':'תשלום ביט';
-    if(/פייבוקס|paybox/i.test(line)&&!desc)desc=isIncome?'העברת פייבוקס':'תשלום פייבוקס';
-    if(!desc)desc='עסקה '+amount.toFixed(2);
-    let date=new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().split('T')[0];
-    const dM=line.match(/בתאריך\s*(\d{1,2})[\/\.](\d{1,2})(?:[\/\.](\d{2,4}))?/)
-      ||line.match(/(?:^|\s)(?:ב-?)?(\d{1,2})[\/\.](\d{1,2})(?:[\/\.](\d{2,4}))?(?=\s|$|[,·])/);
-    if(dM){
-      const dd=parseInt(dM[1]),mm=parseInt(dM[2]);
-      let yy=dM[3]?parseInt(dM[3]):today.getFullYear();
-      if(yy<100)yy+=2000;
-      if(dd>=1&&dd<=31&&mm>=1&&mm<=12){
-        const cand=new Date(yy,mm-1,dd);
-        if(!dM[3]&&cand>today)cand.setFullYear(yy-1);
-        if(Math.abs(today-cand)<370*86400000)date=cand.getFullYear()+'-'+String(cand.getMonth()+1).padStart(2,'0')+'-'+String(cand.getDate()).padStart(2,'0');
-      }
-    }
-    const cat=isIncome?'אחר':(categorize(desc,'expense')||(_activeMode==='business'?'אחר':'שונות'));
-    _smsParsed.push({amount,desc,cat,date,type:isIncome?'income':'expense',raw:line});
-  });
-  renderSmsParsed();
-}
-function renderSmsParsed(){
-  const el=document.getElementById('smsParsedList');
-  const actEl=document.getElementById('smsImportActions');
-  if(!_smsParsed.length){
-    el.innerHTML='<div style="text-align:center;color:var(--text3);font-size:0.85rem;padding:12px 0">לא זוהו עסקאות. וודא שההודעות מכילות סכום עם ₪</div>';
-    actEl.style.display='none';
-    return;
-  }
-  const cats=getEffectiveCats('expense');
-  el.innerHTML='<div style="font-size:0.78rem;font-weight:700;color:var(--text2);margin-bottom:8px">זוהו '+_smsParsed.length+' עסקאות, ערוך לפי הצורך:</div>'
-    +_smsParsed.map((p,i)=>'<div style="background:var(--surface2);border-radius:10px;padding:10px 12px;margin-bottom:8px;border:1px solid var(--border)">'
-      +'<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">'
-      +(p.type==='income'?'<span style="font-size:0.65rem;font-weight:700;padding:2px 7px;border-radius:6px;background:var(--green-light);color:var(--green);white-space:nowrap;flex-shrink:0;">הכנסה</span>':'')
-      +'<input type="text" aria-label="תיאור עסקה" value="'+esc(p.desc)+'" oninput="_smsParsed['+i+'].desc=this.value" style="flex:1;border:1.5px solid var(--border);border-radius:8px;padding:6px 10px;font-size:0.85rem;font-family:inherit;color:var(--text);background:var(--surface);outline:none;" />'
-      +'<input type="number" aria-label="סכום" value="'+p.amount+'" oninput="_smsParsed['+i+'].amount=parseFloat(this.value)||0" style="width:80px;border:1.5px solid var(--border);border-radius:8px;padding:6px 10px;font-size:0.85rem;font-family:var(--font-num);font-weight:700;color:'+(p.type==='income'?'var(--green)':'var(--red)')+';background:var(--surface);outline:none;text-align:center;" />'
-      +'</div>'
-      +'<div style="display:flex;gap:8px;align-items:center">'
-      +'<input type="date" aria-label="תאריך" value="'+p.date+'" oninput="_smsParsed['+i+'].date=this.value" style="flex:1;border:1.5px solid var(--border);border-radius:8px;padding:6px 10px;font-size:0.82rem;font-family:inherit;color:var(--text);background:var(--surface);outline:none;" />'
-      +'<select aria-label="קטגוריה" oninput="_smsParsed['+i+'].cat=this.value" style="flex:2;border:1.5px solid var(--border);border-radius:8px;padding:6px 10px;font-size:0.82rem;font-family:inherit;color:var(--text);background:var(--surface);outline:none;">'+cats.map(c=>'<option'+(c===p.cat?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select>'
-      +'<button onclick="_smsParsed.splice('+i+',1);renderSmsParsed()" aria-label="הסר עסקה" style="background:transparent;border:none;color:var(--text3);font-size:1rem;cursor:pointer;min-width:44px;min-height:44px;flex-shrink:0">✕</button>'
-      +'</div>'
-      +'</div>'
-    ).join('');
-  actEl.style.display='block';
-}
-function confirmSmsImport(){
-  const valid=_smsParsed.filter(p=>p.amount>0&&p.desc);
-  if(!valid.length){showToast('אין עסקאות לייבוא');return;}
-  valid.forEach(p=>{
-    transactions.unshift({id:Date.now()+Math.random(),type:p.type||'expense',cat:p.cat,desc:p.desc,amount:p.amount,date:p.date,recurring:false,fixed:false});
-  });
-  saveData();refreshAll();
-  closeSheet('smsImportSheet');
-  showToast('✓ יובאו '+valid.length+' עסקאות');
 }
 
 function refreshAll(){
