@@ -1790,6 +1790,28 @@ test('a month rolled offline on old data takes the plan an advisor built for it 
   assert.deepEqual(roll(1000,{fixed:{},budgets:{food:{'0000-00':1000}}}),[1500,1500]);
   assert.deepEqual(roll(1200,{fixed:{},budgets:{food:{'0000-00':1000,'2026-12':1200}}}),[1200,1200]);
 });
+test('a cloud save moves a rolled month forward with the advisor plan instead of pulling it back',async()=>{
+  const payloads=[];
+  const row={user_id:'alice',updated_at:'2026-11-01T00:00:00Z',settings:{name:'a',planApplied:'2026-11',planHistory:{fixed:{},budgets:{food:{'0000-00':1000,'2026-12':1500}}}}};
+  const query={eq:()=>query,select:()=>query,maybeSingle:async()=>({data:{user_id:'alice'},error:null})};
+  const db={from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:row,error:null})})}),update:p=>{payloads.push(p);return query;}})};
+  const ctx=functions([...planFns,'_settingsBase','_saveSettingsBase','_mergeList3','_mergeSettings3','_writeBudgetVersion','_doCloudSave'],{
+    mk:mkApp,_curMonthKey:()=>'2026-12',_stableStr:v=>JSON.stringify(v),localISO:()=>'2026-12-01',
+    budgets:{food:1000},fixedExpenses:[],transactions:[],loans:[],payments:[],subscriptions:[],insurances:[],FIXED_AUTO:{},_planCloudReady:true,_localStorageOwner:'alice',
+    userSettings:{name:'a',planApplied:'2026-12',planHistory:{fixed:{},budgets:{food:{'0000-00':1000}}}},
+    _sb:db,_cloudUser:{id:'alice'},_activeMode:'personal',_localAccountReady:true,_canWriteLocalData:()=>true,
+    localStorage:storage({budget_local_owner:'alice'}),_modeKey:k=>k,_getDataUserId:()=>'alice',
+    _cloudSaveInFlight:false,_cloudSaveQueued:false,_syncPending:true,_localSaveVersion:0,_syncFailedNotified:false,
+    _syncMeta:{bu:{}},_renderSyncStatus:()=>{},_syncRetryTimer:null,_missingCols:new Set(),_OPTIONAL_COLS:[],_setSyncState:()=>{},
+    _buildMerged:()=>({}),_applyMerged:()=>false,_stampChanges:()=>{},_persistPlan:()=>{},_syncCurrentIncome:()=>{},
+    scheduleCloudSave:()=>{},showToast:()=>{},refreshAll:()=>{},_DEBUG:false,clearTimeout:()=>{},setTimeout:()=>0,
+  });
+  ctx._fxRow=c=>vm.runInContext('fixedExpenses',ctx).find(r=>r.id===c);
+  ctx._fxMonthly=()=>0;
+  await ctx._doCloudSave();
+  assert.equal(payloads.at(-1).settings.planApplied,'2026-12');
+  assert.equal(payloads.at(-1).budgets.food,1500);
+});
 test('a category added this month stays out of a month the advisor already built',()=>{
   const ctx=functions(['_planValueAt','_planRecord']);
   const history={fixed:{},budgets:{food:{'0000-00':2000,'2026-12':1500}}};

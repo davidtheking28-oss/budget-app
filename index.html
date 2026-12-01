@@ -5172,6 +5172,16 @@ async function _doCloudSave(){
         if(cloudNewer)localStorage.setItem(_modeKey('budget_settings_ts'),String(cloudTs));
       }
       if(cloudSettings&&'avgMonths' in cloudSettings)userSettings.avgMonths=cloudSettings.avgMonths;
+      if(userSettings.planHistory&&_rollPlan()){
+        _stampChanges();
+        _recordPlan();
+        Object.assign(merged,{transactions,fixed_expenses:fixedExpenses,budgets});
+        localStorage.setItem(_modeKey('budget_tx'),JSON.stringify(transactions));
+        localStorage.setItem(_modeKey('budget_fixed'),JSON.stringify(fixedExpenses));
+        localStorage.setItem(_modeKey('budget_limits'),JSON.stringify(budgets));
+        _persistPlan();
+        changed=true;
+      }
       const payload={user_id:uid,updated_at:new Date(Math.max(Date.now(),(Date.parse(row?.updated_at)||0)+1)).toISOString(),updated_by:account};
       if(isBiz){
         payload.business={...bundle,...merged,sync_meta:_syncMeta,settings:userSettings};
@@ -10240,7 +10250,7 @@ function switchMode(mode){
   userSettings.businessMode=prevBM;   // feature flag, not "am I in business mode"
   _syncMeta=_loadSyncMeta();
   _rebuildShadow();
-  saveSettingsData();
+  if(_canWriteLocalData())localStorage.setItem(_modeKey('budget_settings'),JSON.stringify(userSettings));
   updateModeSwitcher();
   refreshAll();
   if(_cloudUser)_loadFromCloud(true);
