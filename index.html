@@ -4118,7 +4118,7 @@ function txFixedLabel(t){
   return t.recurring?'<span class="tx-tag tag-fixed">קבועה</span>':'';
 }
 function _txNeedsLabel(t){
-  return t.needsCat?'<span class="tx-tag tag-needs">לסיווג</span>':'';
+  return t.needsAmount?'<span class="tx-tag tag-needs">חסר סכום</span>':t.needsCat?'<span class="tx-tag tag-needs">לסיווג</span>':'';
 }
 function txHtml(t){
   const icon = catIconSvg(t.cat);
@@ -4527,7 +4527,7 @@ function toggleExpGroup(key){
 function _expTxCardHtml(t){
   return '<div class="budget-tx-card" data-txid="'+esc(t.id)+'">'
     +'<button type="button" class="budget-tx-top" onclick="event.stopPropagation();editTx('+_jsId(t.id)+')">'
-      +'<div class="budget-tx-desc-wrap"><div class="budget-tx-desc">'+esc(t.desc)+'</div><div class="budget-tx-date">'+heDate(t.date)+(t.needsCat?' <span class="tx-tag tag-needs">לסיווג</span>':'')+'</div></div>'
+      +'<div class="budget-tx-desc-wrap"><div class="budget-tx-desc">'+esc(t.desc)+'</div><div class="budget-tx-date">'+heDate(t.date)+(t.needsCat||t.needsAmount?' '+_txNeedsLabel(t):'')+'</div></div>'
       +'<div class="budget-tx-amt">-'+fmt(t.amount)+'</div>'
     +'</button>'
     +'<div class="budget-tx-bottom">'
@@ -4652,7 +4652,7 @@ function renderTxCategorized(byCat){
     [...new Set([...Object.keys(_budgetsFor(vk)),..._spentCats])].filter(c=>_varCats.includes(c)).forEach(cat=>{
       const amount=(byCat[cat]||[]).filter(t=>!t.fx).reduce((s,t)=>s+t.amount,0);
       const key='var:'+cat;
-      const needs=(byCat[cat]||[]).filter(t=>t.needsCat).length;
+      const needs=(byCat[cat]||[]).filter(t=>t.needsCat||t.needsAmount).length;
       const rowHtml=_expRowHtml({key,cat,amount,editable:!locked,badge:needs?needs+' לסיווג':'',
         onEdit:'editBudgetCat(\''+attrArg(cat)+'\')',
         onDelete:'deleteBudget(\''+attrArg(cat)+'\')',
@@ -6846,29 +6846,32 @@ async function pullIncomingExpenses(){
     const {data,error}=await _sb.from('incoming_expenses').select('id,merchant,amount,occurred_at').eq('user_id',uid).order('created_at',{ascending:true}).limit(100);
     if(error||!Array.isArray(data)||!data.length)return;
     if(_activeMode!==mode||_cloudUser?.id!==uid)return;
-    const ids=[];let added=0,aiCalls=0,flagged=0;
+    const ids=[];let added=0,aiCalls=0,flagged=0,gaps=0,missing=null;
     for(const row of data){
       ids.push(row.id);
-      const amount=Number(row.amount),desc=String(row.merchant||'').replace(/[\u0000-\u001f]/g,' ').trim().slice(0,80);
-      if(!Number.isFinite(amount)||amount<=0||amount>100000||!desc)continue;
+      const noAmount=row.amount==null;
+      const amount=noAmount?0:Number(row.amount),desc=String(row.merchant||'').replace(/[\u0000-\u001f]/g,' ').trim().slice(0,80)||'Apple Pay';
+      if(!noAmount&&(!Number.isFinite(amount)||amount<=0||amount>100000))continue;
       if(transactions.some(t=>t.srcId===row.id))continue;
-      const known=categorize(desc,'expense');
+      const known=desc==='Apple Pay'?'':categorize(desc,'expense');
       let cat=known;
-      if(!cat&&(_aiCatCache.has(desc)||aiCalls<8)){
+      if(!cat&&desc!=='Apple Pay'&&(_aiCatCache.has(desc)||aiCalls<8)){
         if(!_aiCatCache.has(desc))aiCalls++;
         cat=await _aiCategorizeMerchant(desc);
         if(_activeMode!==mode||_cloudUser?.id!==uid)return;
       }
       cat=cat||'שונות';
-      const needsCat=!known&&cat==='שונות';
-      if(needsCat){flagged++;_voteMerchant(desc,null);}
+      const needsCat=!known&&cat==='שונות'&&!noAmount;
+      if(needsCat){flagged++;if(desc!=='Apple Pay')_voteMerchant(desc,null);}
       const when=new Date(row.occurred_at);
-      transactions.unshift({id:Date.now()+Math.random(),type:'expense',cat,desc,amount,date:localISO(Number.isFinite(when.getTime())?when:new Date()),recurring:false,fixed:false,note:'',srcId:row.id,...(needsCat?{needsCat:true}:{})});
+      const tx={id:Date.now()+Math.random(),type:'expense',cat,desc,amount,date:localISO(Number.isFinite(when.getTime())?when:new Date()),recurring:false,fixed:false,note:'',srcId:row.id,...(needsCat?{needsCat:true}:{}),...(noAmount?{needsAmount:true}:{})};
+      transactions.unshift(tx);
+      if(noAmount){gaps++;if(!missing)missing=tx.id;}
       added++;
     }
     if(added)saveData();
     if(ids.length)await _sb.from('incoming_expenses').delete().in('id',ids).eq('user_id',uid);
-    if(added){refreshAll();showToast('✓ נוספו '+added+(added===1?' הוצאה':' הוצאות')+' מ-Apple Pay'+(flagged?' · '+flagged+' לסיווג':''));if(!_applePayToken&&document.getElementById('page-settings')?.classList.contains('active'))renderApplePaySection();}
+    if(added){refreshAll();showToast('✓ נוספו '+added+(added===1?' הוצאה':' הוצאות')+' מ-Apple Pay'+(flagged?' · '+flagged+' לסיווג':'')+(gaps?' · '+gaps+' חסר סכום':''));if(missing!==null&&!document.querySelector('.sheet-overlay.open'))editTx(missing);if(!_applePayToken&&document.getElementById('page-settings')?.classList.contains('active'))renderApplePaySection();}
   }catch(e){}finally{_applePayPulling=false;}
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){pullIncomingExpenses();_applePayCheckTest();}});
@@ -7243,6 +7246,7 @@ function editTx(id){
   const delBtn = document.getElementById('editTxDeleteBtn');
   delBtn.onclick = () => { deleteTx(id); closeSheet('editTxSheet'); };
   openSheet('editTxSheet');
+  if(tx.needsAmount)setTimeout(()=>document.getElementById('editTxAmount')?.focus(),320);
 }
 function saveEditTx(){
   const tx = transactions.find(t => t.id === editingTxId);
@@ -7265,6 +7269,7 @@ function saveEditTx(){
   learnCat(desc, cat, tx.type, amount); // עדכון ידני = הלמידה הכי חזקה
   if(tx.srcId&&tx.type==='expense'&&(tx.needsCat||cat!==prevCat))_voteMerchant(prevDesc,cat);
   delete tx.needsCat;
+  delete tx.needsAmount;
   saveData();
   refreshAll();
   closeSheet('editTxSheet');

@@ -1168,6 +1168,16 @@ test('apple pay inbox rows already imported or invalid are dropped without dupli
   assert.ok(log.includes('delete:d1,bad,ctl'));
 });
 
+test('an apple pay payment that arrives without an amount is kept and opens for the amount',async()=>{
+  const opened=[];
+  const {ctx,log}=applePayContext([{id:'n1',merchant:'Apple Pay',amount:null,occurred_at:'2026-12-01T14:21:00Z'},{id:'n2',merchant:'שופרסל דיל',amount:null,occurred_at:'2026-12-01T14:22:00Z'}],{document:{hidden:false,querySelector:()=>null},editTx:id=>opened.push(id)});
+  await ctx.pullIncomingExpenses();
+  const first=ctx.transactions.find(t=>t.srcId==='n1'),second=ctx.transactions.find(t=>t.srcId==='n2');
+  assert.equal(first.amount,0);assert.equal(first.needsAmount,true);assert.equal(first.cat,'שונות');assert.equal(first.needsCat,undefined);assert.ok(log.some(l=>l.includes('2 חסר סכום')));
+  assert.equal(second.cat,'מזון לבית');assert.equal(second.needsAmount,true);
+  assert.equal(opened.length,1);
+  assert.ok(log.includes('delete:n1,n2'));
+});
 test('apple pay inbox is ignored outside the personal account and when the account changes mid-fetch',async()=>{
   const business=applePayContext([{id:'b1',merchant:'x',amount:5,occurred_at:'2026-11-08T10:00:00Z'}],{_activeMode:'business'});
   await business.ctx.pullIncomingExpenses();
