@@ -146,13 +146,29 @@ export function linkedFixedBudgetPatch(data, mapping) {
   } : null;
 }
 
+const CALCULATED = { grooming: ['תספורת וקוסמטיקה', 'monthly', 1], events: ['מתנות לאירועים ולשמחות', 'annual', 12] };
+
+function calculatorBudgets(start, raw) {
+  const changed = Object.keys(CALCULATED).filter(key => raw[key]);
+  if (!changed.length || start.businessMode) return null;
+  const budgets = { ...(raw.budgets || start.budgets) };
+  changed.forEach(key => {
+    const [category, field, months] = CALCULATED[key];
+    const amount = Math.round(raw[key].reduce((total, row) => total + (Number(row[field]) || 0), 0) / months * 100) / 100;
+    if (amount > 0) budgets[category] = amount;
+    else delete budgets[category];
+  });
+  return { budgets };
+}
+
 export function planSave(current, patchOrFn) {
   const rolled = rollPlan(current);
   const start = { ...current, ...rolled };
   const raw = typeof patchOrFn === 'function' ? patchOrFn(start) : patchOrFn;
   if (!raw) return rolled ? withPlan(current, {}) : null;
   const seed = start.settings?.planHistory ? null : linkedFixedBudgetPatch(start);
-  return withPlan({ ...current, ...seed }, { ...seed, ...raw, ...linkedFixedBudgetPatch({ ...start, ...seed, ...raw }) });
+  const own = { ...raw, ...calculatorBudgets({ ...start, ...seed }, raw) };
+  return withPlan({ ...current, ...seed }, { ...seed, ...own, ...linkedFixedBudgetPatch({ ...start, ...seed, ...own }) });
 }
 
 export async function writeBudgetVersion(db, payload, previous) {
