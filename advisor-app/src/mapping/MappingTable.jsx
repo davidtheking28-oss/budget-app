@@ -5,7 +5,7 @@ import { toast } from '../toast.js';
 import { labelOf } from './mappingTemplates.js';
 import styles from './MappingTable.module.css';
 
-export default function MappingTable({ title, note, rows, template = [], tag, addLabel, addCats, allowCustom = false, quarterManual = false, separateRows = false, showTotal = false, descLabel, onRenameRow, onTopUp, onRemoveEntry, hidden, onHide, labelFor = labelOf, onAdd, onAmount, onDelete, onDeleteMany }) {
+export default function MappingTable({ title, note, rows, template = [], tag, addLabel, addCats, allowCustom = false, quarterManual = false, separateRows = false, showTotal = false, descLabel, onRenameRow, onTopUp, onRemoveEntry, hidden, onHide, details, labelFor = labelOf, onAdd, onAmount, onDelete, onDeleteMany }) {
   const [adding, setAdding] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState([]);
@@ -130,7 +130,10 @@ export default function MappingTable({ title, note, rows, template = [], tag, ad
       <div className={styles.colHead}><span>קטגוריה</span><span>סכום חודשי</span></div>
       <div className={styles.rows}>
         {lines.length === 0 && <div className={styles.empty}>אין שורות עדיין</div>}
-        {lines.map(r => (
+        {lines.map(r => {
+          const items = (r.auto && details?.(r.category)) || [];
+          const toggleItems = () => setOpenList(o => (o === r.line ? null : r.line));
+          return (
           <div key={r.line} className={styles.row}>
             <span className={styles.name}>
               {selecting && r.manualIds.length > 0 && <input type="checkbox" className={styles.check} aria-label={'בחר שורה: ' + labelFor(r.category)} checked={r.manualIds.every(id => picked.includes(id))} onChange={() => togglePick(r.manualIds)} />}
@@ -140,6 +143,7 @@ export default function MappingTable({ title, note, rows, template = [], tag, ad
                 <>
                   <span className={styles.nameText}>{shownName(r)}{!onRenameRow && r.desc ? ' · ' + r.desc : ''}</span>
                   {onTopUp && r.manual && !r.auto && r.entries && <button type="button" className={styles.countBtn} disabled={r.entries.length === 0} aria-expanded={openList === r.line} aria-label={'הצג את הסכומים שהוזנו: ' + (shownName(r))} title="הסכומים שהוזנו" onClick={() => setOpenList(o => (o === r.line ? null : r.line))}>{r.entries.length}</button>}
+                  {items.length > 0 && <button type="button" className={styles.countBtn} aria-expanded={openList === r.line} aria-label={'הצג את הפירוט: ' + labelFor(r.category)} title="הצג פירוט" onClick={toggleItems}>{items.length}</button>}
                   {onRenameRow && r.manual && !r.auto && <button type="button" className={styles.renameBtn} title="שינוי שם" aria-label={'שינוי שם: ' + (shownName(r))} onClick={() => setRenaming(r.line)}>✎</button>}
                 </>
               )}
@@ -163,7 +167,7 @@ export default function MappingTable({ title, note, rows, template = [], tag, ad
                 )}
               </span>
             ) : (
-              <span className={styles.field + ' ' + styles.fieldReadOnly} title={quarterManual && r.manualIds.length > 0 ? 'סכום שהוזן ל-3 חודשים, מחולק ב-3. לעריכה מחק את השורה והזן מחדש' : r.auto && r.category === 'משכנתא' ? 'מתעדכן ממסך המשכנתא' : r.auto ? 'נמשך אוטומטית מהלשוניות הלוואות · תשלומים · ביטוחים · שנתיות · מנויים · חינוך. כדי לעקוף, הזן סכום בשורה' : 'סכום מצטבר, לעריכה השתמש במחשבונים'}>
+              <span className={styles.field + ' ' + styles.fieldReadOnly + (items.length > 0 ? ' ' + styles.fieldClickable : '')} onClick={items.length > 0 ? toggleItems : undefined} title={quarterManual && r.manualIds.length > 0 ? 'סכום שהוזן ל-3 חודשים, מחולק ב-3. לעריכה מחק את השורה והזן מחדש' : r.auto && r.category === 'משכנתא' ? 'מתעדכן ממסך המשכנתא' : r.auto ? 'נמשך אוטומטית מהלשוניות הלוואות · תשלומים · ביטוחים · שנתיות · מנויים · חינוך. כדי לעקוף, הזן סכום בשורה' : 'סכום מצטבר, לעריכה השתמש במחשבונים'}>
                 <span className={styles.currency} aria-hidden="true">₪</span>
                 {quarterManual && r.manual && topUp === r.line ? (
                   <input key={"t:" + r.line} className={styles.input} inputMode="decimal" autoFocus placeholder="סכום ל-3 חודשים" aria-label={'הוספה לסכום: ' + labelFor(r.category)} onBlur={e => commitTopUp(r, e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); else if (e.key === 'Escape') { e.currentTarget.value = ''; e.currentTarget.blur(); } }} />
@@ -176,6 +180,16 @@ export default function MappingTable({ title, note, rows, template = [], tag, ad
               </span>
             )}
             {r.placeholder ? <DeleteButton title={'הסתר שורה: ' + labelFor(r.category)} onClick={() => onHide(r.category)} /> : r.manualIds.length > 0 ? <DeleteButton title={'מחק שורה: ' + labelFor(r.category)} onClick={() => (r.manual ? onDelete(r.id) : deleteGroup(r.manualIds))} /> : <span aria-hidden="true" />}
+            {openList === r.line && items.length > 0 && (
+              <ul className={styles.entryList}>
+                {items.map((item, i) => (
+                  <li key={i} className={styles.entryItem}>
+                    <span>{item.name}</span>
+                    <span className={styles.entryAmt}>{fmt(item.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
             {openList === r.line && r.entries && (
               <ul className={styles.entryList}>
                 {r.entries.map((amt, i) => [amt, i]).reverse().map(([amt, i]) => (
@@ -187,7 +201,8 @@ export default function MappingTable({ title, note, rows, template = [], tag, ad
               </ul>
             )}
           </div>
-        ))}
+          );
+        })}
       </div>
       {showTotal && <div className={styles.totalRow}><span>{'סה״כ ' + title}</span><span>{fmt(total)}</span></div>}
       {adding ? (

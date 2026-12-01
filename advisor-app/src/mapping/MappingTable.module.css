@@ -169,6 +169,7 @@
 .topUp:hover { background: var(--accent); color: var(--primary-ink); }
 .fieldReadOnly { border-color: transparent; background: var(--surface2); }
 .fieldReadOnly .input { cursor: default; }
+.fieldReadOnly.fieldClickable, .fieldReadOnly.fieldClickable .input { cursor: pointer; }
 .row:focus-within .name { color: var(--accent); }
 
 .renameBtn { flex: none; border: none; background: transparent; color: var(--text3); font-size: 14px; cursor: pointer; padding: 2px 4px; }

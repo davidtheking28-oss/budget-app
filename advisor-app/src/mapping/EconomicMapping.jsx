@@ -14,6 +14,7 @@ import { monthlyEquivalent } from '../budget/Subscriptions.jsx';
 import { isLoanEnded, loansNow, localISODate } from '../budget/monthUtils.js';
 import { currentInstallments } from '../budget/Credit.jsx';
 import MappingTable from './MappingTable.jsx';
+import { linkedItems } from '../budget/linkedItems.js';
 import MappingCalculators from './MappingCalculators.jsx';
 import { labelOf, ANNUAL_CATEGORY, SAVINGS_CATEGORY, SAVINGS_KEYS, FIXED_KEYS, INCOME_TEMPLATE, SAVINGS_TEMPLATE, FIXED_TEMPLATE, VARIABLE_TEMPLATE, businessLabelOf, BUSINESS_INCOME_TEMPLATE, BUSINESS_SAVINGS_TEMPLATE, BUSINESS_FIXED_TEMPLATE, BUSINESS_VARIABLE_TEMPLATE, BUSINESS_HOME_TEMPLATE, BUSINESS_FIXED_KEYS, BUSINESS_HOME_KEYS } from './mappingTemplates.js';
 import layout from './MappingLayout.module.css';
@@ -563,6 +564,8 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
     'חינוך, חוגים וקייטנות': monthlyOf(budgetData.education, 'monthly'),
     [ANNUAL_CATEGORY]: (budgetData.annualExpenses || []).reduce((s, x) => s + (Number(x.annual) || 0) / 12, 0)
   } : {};
+  const detailSources = { [LOAN_CATEGORY]: 'loans', 'עסקאות בתשלומים': 'payments', 'ביטוחים': 'insurances', 'מנויים ושירותים': 'subscriptions', 'חינוך, חוגים וקייטנות': 'education', [ANNUAL_CATEGORY]: 'annualExpenses' };
+  const autoDetails = category => linkedItems(budgetData, detailSources[category]);
   const autoFixedTx = Object.entries(autoFixedAmounts)
     .filter(([cat, amount]) => amount > 0 && set.fixedKeys.includes(cat) && !(data?.transactions || []).some(t => t.category === cat && !t.excluded))
     .map(([category, amount]) => ({ id: 'auto:' + category, auto: true, manual: true, type: 'expense', category, desc: '', amount, date: null, source_month: 'manual' }));
@@ -779,7 +782,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
       <div className={layout.tables}>
         <MappingTable onRenameRow={business ? undefined : renameManual} onTopUp={topUpManual} onRemoveEntry={removeManualEntry} title="הכנסות" note="סכום חודשי" descLabel={business ? 'מקור הכנסה' : undefined} allowCustom={!business} quarterManual separateRows showTotal={business} rows={mappingRows.income} template={set.income} addLabel="מקור הכנסה" addCats={set.incomeAdd} hidden={hiddenCats} onHide={hideCategory} labelFor={labelFor} onAdd={addManual('income')} onAmount={setManualAmount} onDelete={deleteManual} onDeleteMany={deleteManualMany} />
         <MappingTable onRenameRow={renameManual} onTopUp={topUpManual} onRemoveEntry={removeManualEntry} title="חסכונות והשקעות" rows={savingsRows} template={set.savings} addLabel="שורה" addCats={SAVINGS_KEYS} hidden={hiddenCats} onHide={hideCategory} labelFor={labelFor} onAdd={addManual('expense')} onAmount={setManualAmount} onDelete={deleteManual} onDeleteMany={deleteManualMany} />
-        <MappingTable onRenameRow={renameManual} onTopUp={topUpManual} onRemoveEntry={removeManualEntry} showTotal title="הוצאות חודשיות קבועות" note="מסתנכרנות אוטומטית לתקציב ולחודש ממוצע" rows={fixedRows} template={set.fixed} addLabel="הוצאה קבועה" addCats={set.fixedAdd} hidden={hiddenCats} onHide={hideCategory} labelFor={labelFor} onAdd={addManual('expense')} onAmount={setManualAmount} onDelete={deleteManual} onDeleteMany={deleteManualMany} />
+        <MappingTable onRenameRow={renameManual} onTopUp={topUpManual} onRemoveEntry={removeManualEntry} showTotal title="הוצאות חודשיות קבועות" note="מסתנכרנות אוטומטית לתקציב ולחודש ממוצע" details={autoDetails} rows={fixedRows} template={set.fixed} addLabel="הוצאה קבועה" addCats={set.fixedAdd} hidden={hiddenCats} onHide={hideCategory} labelFor={labelFor} onAdd={addManual('expense')} onAmount={setManualAmount} onDelete={deleteManual} onDeleteMany={deleteManualMany} />
         <MappingTable showTotal title="הוצאות חודשיות משתנות" note="סכום חודשי. רק מה שנרשם במחשבון המיפוי מחולק ב-3" rows={variableRows} template={set.variable} addLabel="קטגוריה" addCats={set.variableAdd} allowCustom quarterManual hidden={hiddenCats} onHide={hideCategory} labelFor={labelFor} onAdd={addManual('expense')} onAmount={setManualAmount} onDelete={deleteManual} onDeleteMany={deleteManualMany} />
         {business && <MappingTable showTotal title="הוצאות עסק מהחשבון של הבית" rows={homeRows} template={set.home} addLabel="שורה" addCats={set.homeKeys} onTopUp={topUpManual} onRemoveEntry={removeManualEntry} hidden={hiddenCats} onHide={hideCategory} labelFor={labelFor} onAdd={addManual('expense')} onAmount={setManualAmount} onDelete={deleteManual} onDeleteMany={deleteManualMany} />}
         {business && <AccountBalances accounts={data?.accounts || []} onChange={saveAccounts} />}
