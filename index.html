@@ -8444,8 +8444,8 @@ function addPaymentRow(){
 function deletePayment(id){
   const idx=payments.findIndex(p=>p.id===id);if(idx<0)return;
   const backup=payments[idx];
-  payments.splice(idx,1);saveData();renderPayments();renderTxPage();
-  showUndoToast('🗑️ התשלום נמחק',()=>{payments.splice(idx,0,backup);saveData();renderPayments();renderTxPage();},()=>{});
+  payments.splice(idx,1);saveData();renderPayments();refreshAll();
+  showUndoToast('🗑️ התשלום נמחק',()=>{payments.splice(idx,0,backup);saveData();renderPayments();refreshAll();},()=>{});
 }
 async function _expEditPayment(id){
   const p=payments.find(x=>x.id===id);if(!p)return;
@@ -8460,7 +8460,7 @@ async function _expEditPayment(id){
   const tot=parseInt(total,10)||0;
   const r=remaining===''?tot:Math.max(0,Math.min(tot,parseFloat(remaining)||0));
   p.name=name.trim();p.txTotal=parseFloat(txTotal)||0;p.amount=_payMonthly(txTotal,tot);p.total=tot;p.current=tot-r;p.currentAnchor=_curMonthKey();
-  saveData();renderTxPage();renderPayments();
+  saveData();refreshAll();renderPayments();
 }
 async function _expEditInsurance(id){
   const i=insurances.find(x=>x.id===id);if(!i)return;
@@ -8501,7 +8501,7 @@ async function _expAddPayment(){
   const[name,txTotal,total]=vals;
   const n=parseInt(total,10)||1;
   payments.push({id:Date.now(),name:name.trim(),total:n,current:0,txTotal:parseFloat(txTotal)||0,amount:_payMonthly(txTotal,n),currentAnchor:_curMonthKey()});
-  saveData();renderTxPage();renderPayments();
+  saveData();refreshAll();renderPayments();
   showToast('✓ תשלום נוסף');
 }
 function updatePayment(id,field,val){
@@ -8768,7 +8768,7 @@ function _rollPlan(){
   });
   userSettings.planHistory=next;userSettings.planApplied=current;
   Object.entries(history.fixed||{}).forEach(([cat,series])=>{
-    if(due(series)&&transactions.some(t=>String(t.id)===_fxTxId(current,cat)))_fxUpsert(current,cat,_fundPostsTx(cat)?Number(_fxRow(cat)?.amount)||0:0,true);
+    if(due(series)&&transactions.some(t=>String(t.id)===_fxTxId(current,cat)))_fxUpsert(current,cat,_fundPostsTx(cat)?(FIXED_AUTO[cat]?_fxMonthly(cat):Number(_fxRow(cat)?.amount)||0):0,true);
   });
   return true;
 }
@@ -8952,7 +8952,7 @@ function renderGoals(){
     const remaining=Math.max(0,g.target-saved);
     const left=_goalMonthsLeft(g),monthlyNeeded=!isDone&&g.months>0?Math.ceil(remaining/Math.max(1,left)):0;
     const acts=linked?'<span class="goal-link">🔗 '+esc(g.fund)+'</span>':isDone?'':'<div class="goal-actions">'+(saved>0?'<button class="btn btn-neutral btn-sm" onclick="withdrawFromGoal('+_jsId(g.id)+')" aria-label="משוך מהחיסכון" title="משוך מהחיסכון">−</button>':'')+'<button class="btn btn-success btn-sm" onclick="addToGoal('+_jsId(g.id)+')" aria-label="הוסף לחיסכון" title="הוסף לחיסכון">+</button></div>';
-    return '<div class="goal-card'+(isDone?' goal-done':'')+'"><div class="goal-card-header"><button type="button" class="goal-open" onclick="editGoal('+_jsId(g.id)+')"><div class="goal-name-text">'+(isDone?'✅ ':'')+esc(g.name)+'</div><div class="goal-amounts-text">'+fmt(saved)+' מתוך '+fmt(g.target)+'</div></div>'+acts+'</div>'+progBar
+    return '<div class="goal-card'+(isDone?' goal-done':'')+'"><div class="goal-card-header"><button type="button" class="goal-open" onclick="editGoal('+_jsId(g.id)+')"><div class="goal-name-text">'+(isDone?'✅ ':'')+esc(g.name)+'</div><div class="goal-amounts-text">'+fmt(saved)+' מתוך '+fmt(g.target)+'</div></button>'+acts+'</div>'+progBar
       +(isDone?'':'<div class="prog-label">'+pct+'% · נותר '+fmt(remaining)+'</div>'+(monthlyNeeded>0?'<div class="goal-monthly">'+fmt(monthlyNeeded)+(left>0?' לחודש · '+(left===1?'חודש אחרון':left+' חודשים'):' · המועד שנקבע עבר')+'</div>':''))+'</div>';
   };
   html+='<div class="sv-sec"><span>חיסכון למטרה</span></div>';
@@ -9461,7 +9461,7 @@ function saveLoan(){
   const needsOriginal=remaining>0&&patch.original===0;
   const _lb=document.querySelector('#addLoanSheet .btn-primary');if(_lb){_lb.textContent='✓';_lb.disabled=true;}
   setTimeout(()=>{
-    closeSheet('addLoanSheet');renderLoans();renderTxPage();
+    closeSheet('addLoanSheet');renderLoans();refreshAll();
     showToast(editingId!=null?'✓ ההלוואה עודכנה':'📉 הלוואה נוספה');
     if(needsOriginal)setTimeout(()=>showToast('💡 טיפ: הוסף סכום מקורי כדי לראות פס התקדמות ותחזית סילוק'),1600);
   },220);

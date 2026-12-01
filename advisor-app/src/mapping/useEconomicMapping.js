@@ -131,7 +131,7 @@ export function useEconomicMapping(clientUserId, advisorId, mode = 'personal') {
       payload = { advisor_id: advisorId, client_id: clientUserId, period_start: prev?.period_start || row.period_start || today, period_end: prev?.period_end || row.period_end || today, business };
       next = { ...prev, ...payload };
     } else {
-      const { business: _other, ...own } = { hidden_categories: prev?.hidden_categories, extra_categories: prev?.extra_categories, category_labels: prev?.category_labels, skip_auto: prev?.skip_auto, ...row, advisor_id: advisorId, client_id: clientUserId };
+      const { business: _other, ...own } = { hidden_categories: prev?.hidden_categories, extra_categories: prev?.extra_categories, category_labels: prev?.category_labels, skip_auto: prev?.skip_auto, dismissed_recurring: prev?.dismissed_recurring, ...row, advisor_id: advisorId, client_id: clientUserId };
       payload = own;
       next = prev?.business ? { ...own, business: prev.business } : own;
     }

@@ -217,6 +217,7 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
           {view === 'assets' && (
             <div className={styles.stack}>
               <Heading title="שווי נקי" text="תמונה עדכנית של הנכסים וההתחייבויות שלך, והמרחק ביניהם." />
+              <div className={styles.toolbar}>{modeToggle}</div>
               {suspense(<Assets key={clientIdOrNull} clientUserId={clientIdOrNull} advisorId={advisorId} />)}
             </div>
           )}

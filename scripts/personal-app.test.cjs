@@ -1812,6 +1812,15 @@ test('a cloud save moves a rolled month forward with the advisor plan instead of
   assert.equal(payloads.at(-1).settings.planApplied,'2026-12');
   assert.equal(payloads.at(-1).budgets.food,1500);
 });
+test('rolling the month keeps the posted installment expense with the new amount',()=>{
+  const name='עסקאות בתשלומים';
+  const ctx=planCtx('2026-12',{FIXED_AUTO:{[name]:()=>350},transactions:[{id:'fx|2026-12|'+name,cat:name,amount:550,date:'2026-12-01',fx:true}],_fundPostsTx:()=>true,_isSavingCat:()=>false,_fxTxId:(m,c)=>'fx|'+m+'|'+c,userSettings:{planApplied:'2026-11',planHistory:{fixed:{[name]:{'0000-00':550,'2026-12':350}},budgets:{}}}});
+  vm.runInContext(html.slice(html.indexOf('function _fxUpsert('),html.indexOf('function _fillMissedMonths(')),ctx);
+  ctx._rollPlan();
+  const posted=vm.runInContext('transactions',ctx);
+  assert.equal(posted.length,1);
+  assert.equal(posted[0].amount,350);
+});
 test('a category added this month stays out of a month the advisor already built',()=>{
   const ctx=functions(['_planValueAt','_planRecord']);
   const history={fixed:{},budgets:{food:{'0000-00':2000,'2026-12':1500}}};
