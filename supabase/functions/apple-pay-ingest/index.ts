@@ -65,7 +65,7 @@ async function notify(hash: string, tok: string) {
     if (!hook) return
     const { data: row } = await admin.from('incoming_expenses').select('merchant,amount').eq('user_id', hook.user_id).order('created_at', { ascending: false }).limit(1).maybeSingle()
     if (!row) return
-    await log('push', { tok, ...await push(admin, hook.user_id, expenseNotice(row.merchant, Number(row.amount))) })
+    await log('push', { tok, ...await push(admin, hook.user_id, expenseNotice(row.merchant, row.amount == null ? null : Number(row.amount))) })
   } catch (err) {
     await log('push', { tok, error: String(err).slice(0, 120) })
   }
@@ -131,7 +131,7 @@ Deno.serve(async (req) => {
   if (!res.ok) { await log('rpc_error', { ...meta, tok, status: res.status }); return reply(false, 502) }
   const data = await res.json().catch(() => null)
   const ok = !!(data && data.ok)
-  await log('result', { ...meta, tok, ok, keys: Object.keys(body).slice(0, 6), merchant_len: merchant.length, amount_type: typeof body.amount, amount_shape: shape(amount) })
+  await log('result', { ...meta, tok, ok, missing: !!data?.missing_amount, keys: Object.keys(body).slice(0, 6), merchant_len: merchant.length, amount_type: typeof body.amount, amount_shape: shape(amount) })
   if (ok && !data.duplicate) EdgeRuntime.waitUntil(notify(hash, tok))
   return reply(ok)
 })
