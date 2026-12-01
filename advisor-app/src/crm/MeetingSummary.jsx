@@ -25,9 +25,19 @@ export default function MeetingSummary({ meeting, tasks, onSave, onAddTasks, onD
   useEffect(() => { if (titles.trim() && followRef.current) followRef.current.open = true; }, [titles]);
   async function save() {
     setBusy(true);
-    try { if (await onSave(meeting.id, summary.trim(), decisions.trim())) { textDirty.current = false; setSummary(summary.trim()); setDecisions(decisions.trim()); onChange(); } }
-    finally { setBusy(false); }
+    try {
+      const ok = await onSave(meeting.id, summary.trim(), decisions.trim());
+      if (ok) { textDirty.current = false; setSummary(summary.trim()); setDecisions(decisions.trim()); onChange(); }
+      return !!ok;
+    } finally { setBusy(false); }
   }
+  const flush = useRef(null);
+  flush.current = changed ? save : null;
+  useEffect(() => {
+    const beforeNavigate = event => { if (flush.current) event.detail.pending.push(flush.current()); };
+    window.addEventListener('budget:before-navigate', beforeNavigate);
+    return () => window.removeEventListener('budget:before-navigate', beforeNavigate);
+  }, []);
   async function suggest() {
     setBusy(true);
     try {

@@ -3835,7 +3835,7 @@ function doSearch(q){
   list.innerHTML=items.length?items.join(''):'<div class="sr-item"><div class="sr-info"><div class="sr-detail">אין תוצאות</div></div></div>';
 }
 
-let wizStep=1;
+let wizStep=1,_wizCatPicked=false;
 function wizCats(type){return type==="income"||_activeMode==="business"?getEffectiveCats(type):getEffectiveExpenseCats();}
 function setTxType(type){
   txTypeFilter=type;
@@ -3844,6 +3844,7 @@ function setTxType(type){
   // didn't recognise used to be filed as מזון לבית without the user noticing.
   txSelectedCat=cats.find(c=>c==='שונות'||c==='אחר')||cats[0];
   txFixedType=type==='income'?'fixed':'variable';
+  _wizCatPicked=false;
   wizRenderCats(cats);
   wizStep=1;
   wizRender();
@@ -3882,7 +3883,9 @@ function wizPickCat(cat,el){
   txSelectedCat=cat;
   document.querySelectorAll('#wizCatList .wiz-cat-row').forEach(r=>r.classList.remove('wiz-sel'));
   el.classList.add('wiz-sel');
+  _wizCatPicked=true;
   haptic(4);
+  if(!document.getElementById('txDesc').value.trim()){_showInputError('txDesc',txTypeFilter==='income'?'כתוב את מקור ההכנסה':'כתוב תיאור קצר של ההוצאה');document.getElementById('txDesc').focus();return;}
   wizStep=2;
   wizRender();
 }
@@ -3949,7 +3952,7 @@ function wizNext(){
       const amtEl=document.getElementById('txAmount');
       if(amtEl&&!amtEl.value){amtEl.value=_nlpAmount;}
     }
-    if(_nlpCat){
+    if(_nlpCat&&!_wizCatPicked){
       const cats=txTypeFilter==='income'?INCOME_CATS:EXPENSE_CATS;
       if(cats.includes(_nlpCat)){
         txSelectedCat=_nlpCat;
@@ -7329,7 +7332,7 @@ async function openAddCustomCat(){
 let _aiCatTimer=null;
 let _wizLastSuggested=null;
 function showWizSuggestion(cat){
-  if(!cat||!wizCats(txTypeFilter).includes(cat))return;
+  if(_wizCatPicked||!cat||!wizCats(txTypeFilter).includes(cat))return;
   const bar=document.getElementById('wizSuggestBar');
   if(!bar)return;
   txSelectedCat=cat;
