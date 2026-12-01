@@ -146,10 +146,11 @@ export default function Credit({ clientUserId, advisorId, focus, year, month }) 
   const loansBalance = activeLoans.reduce((s, l) => s + (l.remaining || 0), 0);
   const loansLeft = activeLoans.reduce((s, l) => { const n = loanPayoffMonths(l.remaining, l.monthly, l.rate); return s + (n && n !== Infinity ? n * l.monthly : l.remaining || 0); }, 0);
 
-  const payments = (data.payments || []).filter(p => !p.closed).filter(p => { const t = parseFloat(p.total) || 0; return !(t > 0 && t - currentInstallments(p, t) <= 0); });
+  const paidBy = (p, t) => currentInstallments(p, t, selectedKey);
+  const payments = (data.payments || []).filter(p => !p.closed).filter(p => { const t = parseFloat(p.total) || 0; return !(t > 0 && t - paidBy(p, t) <= 0); });
   const activePayments = payments.filter(p => !p.hidden);
   const paymentsMonthly = activePayments.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
-  const paymentsLeft = activePayments.reduce((s, p) => { const t = parseFloat(p.total) || 0; return s + Math.max(0, t - currentInstallments(p, t)) * (parseFloat(p.amount) || 0); }, 0);
+  const paymentsLeft = activePayments.reduce((s, p) => { const t = parseFloat(p.total) || 0; return s + Math.max(0, t - paidBy(p, t)) * (parseFloat(p.amount) || 0); }, 0);
 
   if (focus === 'payments') {
     return (
@@ -169,8 +170,8 @@ export default function Credit({ clientUserId, advisorId, focus, year, month }) 
                         <td>{p.card ? `•••• ${p.card}` : '—'}</td>
                         <td><div className={styles.name}>{p.name || 'עסקה'}</div></td>
                         <td>{total || '—'}</td>
-                        <td>{total ? currentInstallments(p, total) : '—'}</td>
-                        <td>{formatDate(localISODate())}</td>
+                        <td>{total ? paidBy(p, total) : '—'}</td>
+                        <td>{selectedKey === currentKey ? formatDate(localISODate()) : monthName(selectedKey)}</td>
                         <td className={styles.loanMonthly}>{fmt(parseFloat(p.amount) || 0)}</td>
                         <td><StatusToggle hidden={!!p.hidden} name={p.name || 'עסקה'} onToggle={() => updateItem(save, 'payments', p.id, { hidden: !p.hidden })} /></td>
                         <td className={styles.loanActions}>

@@ -7,8 +7,10 @@ import ErrorState from '../components/ErrorState.jsx';
 import Button from '../components/Button.jsx';
 import DeleteButton from '../components/DeleteButton.jsx';
 import ActionMenu from '../components/ActionMenu.jsx';
+import EditButton from '../components/EditButton.jsx';
 import { toast } from '../toast.js';
-import { addItem, removeItem } from './itemHelpers.js';
+import { addItem, updateItem, removeItem } from './itemHelpers.js';
+import { loanMoneyPatch } from './loanMath.js';
 import styles from './Assets.module.css';
 import { fmt } from '../format.js';
 
@@ -26,6 +28,8 @@ export default function Assets({ clientUserId, advisorId }) {
   const [loanMonthly, setLoanMonthly] = useState('');
   const [showAsset, setShowAsset] = useState(false);
   const [showLoan, setShowLoan] = useState(false);
+  const [editingAssetId, setEditingAssetId] = useState(null);
+  const [editingLoanId, setEditingLoanId] = useState(null);
   const savingRef = useRef(false);
   const [saving, setSaving] = useState('');
   const [saveError, setSaveError] = useState('');
@@ -48,6 +52,11 @@ export default function Assets({ clientUserId, advisorId }) {
   const totalLiabilities = loans.reduce((s, l) => s + (parseFloat(l.remaining) || 0), 0);
   const netWorth = totalAssets - totalLiabilities;
 
+  function closeAsset() { setShowAsset(false); setEditingAssetId(null); setName(''); setCategory(ASSET_CATS[0]); setAmount(''); }
+  function closeLoan() { setShowLoan(false); setEditingLoanId(null); setLoanName(''); setLoanRemaining(''); setLoanMonthly(''); }
+  function editAsset(a) { setEditingAssetId(a.id); setName(a.name || ''); setCategory(a.category || ASSET_CATS[0]); setAmount(String(a.amount ?? '')); setShowAsset(true); }
+  function editLoan(l) { setEditingLoanId(l.id); setLoanName(l.name || ''); setLoanRemaining(String(l.remaining ?? '')); setLoanMonthly(String(l.monthly ?? '')); setShowLoan(true); }
+
   async function submit() {
     if (savingRef.current) return;
     const amt = parseFloat(amount);
@@ -56,9 +65,11 @@ export default function Assets({ clientUserId, advisorId }) {
     setSaving('asset');
     setSaveError('');
     try {
-    const ok = await addItem(save, 'assets', { name: name.trim(), category, amount: amt });
+    const item = { name: name.trim(), category, amount: amt };
+    const ok = editingAssetId != null ? await updateItem(save, 'assets', editingAssetId, item) : await addItem(save, 'assets', item);
     if (ok === false) { setSaveError('asset'); return; }
-    toast('נכס נוסף', 'success');
+    toast(editingAssetId != null ? 'הנכס עודכן' : 'נכס נוסף', 'success');
+    if (editingAssetId != null) { closeAsset(); return; }
     setName('');
     setAmount('');
     } catch {
@@ -72,12 +83,13 @@ export default function Assets({ clientUserId, advisorId }) {
   async function submitLoan() {
     if (savingRef.current) return;
     const rem = parseFloat(loanRemaining);
-    if (!loanName.trim() || !rem || rem <= 0) { toast('הזן שם התחייבות ויתרה תקינה', 'error'); return; }
+    if (!loanName.trim() || (editingLoanId == null && !(rem > 0)) || rem < 0) { toast('הזן שם התחייבות ויתרה תקינה', 'error'); return; }
     savingRef.current = true;
     setSaving('loan');
     setSaveError('');
     try {
-    const ok = await addItem(save, 'loans', {
+    const prior = editingLoanId != null ? (data.loans || []).find(l => l.id === editingLoanId) : null;
+    const ok = prior ? await updateItem(save, 'loans', editingLoanId, { name: loanName.trim(), ...loanMoneyPatch(prior, { monthly: loanMonthly, remaining: loanRemaining, asOf: prior.asOf, rate: prior.rate }, localISODate()) }) : await addItem(save, 'loans', {
       name: loanName.trim(),
       lender: '',
       remaining: rem,
@@ -87,7 +99,8 @@ export default function Assets({ clientUserId, advisorId }) {
       asOf: localISODate()
     });
     if (ok === false) { setSaveError('loan'); return; }
-    toast('התחייבות נוספה', 'success');
+    toast(prior ? 'ההתחייבות עודכנה' : 'התחייבות נוספה', 'success');
+    if (prior) { closeLoan(); return; }
     setLoanName('');
     setLoanRemaining('');
     setLoanMonthly('');
@@ -140,7 +153,7 @@ export default function Assets({ clientUserId, advisorId }) {
                     <div className={styles.rowMeta}>{a.category || 'אחר'}{totalAssets > 0 ? ' · ' + Math.round(((a.amount || 0) / totalAssets) * 100) + '%' : ''}</div>
                   </div>
                   <span className={styles.num}>{fmt(a.amount)}</span>
-                  <ActionMenu><DeleteButton title={`מחק · ${a.name}`} onClick={() => removeItem(save, 'assets', a.id, `${a.name} נמחק`)} /></ActionMenu>
+                  <ActionMenu><EditButton title={`ערוך · ${a.name}`} onClick={() => editAsset(a)} /><DeleteButton title={`מחק · ${a.name}`} onClick={() => removeItem(save, 'assets', a.id, `${a.name} נמחק`)} /></ActionMenu>
                 </li>
               ))}
             </ul>
@@ -149,15 +162,15 @@ export default function Assets({ clientUserId, advisorId }) {
           )}
           <div className={styles.cardFoot}>
             {showAsset ? (
-              <AddForm open className={styles.form} onEscape={() => setShowAsset(false)}>
+              <AddForm open className={styles.form} onEscape={closeAsset}>
                 <label className={styles.formField}>שם הנכס<input className={styles.input} placeholder="שם הנכס" aria-label="שם הנכס" value={name} onChange={e => setName(e.target.value)} /></label>
                 <label className={styles.formField}>סוג הנכס<select aria-label="סוג הנכס" className={styles.input} value={category} onChange={e => setCategory(e.target.value)}>
                   {ASSET_CATS.map(c => <option key={c} value={c}>{c}</option>)}
                 </select></label>
                 <label className={styles.formField}>סכום הנכס<input className={styles.input + ' ' + styles.amountInput} type="number" inputMode="decimal" placeholder="סכום" aria-label="סכום הנכס" value={amount} onChange={e => setAmount(e.target.value)} onKeyDown={e => e.key === 'Enter' && submit()} /></label>
                 {saveError === 'asset' && <p className={styles.saveError} role="alert">הנכס לא נשמר. הפרטים נשארו בטופס — אפשר לנסות שוב.</p>}
-                <Button disabled={!!saving} onClick={submit}>{saving === 'asset' ? 'שומר…' : 'הוסף'}</Button>
-                <Button variant="ghost" onClick={() => setShowAsset(false)}>ביטול</Button>
+                <Button disabled={!!saving} onClick={submit}>{saving === 'asset' ? 'שומר…' : editingAssetId != null ? 'שמור' : 'הוסף'}</Button>
+                <Button variant="ghost" onClick={closeAsset}>ביטול</Button>
               </AddForm>
             ) : (
               <button type="button" className={styles.addBtn} onClick={() => setShowAsset(true)}>+ הוספת נכס</button>
@@ -179,7 +192,7 @@ export default function Assets({ clientUserId, advisorId }) {
                     <div className={styles.rowMeta}>{l.monthly > 0 ? 'החזר חודשי ' + fmt(l.monthly) : 'ללא החזר חודשי'}</div>
                   </div>
                   <span className={styles.num + ' ' + styles.kpiNeg}>{fmt(l.remaining)}</span>
-                  {l.fromMortgage ? <span className={styles.rowMeta}>ממסך המשכנתא</span> : <ActionMenu><DeleteButton title={`מחק · ${l.name}`} onClick={() => removeItem(save, 'loans', l.id, `${l.name} נמחקה`)} /></ActionMenu>}
+                  {l.fromMortgage ? <span className={styles.rowMeta}>ממסך המשכנתא</span> : <ActionMenu><EditButton title={`ערוך · ${l.name}`} onClick={() => editLoan(l)} /><DeleteButton title={`מחק · ${l.name}`} onClick={() => removeItem(save, 'loans', l.id, `${l.name} נמחקה`)} /></ActionMenu>}
                 </li>
               ))}
             </ul>
@@ -188,13 +201,13 @@ export default function Assets({ clientUserId, advisorId }) {
           )}
           <div className={styles.cardFoot}>
             {showLoan ? (
-              <AddForm open className={styles.form} onEscape={() => setShowLoan(false)}>
+              <AddForm open className={styles.form} onEscape={closeLoan}>
                 <label className={styles.formField}>שם ההתחייבות<input className={styles.input} placeholder="שם ההתחייבות" aria-label="שם ההתחייבות" value={loanName} onChange={e => setLoanName(e.target.value)} /></label>
                 <label className={styles.formField}>יתרת ההתחייבות<input className={styles.input + ' ' + styles.amountInput} type="number" inputMode="decimal" placeholder="יתרה" aria-label="יתרת ההתחייבות" value={loanRemaining} onChange={e => setLoanRemaining(e.target.value)} /></label>
                 <label className={styles.formField}>החזר חודשי להתחייבות<input className={styles.input + ' ' + styles.amountInput} type="number" inputMode="decimal" placeholder="החזר חודשי" aria-label="החזר חודשי להתחייבות" value={loanMonthly} onChange={e => setLoanMonthly(e.target.value)} onKeyDown={e => e.key === 'Enter' && submitLoan()} /></label>
                 {saveError === 'loan' && <p className={styles.saveError} role="alert">ההתחייבות לא נשמרה. הפרטים נשארו בטופס — אפשר לנסות שוב.</p>}
-                <Button disabled={!!saving} onClick={submitLoan}>{saving === 'loan' ? 'שומר…' : 'הוסף'}</Button>
-                <Button variant="ghost" onClick={() => setShowLoan(false)}>ביטול</Button>
+                <Button disabled={!!saving} onClick={submitLoan}>{saving === 'loan' ? 'שומר…' : editingLoanId != null ? 'שמור' : 'הוסף'}</Button>
+                <Button variant="ghost" onClick={closeLoan}>ביטול</Button>
               </AddForm>
             ) : (
               <button type="button" className={styles.addBtn} onClick={() => setShowLoan(true)}>+ הוספת התחייבות</button>
