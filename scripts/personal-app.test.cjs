@@ -1178,6 +1178,42 @@ test('an apple pay payment that arrives without an amount is kept and opens for 
   assert.equal(opened.length,1);
   assert.ok(log.includes('delete:n1,n2'));
 });
+test('a wallet notification fills the empty apple pay payment from the same pull instead of adding another',async()=>{
+  const opened=[];
+  const {ctx,log}=applePayContext([{id:'t1',merchant:'Apple Pay',amount:null,occurred_at:'2026-12-03T11:04:00Z'},{id:'w1',merchant:'שופרסל דיל',amount:'23.9',occurred_at:'2026-12-03T11:09:00Z',kind:'notice'}],{document:{hidden:false,querySelector:()=>null},editTx:id=>opened.push(id)});
+  await ctx.pullIncomingExpenses();
+  assert.equal(ctx.transactions.length,1);
+  const tx=ctx.transactions[0];
+  assert.equal(tx.srcId,'t1');assert.equal(tx.noticeId,'w1');assert.equal(tx.amount,23.9);assert.equal(tx.needsAmount,undefined);assert.equal(tx.desc,'שופרסל דיל');assert.equal(tx.cat,'מזון לבית');
+  assert.equal(opened.length,0);assert.ok(log.includes('delete:t1,w1'));assert.ok(log.some(l=>l.startsWith('toast:')&&!l.includes('חסר סכום')));
+});
+
+test('a wallet notification that arrives hours later fills the empty payment already saved',async()=>{
+  const saved={id:7,srcId:'old',type:'expense',amount:0,needsAmount:true,desc:'Apple Pay',cat:'שונות',date:'2026-12-03'};
+  const {ctx,log}=applePayContext([{id:'w2',merchant:'מקום לא מוכר',amount:'45',occurred_at:'2026-12-03T14:00:00Z',kind:'notice'}],{transactions:[saved]});
+  await ctx.pullIncomingExpenses();
+  assert.equal(ctx.transactions.length,1);
+  assert.equal(saved.amount,45);assert.equal(saved.needsAmount,undefined);assert.equal(saved.desc,'מקום לא מוכר');assert.equal(saved.needsCat,true);
+  assert.ok(log.includes('save'));assert.ok(log.some(l=>l.includes('הושלמו')));
+});
+
+test('a wallet notification for a payment that already arrived complete is not added twice, but an online purchase is',async()=>{
+  const full={id:8,srcId:'t3',type:'expense',amount:45,desc:'שופרסל דיל',cat:'מזון לבית',date:'2026-12-03'};
+  const {ctx}=applePayContext([{id:'w3',merchant:'שופרסל דיל',amount:'45',occurred_at:'2026-12-03T14:00:00Z',kind:'notice'},{id:'w4',merchant:'שופרסל דיל',amount:'45',occurred_at:'2026-12-03T15:00:00Z',kind:'notice'},{id:'w5',merchant:'אתר כלשהו',amount:'99',occurred_at:'2026-12-03T16:00:00Z',kind:'notice'}],{transactions:[full]});
+  await ctx.pullIncomingExpenses();
+  assert.equal(full.noticeId,'w3');
+  assert.equal(ctx.transactions.length,3);
+  assert.equal(ctx.transactions.find(t=>t.srcId==='w4').amount,45);
+  assert.equal(ctx.transactions.find(t=>t.srcId==='w5').amount,99);
+});
+
+test('a wallet notification never fills a payment from another week',async()=>{
+  const old={id:9,srcId:'t9',type:'expense',amount:0,needsAmount:true,desc:'Apple Pay',cat:'שונות',date:'2026-11-20'};
+  const {ctx}=applePayContext([{id:'w9',merchant:'שופרסל דיל',amount:'12',occurred_at:'2026-12-03T14:00:00Z',kind:'notice'}],{transactions:[old]});
+  await ctx.pullIncomingExpenses();
+  assert.equal(old.needsAmount,true);assert.equal(ctx.transactions.length,2);
+});
+
 test('apple pay inbox is ignored outside the personal account and when the account changes mid-fetch',async()=>{
   const business=applePayContext([{id:'b1',merchant:'x',amount:5,occurred_at:'2026-11-08T10:00:00Z'}],{_activeMode:'business'});
   await business.ctx.pullIncomingExpenses();

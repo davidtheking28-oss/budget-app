@@ -1,4 +1,5 @@
 import { expenseNotice, setupNotice } from './notice.ts'
+import { parseNotice } from './parse.ts'
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void }
 
@@ -93,6 +94,7 @@ async function nudge(req: Request) {
   return reply(true)
 }
 
+const collect = (v: unknown): string[] => typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(collect) : []
 const shape = (v: string) => v.slice(0, 24).replace(/[0-9]/g, '9').replace(/[A-Za-z֐-׿]/g, 'a')
 
 Deno.serve(async (req) => {
@@ -120,18 +122,27 @@ Deno.serve(async (req) => {
     await log('bad_json', { ...meta, tok, len: raw.length, start: shape(raw.slice(0, 12)) })
     return reply(false, 400)
   }
-  const merchant = typeof body.merchant === 'string' ? body.merchant : ''
-  const amount = typeof body.amount === 'string' || typeof body.amount === 'number' ? String(body.amount) : ''
+  let merchant = typeof body.merchant === 'string' ? body.merchant : ''
+  let amount = typeof body.amount === 'string' || typeof body.amount === 'number' ? String(body.amount) : ''
+  const text = ['title', 'subtitle', 'body', 'notice'].flatMap(k => collect(body[k])).join('\n').slice(0, 600)
+  const kind = text ? 'notice' : 'tap'
+  if (text) {
+    const found = parseNotice(text)
+    await log('notice', { ...meta, tok, keys: Object.keys(body).slice(0, 6), parsed: !found ? 'none' : 'skip' in found ? 'skip' : 'ok', text: text.slice(0, 160).replace(/[0-9]/g, '9') })
+    if (!found || 'skip' in found) return reply(!!found)
+    merchant = found.merchant
+    amount = found.amount
+  }
   const key = Deno.env.get('SUPABASE_ANON_KEY')!
   const res = await fetch(`${URL_BASE}/rest/v1/rpc/ingest_expense`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${key}` },
-    body: JSON.stringify({ p_token: token, p_merchant: merchant, p_amount: amount }),
+    body: JSON.stringify({ p_token: token, p_merchant: merchant, p_amount: amount, p_kind: kind }),
   })
   if (!res.ok) { await log('rpc_error', { ...meta, tok, status: res.status }); return reply(false, 502) }
   const data = await res.json().catch(() => null)
   const ok = !!(data && data.ok)
-  await log('result', { ...meta, tok, ok, missing: !!data?.missing_amount, keys: Object.keys(body).slice(0, 6), merchant_len: merchant.length, amount_type: typeof body.amount, amount_shape: shape(amount) })
-  if (ok && !data.duplicate) EdgeRuntime.waitUntil(notify(hash, tok))
+  await log('result', { ...meta, tok, kind, ok, missing: !!data?.missing_amount, keys: Object.keys(body).slice(0, 6), merchant_len: merchant.length, amount_type: typeof body.amount, amount_shape: shape(amount) })
+  if (ok && !data.duplicate && kind === 'tap') EdgeRuntime.waitUntil(notify(hash, tok))
   return reply(ok)
 })

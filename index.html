@@ -6845,35 +6845,51 @@ async function pullIncomingExpenses(){
   _applePayPulling=true;
   const mode=_activeMode,uid=_cloudUser.id;
   try{
-    const {data,error}=await _sb.from('incoming_expenses').select('id,merchant,amount,occurred_at').eq('user_id',uid).order('created_at',{ascending:true}).limit(100);
+    const {data,error}=await _sb.from('incoming_expenses').select('id,merchant,amount,occurred_at,kind').eq('user_id',uid).order('created_at',{ascending:true}).limit(100);
     if(error||!Array.isArray(data)||!data.length)return;
     if(_activeMode!==mode||_cloudUser?.id!==uid)return;
-    const ids=[];let added=0,aiCalls=0,flagged=0,gaps=0,missing=null;
+    const ids=[];let added=0,filled=0,aiCalls=0,flagged=0;
+    const place=async d=>{
+      const known=d==='Apple Pay'?'':categorize(d,'expense');let cat=known;
+      if(!cat&&d!=='Apple Pay'&&(_aiCatCache.has(d)||aiCalls<8)){if(!_aiCatCache.has(d))aiCalls++;cat=await _aiCategorizeMerchant(d);}
+      return {known,cat:cat||'שונות'};
+    };
     for(const row of data){
       ids.push(row.id);
       const noAmount=row.amount==null;
       const amount=noAmount?0:Number(row.amount),desc=String(row.merchant||'').replace(/[\u0000-\u001f]/g,' ').trim().slice(0,80)||'Apple Pay';
       if(!noAmount&&(!Number.isFinite(amount)||amount<=0||amount>100000))continue;
-      if(transactions.some(t=>t.srcId===row.id))continue;
-      const known=desc==='Apple Pay'?'':categorize(desc,'expense');
-      let cat=known;
-      if(!cat&&desc!=='Apple Pay'&&(_aiCatCache.has(desc)||aiCalls<8)){
-        if(!_aiCatCache.has(desc))aiCalls++;
-        cat=await _aiCategorizeMerchant(desc);
-        if(_activeMode!==mode||_cloudUser?.id!==uid)return;
+      if(transactions.some(t=>t.srcId===row.id||t.noticeId===row.id))continue;
+      const when=new Date(row.occurred_at),day=localISO(Number.isFinite(when.getTime())?when:new Date());
+      const twin=row.kind==='notice'&&!noAmount?(()=>{
+        const near=t=>t.srcId&&!t.noticeId&&t.type==='expense'&&Math.abs(Date.parse(t.date)-Date.parse(day))<=864e5;
+        return transactions.find(t=>near(t)&&!t.needsAmount&&Math.abs(t.amount-amount)<0.005)||transactions.find(t=>near(t)&&t.needsAmount);
+      })():null;
+      if(twin){
+        twin.noticeId=row.id;
+        if(twin.needsAmount){twin.amount=amount;delete twin.needsAmount;}
+        if(twin.desc==='Apple Pay'&&desc!=='Apple Pay'){
+          twin.desc=desc;
+          if(twin.cat==='שונות'){
+            const {known,cat}=await place(desc);
+            if(_activeMode!==mode||_cloudUser?.id!==uid)return;
+            twin.cat=cat;
+            if(!known&&cat==='שונות'){twin.needsCat=true;flagged++;_voteMerchant(desc,null);}
+          }
+        }
+        filled++;continue;
       }
-      cat=cat||'שונות';
+      const {known,cat}=await place(desc);
+      if(_activeMode!==mode||_cloudUser?.id!==uid)return;
       const needsCat=!known&&cat==='שונות'&&!noAmount;
       if(needsCat){flagged++;if(desc!=='Apple Pay')_voteMerchant(desc,null);}
-      const when=new Date(row.occurred_at);
-      const tx={id:Date.now()+Math.random(),type:'expense',cat,desc,amount,date:localISO(Number.isFinite(when.getTime())?when:new Date()),recurring:false,fixed:false,note:'',srcId:row.id,...(needsCat?{needsCat:true}:{}),...(noAmount?{needsAmount:true}:{})};
-      transactions.unshift(tx);
-      if(noAmount){gaps++;if(!missing)missing=tx.id;}
+      transactions.unshift({id:Date.now()+Math.random(),type:'expense',cat,desc,amount,date:day,recurring:false,fixed:false,note:'',srcId:row.id,...(needsCat?{needsCat:true}:{}),...(noAmount?{needsAmount:true}:{})});
       added++;
     }
-    if(added)saveData();
+    if(added||filled)saveData();
     if(ids.length)await _sb.from('incoming_expenses').delete().in('id',ids).eq('user_id',uid);
-    if(added){refreshAll();showToast('✓ נוספו '+added+(added===1?' הוצאה':' הוצאות')+' מ-Apple Pay'+(flagged?' · '+flagged+' לסיווג':'')+(gaps?' · '+gaps+' חסר סכום':''));if(missing!==null&&!document.querySelector('.sheet-overlay.open'))editTx(missing);if(!_applePayToken&&document.getElementById('page-settings')?.classList.contains('active'))renderApplePaySection();}
+    const gaps=transactions.filter(t=>t.needsAmount&&ids.includes(t.srcId));
+    if(added||filled){refreshAll();showToast((added?'✓ נוספו '+added+(added===1?' הוצאה':' הוצאות')+' מ-Apple Pay':'✓ הושלמו פרטים מ-Apple Pay')+(flagged?' · '+flagged+' לסיווג':'')+(gaps.length?' · '+gaps.length+' חסר סכום':''));if(gaps.length&&!document.querySelector('.sheet-overlay.open'))editTx(gaps[gaps.length-1].id);if(!_applePayToken&&document.getElementById('page-settings')?.classList.contains('active'))renderApplePaySection();}
   }catch(e){}finally{_applePayPulling=false;}
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){pullIncomingExpenses();_applePayCheckTest();}});
