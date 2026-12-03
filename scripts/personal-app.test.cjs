@@ -1142,7 +1142,7 @@ test('client-requested pending meetings never show the client an approval button
 function applePayContext(rows,over={}) {
   const log=[];
   const query={select(){return query;},eq(){return query;},order(){return query;},limit(){return Promise.resolve({data:rows,error:null});},delete(){return {in(_c,ids){return {eq(){log.push('delete:'+ids.join(','));return Promise.resolve({error:null});}};}};}};
-  const ctx=functions(['pullIncomingExpenses'],{_applePayPulling:false,_voteMerchant(d,c){log.push('vote:'+d+':'+c);},_aiCatCache:new Map(),_aiCategorizeMerchant:async()=>null,_sb:{from:()=>query},_cloudUser:{id:'u1'},_activeMode:'personal',_localAccountReady:true,document:{hidden:false},navigator:{onLine:true},transactions:[],categorize:d=>d.includes('שופרסל')?'מזון לבית':null,localISO:d=>d.toISOString().slice(0,10),saveData(){log.push('save');},refreshAll(){log.push('refresh');},showToast(m){log.push('toast:'+m);},localStorage:(()=>{const m=new Map();return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v))};})(),confirmSheet(o){log.push('sheet:'+o.title);return Promise.resolve(true);},...over});
+  const ctx=functions(['pullIncomingExpenses'],{_applePayPulling:false,_voteMerchant(d,c){log.push('vote:'+d+':'+c);},_aiCatCache:new Map(),_aiCategorizeMerchant:async()=>null,_sb:{from:()=>query},_cloudUser:{id:'u1'},_activeMode:'personal',_localAccountReady:true,document:{hidden:false},navigator:{onLine:true},transactions:[],categorize:d=>d.includes('שופרסל')?'מזון לבית':null,localISO:d=>d.toISOString().slice(0,10),saveData(){log.push('save');},refreshAll(){log.push('refresh');},showToast(m){log.push('toast:'+m);},localStorage:(()=>{const m=new Map();return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};})(),confirmSheet(o){log.push('sheet:'+o.title);return Promise.resolve(true);},_canWriteLocalData:()=>true,...over});
   return {ctx,log};
 }
 
@@ -1214,8 +1214,8 @@ test('a wallet notification never fills a payment from another week',async()=>{
   assert.equal(old.needsAmount,true);assert.equal(ctx.transactions.length,2);
 });
 
-test('three empty apple pay payments in a row explain once that the card sends no details',async()=>{
-  const empty=(id,h)=>({id,merchant:'Apple Pay',amount:null,occurred_at:'2026-12-03T'+h+':00:00Z'});
+test('three empty apple pay payments that have waited a while explain once that the card sends no details',async()=>{
+  const empty=(id,h)=>({id,merchant:'Apple Pay',amount:null,occurred_at:'2026-11-20T'+h+':00:00Z'});
   const opened=[];
   const {ctx,log}=applePayContext([empty('e1','10'),empty('e2','11')],{document:{hidden:false,querySelector:()=>null},editTx:id=>opened.push(id)});
   await ctx.pullIncomingExpenses();
@@ -1229,12 +1229,45 @@ test('three empty apple pay payments in a row explain once that the card sends n
   assert.equal(log.filter(l=>l.startsWith('sheet:')).length,1);
 });
 
-test('a payment that arrives with an amount resets the empty payment count',async()=>{
-  const rows=[{id:'e1',merchant:'Apple Pay',amount:null,occurred_at:'2026-12-03T10:00:00Z'},{id:'e2',merchant:'Apple Pay',amount:null,occurred_at:'2026-12-03T11:00:00Z'},{id:'f1',merchant:'שופרסל דיל',amount:'20',occurred_at:'2026-12-03T12:00:00Z'},{id:'e3',merchant:'Apple Pay',amount:null,occurred_at:'2026-12-03T13:00:00Z'}];
-  const {ctx,log}=applePayContext(rows,{document:{hidden:false,querySelector:()=>null},editTx(){}});
+test('empty payments that are still fresh do not trigger the card warning, since the wallet notice may be on its way',async()=>{
+  const fresh=id=>({id,merchant:'Apple Pay',amount:null,occurred_at:new Date().toISOString()});
+  const {ctx,log}=applePayContext([fresh('f1'),fresh('f2'),fresh('f3')],{document:{hidden:false,querySelector:()=>null},editTx(){}});
   await ctx.pullIncomingExpenses();
   assert.equal(log.some(l=>l.startsWith('sheet:')),false);
-  assert.equal(ctx.localStorage.getItem('budget_ap_empty'),'1');
+});
+
+test('a payment that arrives with an amount lets the card warning show again later',async()=>{
+  const {ctx}=applePayContext([{id:'f1',merchant:'שופרסל דיל',amount:'20',occurred_at:'2026-12-03T12:00:00Z'}]);
+  ctx.localStorage.setItem('budget_ap_empty_told','1');
+  await ctx.pullIncomingExpenses();
+  assert.equal(ctx.localStorage.getItem('budget_ap_empty_told'),null);
+});
+
+test('apple pay payments get a fixed id from the inbox row so two devices cannot both add the same one',async()=>{
+  const {ctx}=applePayContext([{id:'row-7',merchant:'שופרסל דיל',amount:'20',occurred_at:'2026-12-03T12:00:00Z'}]);
+  await ctx.pullIncomingExpenses();
+  assert.equal(ctx.transactions[0].id,'ap_row-7');
+});
+
+test('a wallet notice fills the oldest empty payment first',async()=>{
+  const older={id:'ap_o',srcId:'o',type:'expense',amount:0,needsAmount:true,desc:'Apple Pay',cat:'שונות',date:'2026-12-03'};
+  const newer={id:'ap_n',srcId:'n',type:'expense',amount:0,needsAmount:true,desc:'Apple Pay',cat:'שונות',date:'2026-12-03'};
+  const {ctx}=applePayContext([{id:'w1',merchant:'שופרסל דיל',amount:'30',occurred_at:'2026-12-03T14:00:00Z',kind:'notice'}],{transactions:[newer,older]});
+  await ctx.pullIncomingExpenses();
+  assert.equal(older.amount,30);assert.equal(newer.needsAmount,true);
+});
+
+test('a wallet notice matches a payment whose amount the user typed by hand a little differently',async()=>{
+  const typed={id:'ap_t',srcId:'t',type:'expense',amount:24,desc:'Apple Pay',cat:'שונות',date:'2026-12-03'};
+  const {ctx}=applePayContext([{id:'w1',merchant:'שופרסל דיל',amount:'23.9',occurred_at:'2026-12-03T14:00:00Z',kind:'notice'}],{transactions:[typed]});
+  await ctx.pullIncomingExpenses();
+  assert.equal(ctx.transactions.length,1);assert.equal(typed.noticeId,'w1');assert.equal(typed.desc,'שופרסל דיל');
+});
+
+test('inbox rows are kept when local data cannot be saved right now',async()=>{
+  const {ctx,log}=applePayContext([{id:'k1',merchant:'שופרסל דיל',amount:'20',occurred_at:'2026-12-03T12:00:00Z'}],{_canWriteLocalData:()=>false});
+  await ctx.pullIncomingExpenses();
+  assert.equal(log.some(l=>l.startsWith('delete:')),false);assert.equal(log.includes('save'),false);
 });
 
 test('apple pay inbox is ignored outside the personal account and when the account changes mid-fetch',async()=>{

@@ -6849,7 +6849,7 @@ async function pullIncomingExpenses(){
     const {data,error}=await _sb.from('incoming_expenses').select('id,merchant,amount,occurred_at,kind').eq('user_id',uid).order('created_at',{ascending:true}).limit(100);
     if(error||!Array.isArray(data)||!data.length)return;
     if(_activeMode!==mode||_cloudUser?.id!==uid)return;
-    const ids=[];let added=0,filled=0,aiCalls=0,flagged=0,streak=+localStorage.getItem('budget_ap_empty')||0;
+    const ids=[];let added=0,filled=0,aiCalls=0,flagged=0,reset=false;
     const place=async d=>{
       const known=d==='Apple Pay'?'':categorize(d,'expense');let cat=known;
       if(!cat&&d!=='Apple Pay'&&(_aiCatCache.has(d)||aiCalls<8)){if(!_aiCatCache.has(d))aiCalls++;cat=await _aiCategorizeMerchant(d);}
@@ -6864,13 +6864,15 @@ async function pullIncomingExpenses(){
       const when=new Date(row.occurred_at),day=localISO(Number.isFinite(when.getTime())?when:new Date());
       const twin=row.kind==='notice'&&!noAmount?(()=>{
         const near=t=>t.srcId&&!t.noticeId&&t.type==='expense'&&Math.abs(Date.parse(t.date)-Date.parse(day))<=864e5;
-        return transactions.find(t=>near(t)&&!t.needsAmount&&Math.abs(t.amount-amount)<0.005)||transactions.find(t=>near(t)&&t.needsAmount);
+        const oldest=[...transactions].reverse();
+        return oldest.find(t=>near(t)&&!t.needsAmount&&Math.abs(t.amount-amount)<0.005)||oldest.find(t=>near(t)&&t.needsAmount)||oldest.find(t=>near(t)&&!t.needsAmount&&Math.abs(t.amount-amount)<=1);
       })():null;
       if(twin){
         twin.noticeId=row.id;
-        if(twin.needsAmount){twin.amount=amount;delete twin.needsAmount;}
+        let changed=false;
+        if(twin.needsAmount){twin.amount=amount;delete twin.needsAmount;changed=true;}
         if(twin.desc==='Apple Pay'&&desc!=='Apple Pay'){
-          twin.desc=desc;
+          twin.desc=desc;changed=true;
           if(twin.cat==='שונות'){
             const {known,cat}=await place(desc);
             if(_activeMode!==mode||_cloudUser?.id!==uid)return;
@@ -6878,22 +6880,23 @@ async function pullIncomingExpenses(){
             if(!known&&cat==='שונות'){twin.needsCat=true;flagged++;_voteMerchant(desc,null);}
           }
         }
-        streak=0;filled++;continue;
+        if(changed){reset=true;filled++;}continue;
       }
       const {known,cat}=await place(desc);
       if(_activeMode!==mode||_cloudUser?.id!==uid)return;
       const needsCat=!known&&cat==='שונות'&&!noAmount;
       if(needsCat){flagged++;if(desc!=='Apple Pay')_voteMerchant(desc,null);}
-      transactions.unshift({id:Date.now()+Math.random(),type:'expense',cat,desc,amount,date:day,recurring:false,fixed:false,note:'',srcId:row.id,...(needsCat?{needsCat:true}:{}),...(noAmount?{needsAmount:true}:{})});
-      streak=noAmount?streak+1:0;
+      transactions.unshift({id:'ap_'+row.id,type:'expense',cat,desc,amount,date:day,recurring:false,fixed:false,note:'',srcId:row.id,apAt:Number.isFinite(when.getTime())?when.getTime():Date.now(),...(needsCat?{needsCat:true}:{}),...(noAmount?{needsAmount:true}:{})});
+      if(!noAmount)reset=true;
       added++;
     }
-    try{localStorage.setItem('budget_ap_empty',String(streak));}catch(e){}
-    const warn=streak>=3&&!localStorage.getItem('budget_ap_empty_told');
-    if(added||filled)saveData();
+    if(added||filled){if(!_canWriteLocalData())return;saveData();}
+    if(reset)try{localStorage.removeItem('budget_ap_empty_told');}catch(e){}
+    const stale=transactions.filter(t=>t.srcId&&t.needsAmount&&!t.noticeId&&t.apAt&&Date.now()-t.apAt>9e5).length;
+    const warn=stale>=3&&!localStorage.getItem('budget_ap_empty_told');
     if(ids.length)await _sb.from('incoming_expenses').delete().in('id',ids).eq('user_id',uid);
     const gaps=transactions.filter(t=>t.needsAmount&&ids.includes(t.srcId));
-    if(added||filled){refreshAll();showToast((added?'✓ נוספו '+added+(added===1?' הוצאה':' הוצאות')+' מ-Apple Pay':'✓ הושלמו פרטים מ-Apple Pay')+(flagged?' · '+flagged+' לסיווג':'')+(gaps.length?' · '+gaps.length+' חסר סכום':''));if(warn){try{localStorage.setItem('budget_ap_empty_told','1');}catch(e){}confirmSheet({icon:'💳',title:'הכרטיס לא שולח סכומים',message:'3 התשלומים האחרונים ב-Apple Pay הגיעו בלי סכום ובלי שם עסק. כנראה שחברת האשראי של הכרטיס לא מעבירה לאפל את פרטי התשלומים בקופה. כדי לבדוק: פתח את הכרטיס בארנק. אם התשלומים האלה לא מופיעים שם, שום הגדרה בטלפון לא תשנה את זה. אפשר לשלם בכרטיס אחר שהתשלומים שלו כן מופיעים בארנק, או להמשיך להקליד את הסכום כשמגיעה ההתראה.',confirmText:'הבנתי',okOnly:true});}else if(gaps.length&&!document.querySelector('.sheet-overlay.open'))editTx(gaps[gaps.length-1].id);if(!_applePayToken&&document.getElementById('page-settings')?.classList.contains('active'))renderApplePaySection();}
+    if(added||filled){refreshAll();showToast((added?'✓ נוספו '+added+(added===1?' הוצאה':' הוצאות')+' מ-Apple Pay':'✓ הושלמו פרטים מ-Apple Pay')+(flagged?' · '+flagged+' לסיווג':'')+(gaps.length?' · '+gaps.length+' חסר סכום':''));if(warn){try{localStorage.setItem('budget_ap_empty_told','1');}catch(e){}confirmSheet({icon:'💳',title:'הכרטיס לא שולח סכומים',message:'3 תשלומים ב-Apple Pay מחכים כבר זמן בלי סכום ובלי שם עסק. כדי להבין למה, פתח את הכרטיס בארנק. אם התשלומים האלה לא מופיעים שם, חברת האשראי לא מעבירה לאפל את הפרטים ושום הגדרה בטלפון לא תשנה את זה: אפשר לשלם בכרטיס אחר שהתשלומים שלו מופיעים בארנק, או להמשיך להקליד את הסכום. אם הם כן מופיעים בארנק, אפשר להשלים אותם לבד באמצעות אוטומציה של התראה מהארנק (מדריך לזה יתווסף בקרוב).',confirmText:'הבנתי',okOnly:true});}else if(gaps.length&&!document.querySelector('.sheet-overlay.open'))editTx(gaps[gaps.length-1].id);if(!_applePayToken&&document.getElementById('page-settings')?.classList.contains('active'))renderApplePaySection();}
   }catch(e){}finally{_applePayPulling=false;}
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){pullIncomingExpenses();_applePayCheckTest();}});

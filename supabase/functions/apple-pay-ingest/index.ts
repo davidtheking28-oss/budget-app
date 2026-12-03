@@ -95,7 +95,7 @@ async function nudge(req: Request) {
 }
 
 const collect = (v: unknown): string[] => typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(collect) : []
-const shape = (v: string) => v.slice(0, 24).replace(/[0-9]/g, '9').replace(/[A-Za-z֐-׿]/g, 'a')
+const shape = (v: string) => v.slice(0, 24).replace(/[0-9]/g, '9').replace(/[A-Za-z\u0590-\u05ff]/g, 'a')
 
 Deno.serve(async (req) => {
   const meta = { ua: (req.headers.get('user-agent') ?? '').slice(0, 60), ct: (req.headers.get('content-type') ?? '').slice(0, 60) }
@@ -128,7 +128,7 @@ Deno.serve(async (req) => {
   const kind = text ? 'notice' : 'tap'
   if (text) {
     const found = parseNotice(text)
-    await log('notice', { ...meta, tok, keys: Object.keys(body).slice(0, 6), parsed: !found ? 'none' : 'skip' in found ? 'skip' : 'ok', text: text.slice(0, 160).replace(/[0-9]/g, '9') })
+    await log('notice', { ...meta, tok, keys: Object.keys(body).slice(0, 6), parsed: !found ? 'none' : 'skip' in found ? 'skip' : 'ok', len: text.length, form: text.slice(0, 80).replace(/[0-9]/g, '9').replace(/[A-Za-z\u0590-\u05ff]+/g, 'a'), ...(tok === '3b756b37' ? { text: text.slice(0, 160).replace(/[0-9]/g, '9') } : {}) })
     if (!found || 'skip' in found) return reply(!!found)
     merchant = found.merchant
     amount = found.amount
