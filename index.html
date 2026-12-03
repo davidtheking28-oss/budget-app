@@ -6818,9 +6818,10 @@ async function revokeApplePayHook(){
   catch(e){showToast('❌ הניתוק נכשל, נסה שוב');}
   finally{_applePayBusy=false;}
 }
-const _aiCatCache=new Map();
+let _aiCatCache=new Map();
+try{_aiCatCache=new Map(Object.entries(JSON.parse(localStorage.getItem('budget_ai_cats')||'{}')));}catch(e){}
 async function _aiCategorizeMerchant(desc){
-  if(_aiCatCache.has(desc))return _aiCatCache.get(desc);
+  if(_aiCatCache.has(desc)){const c=_aiCatCache.get(desc);return wizCats('expense').includes(c)?c:null;}
   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),8000);
   try{
     const {data:{session}}=await _sb.auth.getSession();
@@ -6834,6 +6835,7 @@ async function _aiCategorizeMerchant(desc){
     const data=await res.json();
     const cat=wizCats('expense').includes(data&&data.category)?data.category:null;
     _aiCatCache.set(desc,cat);
+    if(cat&&cat!=='שונות')try{localStorage.setItem('budget_ai_cats',JSON.stringify(Object.fromEntries([..._aiCatCache].filter(([,c])=>c&&c!=='שונות').slice(-300))));}catch(e){}
     return cat;
   }catch(e){return null;}
   finally{clearTimeout(timer);}
@@ -7430,23 +7432,23 @@ async function callAiCategorize(val){
 
 // ── wizDescNlp: auto-suggest category from description ───────────
 const MERCHANTS_EXPENSE={
-'מזון לבית':'שופרסל|shufersal|רמי לוי|rami levy|ramilevy|ויקטורי|victory|יוחננוף|yochananof|אושר עד|osher ad|טיב טעם|tiv taam|קרפור|carrefour|יינות ביתן|yeinot bitan|חצי חינם|hazi hinam|מחסני השוק|mahsanei hashuk|machsanei hashuk|am pm|אי אם פי אם|קשת טעמים|סופר יודה|super yoda|פרש מרקט|fresh market|גוד מרקט|good market|מגה בעיר|מגה|mega|זול ובגדול|זול סטוק|zol stock|סטופ מרקט|stop market|שוק העיר|סופר ספיר|סופר דוש|נתיב החסד|יש חסד|אקסטרה|אלונה מרקט|מחסני להב|סופר ברקת|שערי רווחה|פוליצר|נטו חיסכון|מעיין אלפיים|king store|קינג סטור|מרקט|market|מינימרקט|מינימרקט השכונה|מרכול|מכולת|מעדנייה|מעדניית|סופר|סופרמרקט|supermarket|grocery|קצביה|קצבייה|קצביית|קצב|אטליז|ירקן|ירקות|פירות|ביצים|לחם|חלב|מאפיה|מאפייה|מאפיית|bakery|אנגל|angel bakery|ברמן|נספרסו|nespresso|אוכל|מזון|אינדומי|שוק|זול סטופ|zol stop|zolstop|קואופ שופ|coop shop|keshet teamim|super yuda|yesh hesed|ניצת הדובדבן|nizat haduvdevan|makolet|שוק הכרמל|shuk hacarmel|מחנה יהודה|mahane yehuda|לחמנינה|lahmanina',
-'אוכל בחוץ ובילויים':'וולט|wolt|תן ביס|ten bis|10bis|סיבוס|cibus|pluxee|uber eats|bolt food|מקדונלדס|mcdonalds|mcdonald|בורגר קינג|burger king|בורגר ראנץ|burger ranch|בורגר|burger|המבורגר|bbb|מוזס|moses|אגאדיר|agadir|גירף|giraffe|ארומה|aroma|קפה קפה|cafe cafe|cafe|coffee|קופיקס|cofix|קופיקס|גרג|greg|לנדוור|landwer|ארקפה|arcaffe|רולדין|roladin|סטארבקס|starbucks|ביגה|בית קפה|קפה|קונדיטוריה|קונדיטוריית|דומינוס|דומינו|dominos|domino|פיצה האט|pizza hut|פיצה|pizza|פיצריה|ספארו|sbarro|kfc|שיפודי התקווה|שיפודי|שיפודיה|שווארמה|פלאפל|חומוס|חומוסיה|שניצליה|סטייק|סטקיה|סושי|sushi|japanika|גפניקה|מסעדה|מסעדת|מסעדות|restaurant|ביסטרו|bistro|פאב|pub|בירה|קולה|סודה|שתייה|קינוח|גלידה|גלידריה|נקניקיה|נקנקיה|נקניקייה|נקנקייה|הוט דוג|הוטדוג|אנילוס|מנטה ריי|טיפ|משלוח|סינמה סיטי|cinema city|יס פלאנט|yes planet|רב חן|לב סמדר|lev cinema|לב קולנוע|קולנוע|סרט|תיאטרון|הופעה|כרטיסים|לונה פארק|באולינג|בילוי|בילויים|מסיבה|netflix|נטפליקס|spotify|ספוטיפי|ספוטיפיי|disney|דיסני|youtube|יוטיוב|hbo|yes|גולדה|golda|לחמים|lehamim|מקס ברנר|max brenner|ויניליה|vaniglia|אניטה|anita gelato|hummus|falafel|shawarma|הוט סינמה|hot cinema|rav hen|בנדיקט|benedict|ויטרינה|vitrina|כפיצה|cofizz|shipudei hatikva|אייסברג|iceberg|cinema|ice cream|bakery|מאפייה',
+'מזון לבית':'שופרסל|shufersal|רמי לוי|rami levy|ramilevy|ויקטורי|victory|יוחננוף|yochananof|אושר עד|osher ad|טיב טעם|tiv taam|קרפור|carrefour|יינות ביתן|yeinot bitan|חצי חינם|hazi hinam|מחסני השוק|mahsanei hashuk|machsanei hashuk|am pm|אי אם פי אם|קשת טעמים|סופר יודה|super yoda|פרש מרקט|fresh market|גוד מרקט|good market|מגה בעיר|מגה|mega|זול ובגדול|זול סטוק|zol stock|סטופ מרקט|stop market|שוק העיר|סופר ספיר|סופר דוש|נתיב החסד|יש חסד|אקסטרה|אלונה מרקט|מחסני להב|סופר ברקת|שערי רווחה|פוליצר|נטו חיסכון|מעיין אלפיים|king store|קינג סטור|מרקט|market|מינימרקט|מינימרקט השכונה|מרכול|מכולת|מעדנייה|מעדניית|סופר|סופרמרקט|supermarket|grocery|קצביה|קצבייה|קצביית|קצב|אטליז|ירקן|ירקות|פירות|ביצים|לחם|חלב|מאפיה|מאפייה|מאפיית|bakery|אנגל|angel bakery|ברמן|נספרסו|nespresso|אוכל|מזון|אינדומי|שוק|זול סטופ|zol stop|zolstop|קואופ שופ|coop shop|keshet teamim|super yuda|yesh hesed|ניצת הדובדבן|nizat haduvdevan|makolet|שוק הכרמל|shuk hacarmel|מחנה יהודה|mahane yehuda|לחמנינה|lahmanina|rami levi|רמי לוי שיווק|maayan 2000|מעיין 2000|shuk hair|butcher|greengrocer|organic market',
+'אוכל בחוץ ובילויים':'וולט|wolt|תן ביס|ten bis|10bis|סיבוס|cibus|pluxee|uber eats|bolt food|מקדונלדס|mcdonalds|mcdonald|בורגר קינג|burger king|בורגר ראנץ|burger ranch|בורגר|burger|המבורגר|bbb|מוזס|moses|אגאדיר|agadir|גירף|giraffe|ארומה|aroma|קפה קפה|cafe cafe|cafe|coffee|קופיקס|cofix|קופיקס|גרג|greg|לנדוור|landwer|ארקפה|arcaffe|רולדין|roladin|סטארבקס|starbucks|ביגה|בית קפה|קפה|קונדיטוריה|קונדיטוריית|דומינוס|דומינו|dominos|domino|פיצה האט|pizza hut|פיצה|pizza|פיצריה|ספארו|sbarro|kfc|שיפודי התקווה|שיפודי|שיפודיה|שווארמה|פלאפל|חומוס|חומוסיה|שניצליה|סטייק|סטקיה|סושי|sushi|japanika|גפניקה|מסעדה|מסעדת|מסעדות|misada|misadat|restaurant|ביסטרו|bistro|פאב|pub|בירה|קולה|סודה|שתייה|קינוח|גלידה|גלידריה|נקניקיה|נקנקיה|נקניקייה|נקנקייה|הוט דוג|הוטדוג|אנילוס|מנטה ריי|טיפ|משלוח|סינמה סיטי|cinema city|יס פלאנט|yes planet|רב חן|לב סמדר|lev cinema|לב קולנוע|קולנוע|סרט|תיאטרון|הופעה|כרטיסים|לונה פארק|באולינג|בילוי|בילויים|מסיבה|netflix|נטפליקס|spotify|ספוטיפי|ספוטיפיי|disney|דיסני|youtube|יוטיוב|hbo|yes|גולדה|golda|לחמים|lehamim|מקס ברנר|max brenner|ויניליה|vaniglia|אניטה|anita gelato|hummus|falafel|shawarma|הוט סינמה|hot cinema|rav hen|בנדיקט|benedict|ויטרינה|vitrina|כפיצה|cofizz|shipudei hatikva|אייסברג|iceberg|cinema|ice cream|meatbar|מיטבר|dixie|דיקסי|rebar|ריבר|abulafia|אבולעפיה|cafe hillel|קפה הלל|cafe joe|קפה גו|globus max|גלובוס מקס|קולנוע לב|escape room|חדר בריחה|bowling|luna park',
 'פארם':'סופר פארם|סופרפארם|super pharm|superpharm|be pharm|בי פארם|בי דראגסטור|ניו פארם|new pharm|גוד פארם|good pharm|פארם|pharm',
-'דלק וחניה':'פז|paz|פז יילו|paz yellow|yellow|ילו|דלק|delek|סונול|sonol|דור אלון|dor alon|אלונית|alonit|טן|ten|טן דלק|דלק מנטה|תחנת דלק|פנגו|pango|סלופארק|cellopark|אחוזות החוף|איזי פארק|easy park|easypark|סנטרל פארק|centralpark|חניון|חניה|חנייה|parking|ahuzot hahof|gas station|fuel|מנטה|menta',
+'דלק וחניה':'פז|paz|פז יילו|paz yellow|yellow|ילו|דלק|delek|סונול|sonol|דור אלון|dor alon|אלונית|alonit|טן|ten|טן דלק|דלק מנטה|תחנת דלק|פנגו|pango|סלופארק|cellopark|אחוזות החוף|איזי פארק|easy park|easypark|סנטרל פארק|centralpark|חניון|חניה|חנייה|parking|ahuzot hahof|gas station|fuel|מנטה|menta|so good|סו גוד|יילו|charging|evcharge|אפקון טעינה|afcon',
 'תחב״צ':'רב קו|rav kav|ravkav|רכבת ישראל|israel railways|רכבת|אגד|egged|דן|מטרופולין|metropoline|קווים|סופרבוס|אפיקים|אוטובוס|moovit|מוביט|הופאון|hopon|gett|גט טקסי|uber|אובר|yango|יאנגו|ינגו|bolt|בולט|מונית|מוניות|taxi',
 'כבישי אגרה':'כביש 6|כביש שש|kvish 6|highway 6|דרך ארץ|derech eretz|כרמלטון|carmelton|מנהרות הכרמל|חוצה ישראל|cross israel|נתיב מהיר|כביש אגרה',
-'ביגוד והנעלה':'זארה|zara|h&m|קסטרו|castro|פוקס|fox|גולף|golf|רנואר|renuar|טרמינל איקס|טרמינל|terminal x|נייקי|nike|אדידס|adidas|פומה|puma|ריבוק|reebok|מנגו|mango|אמריקן איגל|american eagle|טוונטי פור סבן|twenty four seven|twentyfourseven|הוניגמן|hoodies|הודיס|תמנון|נעלי גלי|סקופ|scoop|גלי|טופ טן|sacara|בגדים|ביגוד|אופנה|נעליים|הנעלה|חולצה|מכנס|מכנסיים|שמלה|חגורה|שילב|shilav|מגה ספורט|foot locker|pull&bear|pull and bear|pull bear|פול אנד בר|ברשקה|bershka|סטרדיווריוס|stradivarius|מסימו דוטי|massimo dutti|יוניקלו|uniqlo|פרימרק|primark|סקצרס|skechers|ניו באלאנס|new balance|ליוויס|levis|לקוסט|lacoste|קרוקס|crocs|המשביר|hamashbir|אלדו|aldo|אינטימיסימי|intimissimi|naot|דלתא|delta galil|under armour|columbia|tommy hilfiger|ralph lauren|lee cooper|factory 54|honigman',
-'בריאות':'מכבי|maccabi|כללית|clalit|מאוחדת|meuhedet|לאומית|leumit|קופת חולים|קופח|בית מרקחת|מרקחת|תרופה|תרופות|פארמה|רופא|מרפאה|בית חולים|שיניים|dental|אופטיקה|אופטיקנה|optic|משקפיים|עדשות|פיזיותרפיה|פסיכולוג|מעבדה|רדיולוג|clinic|hospital|medical',
+'ביגוד והנעלה':'זארה|zara|h&m|קסטרו|castro|פוקס|fox|גולף|golf|רנואר|renuar|טרמינל איקס|טרמינל|terminal x|נייקי|nike|אדידס|adidas|פומה|puma|ריבוק|reebok|מנגו|mango|אמריקן איגל|american eagle|טוונטי פור סבן|twenty four seven|twentyfourseven|הוניגמן|hoodies|הודיס|תמנון|נעלי גלי|סקופ|scoop|גלי|טופ טן|sacara|בגדים|ביגוד|אופנה|נעליים|הנעלה|חולצה|מכנס|מכנסיים|שמלה|חגורה|שילב|shilav|מגה ספורט|foot locker|pull&bear|pull and bear|pull bear|פול אנד בר|ברשקה|bershka|סטרדיווריוס|stradivarius|מסימו דוטי|massimo dutti|יוניקלו|uniqlo|פרימרק|primark|סקצרס|skechers|ניו באלאנס|new balance|ליוויס|levis|לקוסט|lacoste|קרוקס|crocs|המשביר|hamashbir|אלדו|aldo|אינטימיסימי|intimissimi|naot|דלתא|delta galil|under armour|columbia|tommy hilfiger|ralph lauren|lee cooper|factory 54|honigman|golbary|גולברי|comme il faut|yanga|ינגה|adika|אדיקה|converse|vans|timberland|ecco|geox|clarks|victorias secret|ויקטוריה סיקרט|billabong|quiksilver|bonita|בוניטה|story fashion|כפכפים',
+'בריאות':'מכבי|maccabi|כללית|clalit|מאוחדת|meuhedet|לאומית|leumit|קופת חולים|קופח|בית מרקחת|מרקחת|תרופה|תרופות|פארמה|רופא|מרפאה|בית חולים|שיניים|dental|אופטיקה|אופטיקנה|optic|משקפיים|עדשות|פיזיותרפיה|פסיכולוג|מעבדה|רדיולוג|clinic|hospital|medical|erroca|ארוקה|optica halperin|אופטיקה הלפרין|terem|טרם|bikur rofe|ביקור רופא',
 'בעלי חיים':'פט שופ|pet shop|petshop|פטשופ|פט פלוס|פט ווליו|פט מרקט|פטמרקט|אנימל|אנימל שופ|animal shop|זולנד|zooland|ביופארם|וטרינר|חיות|כלב|כלבים|חתול|חתולים|אוכל לכלבים|אוכל לחתולים|מזון לכלבים|מזון לחתולים|מזון כלבים|מזון חתולים|pet market|vet|veterinary|vet clinic|veterinary clinic',
-'תחביבים':'סטימצקי|steimatzky|צומת ספרים|פלייסטיישן|playstation|steam|xbox|nintendo|הולמס פלייס|holmes place|holmes|גו אקטיב|go active|goactive|פיט ספוט|מכון כושר|חדר כושר|כושר|ספורט|פילאטיס|יוגה|בריכה|דקטלון|decathlon|tzomet sfarim|gym|fitness|yoga|pilates',
+'תחביבים':'סטימצקי|steimatzky|צומת ספרים|פלייסטיישן|playstation|steam|xbox|nintendo|הולמס פלייס|holmes place|holmes|גו אקטיב|go active|goactive|פיט ספוט|מכון כושר|חדר כושר|כושר|ספורט|פילאטיס|יוגה|בריכה|דקטלון|decathlon|tzomet sfarim|gym|fitness|yoga|pilates|great shape|גרייט שייפ|space fitness|country club|קאנטרי',
 'חופשה/טיול':'אל על|el al|elal|ישראייר|israir|ארקיע|arkia|wizz air|wizzair|ryanair|easyjet|booking|בוקינג|airbnb|agoda|expedia|פתאל|fattal|ישרוטל|isrotel|דן אכדיה|מלון|מלונות|hotel|צימר|נופש|אתר נופש|חופשה|טיול|טיסה|שמורת טבע|רשות הטבע|אגודת הטבע|duty free|ג׳יימס ריצרדסון|james richardson',
-'תספורת וקוסמטיקה':'תספורת|מספרה|מספרת|barber|קוסמטיקה|קוסמטיק|קוסמטיקאית|מניקור|פדיקור|סלון יופי|ספא|spa|קרליטה|לק גל|ספורה|sephora|sabon|לאליין|laline|קיקו|kiko|mac cosmetics|lush|kiehls|hair salon|salon|nails|beauty|cosmetics|ציפורניים',
+'תספורת וקוסמטיקה':'תספורת|מספרה|מספרת|barber|קוסמטיקה|קוסמטיק|קוסמטיקאית|מניקור|פדיקור|סלון יופי|ספא|spa|קרליטה|לק גל|ספורה|sephora|sabon|לאליין|laline|קיקו|kiko|mac cosmetics|lush|kiehls|hair salon|salon|nails|beauty|cosmetics|ציפורניים|bath & body works|bath and body works|barbershop|מספרת גברים',
 'סיגריות':'סיגריות|טבק|עישון|איקוס|iqos|vape|ויפ|tobacco',
 'תיקוני רכב':'מוסך|צמיגים|צמיגי|פנצר|פנצריה|פנצרייה|חלפים|טסט|רישוי|טיפול רכב|טיפול לרכב|איתוראן|ituran|פוינטר|pointer|שטיפת רכב|פחחות|car wash|garage|tires|tyres',
 'מתנות לאירועים ולשמחות':'מתנה|מתנות|חנות מתנות|פרחים|פרחי|בלונים|יום הולדת|חתונה|בר מצווה|בת מצווה|ברית|buyme|ביי מי|flowers|florist',
 'עזרת/שמרטף':'שמרטף|בייביסיטר|babysitter|מטפלת|עוזרת|מנקה',
-'דמי כיס/ילדים':'דמי כיס|ילדים|צעצועים|toys|טויס',
+'דמי כיס/ילדים':'דמי כיס|ילדים|צעצועים|toys|טויס|toys r us|טויס אר אס|kfar hashaashuim|כפר השעשועים|red pirate|הפיראט האדום',
 'יהדות/חגים':'בית כנסת|מזוזה|תפילין|אתרוג|לולב|ארבעת המינים|סידור|ציצית|נרות שבת|מעשר|צדקה|תרומה|כשרות|חג|פסח|חנוכה',
 'ביטוח לאומי':'ביטוח לאומי',
 'ביטוחים':'ביטוח|ביטוח בריאות|ביטוח משכנתא|ביטוח נסיעות|ביטוח תכולה|ביטוח חובה|ביטוח מקיף|ביטוח דירה|ביטוח חיים|ביטוח רכב|ביטוח ישיר|מגדל ביטוח|מנורה מבטחים|איילון|שירביט|ליברה|aig',
@@ -7465,7 +7467,7 @@ const MERCHANTS_EXPENSE={
 'ריבית על המינוס':'ריבית חובה|ריבית על חריגה',
 'דמי כרטיס אשראי':'דמי כרטיס|דמי כרטיס אשראי',
 'הזמנות מחו״ל':'aliexpress|ali express|alibaba|temu|shein|ebay|amazon|amzn|asos|iherb|etsy|wish com|taobao|עלי אקספרס',
-'שונות':'מחסני חשמל|mahsanei hashmal|machsanei hashmal|mahsanei chashmal|ksp|איקאה|ikea|הום סנטר|home center|ace|אייס|באג|bug|אמזון|facebook|paybox|פייבוקס|ביט|bit|photo center|אינטרנט|בזק|bezeq|hot|הוט|חשמלאי|אינסטלטור|שיפוץ|ריהוט|מקרר|מזגן|תיקון|קורס|לימודים|אוניברסיטה|מכללה|שכר לימוד|בית ספר|צהרון|גן ילדים|שיעור|ספרים|ספר|הפניקס|הראל|מנורה|הכשרה|כלל ביטוח|עמלת בנק|ריבית|איידיגיטל|idigital|istore|מקס סטוק|max stock|office depot|אופיס דיפו|fox home|פוקס הום|hardware'
+'שונות':'מחסני חשמל|mahsanei hashmal|machsanei hashmal|mahsanei chashmal|ksp|איקאה|ikea|הום סנטר|home center|ace|אייס|באג|bug|אמזון|facebook|paybox|פייבוקס|ביט|bit|photo center|אינטרנט|בזק|bezeq|hot|הוט|חשמלאי|אינסטלטור|שיפוץ|ריהוט|מקרר|מזגן|תיקון|קורס|לימודים|אוניברסיטה|מכללה|שכר לימוד|בית ספר|צהרון|גן ילדים|שיעור|ספרים|ספר|הפניקס|הראל|מנורה|הכשרה|כלל ביטוח|עמלת בנק|ריבית|istore|מקס סטוק|max stock|office depot|אופיס דיפו|fox home|פוקס הום|hardware|ivory|איבורי|shekem electric|שקם אלקטריק|naaman|נעמן|kitan|כיתן|lilit|לילית|zara home|golf&co|גולף אנד קו|כלבו|kolbo|electronics|appliances|nespresso|נספרסו'
 };
 const MERCHANTS_BUSINESS={
 'קידום ממומן':'ממומן|פייסבוק אדס|facebook ads|facebk|facebook|meta ads|meta platforms|גוגל אדס|google ads|adwords|טאבולה|taboola|outbrain|אאוטבריין|tiktok ads|גוגל תקציב',
@@ -7531,7 +7533,7 @@ function merchantOneEdit(a,b){
   const x=a.length>=b.length?1:0,y=b.length>=a.length?1:0;
   return a.slice(i+x)===b.slice(i+y);
 }
-function merchantMatch(entries,desc){
+function merchantMatch(entries,desc,loose){
   const text=merchantNorm(desc);
   if(!text)return null;
   const words=text.split(' ');
@@ -7552,7 +7554,29 @@ function merchantMatch(entries,desc){
     const score=bonus===1?flat.length:flat.length*10+bonus;
     if(score>bestScore){best=cat;bestScore=score;}
   }
+  if(best||!loose||/[א-ת]/.test(text))return best;
+  const heard=new Map();
+  for(let i=0;i<words.length;i++)for(let n=1;n<=3&&i+n<=words.length;n++){
+    const s=words.slice(i,i+n).map(w=>merchantSounds(w)[0]).join('');
+    heard.set(s,(heard.get(s)||'')+words[i][0]);
+  }
+  for(const entry of entries){
+    if(!MERCHANT_SOUNDS.has(entry))MERCHANT_SOUNDS.set(entry,entry.key.split(' ').reduce((acc,w)=>acc.flatMap(a=>merchantSounds(w).map(s=>a+s)),['']));
+    const hebrew=/[א-ת]/.test(entry.key);
+    for(const s of MERCHANT_SOUNDS.get(entry))if(s.length>=4&&s.length>bestScore&&heard.has(s)&&(hebrew||heard.get(s).includes(entry.key[0]))){best=entry.cat;bestScore=s.length;}
+  }
   return best;
+}
+const MERCHANT_SOUNDS=new WeakMap();
+const HEBREW_SOUNDS={'א':'','ע':'','ו':'','י':'','ה':'h','ח':'h','ב':'b','ג':'g','ד':'d','ז':'z','ט':'t','ת':'t','ל':'l','מ':'m','נ':'n','ס':'s','ש':'s','פ':'p','צ':'z','ק':'k','ר':'r'};
+function merchantSounds(word){
+  const squeeze=s=>s.replace(/(.)\1+/g,'$1');
+  if(/[א-ת]/.test(word)){
+    const base=word.replace(/ה$/,'').split('').map(c=>c==='כ'?'K':HEBREW_SOUNDS[c]??'').join('');
+    return [...new Set([squeeze(base.replace(/K/g,'k')),squeeze(base.replace(/K/g,'h'))])];
+  }
+  return [squeeze(word.replace(/sh/g,'s').replace(/ch|kh/g,'h').replace(/tz|ts/g,'z').replace(/ph/g,'p').replace(/ck/g,'k').replace(/th/g,'t')
+    .replace(/[vw]/g,'').replace(/f/g,'p').replace(/[cq]/g,'k').replace(/x/g,'ks').replace(/j/g,'g').replace(/[^bdghklmnprstz]/g,''))];
 }
 function merchantKey(desc){
   return merchantNorm(desc).replace(/[0-9]+/g,' ').replace(/\s+/g,' ').trim().slice(0,60);
@@ -7674,7 +7698,7 @@ function categorize(desc, type){
   const income=type==='income';
   const voted=income?null:_crowdCats[(_activeMode==='business'?'b:':'p:')+merchantKey(desc)];
   if(voted&&valid.includes(voted))return voted;
-  const found=merchantMatch(MERCHANT_DICTS[_activeMode==='business'?(income?'businessIncome':'businessExpense'):(income?'income':'expense')],desc);
+  const found=merchantMatch(MERCHANT_DICTS[_activeMode==='business'?(income?'businessIncome':'businessExpense'):(income?'income':'expense')],desc,true);
   if(!found)return null;
   if(valid.includes(found))return found;
   return !income&&valid.includes('שונות')?'שונות':null;

@@ -27,15 +27,25 @@ export const EXPENSE_CASES = [
   ...group(K, 'SEPHORA|SABON|LALINE|KIKO MILANO|MAC COSMETICS|HAIR SALON|NAILS BAR|BEAUTY CENTER'),
   ...group(H, 'TZOMET SFARIM|FITNESS CENTER|GYM|YOGA STUDIO|PILATES'),
   ...group(A, 'PET MARKET|VET CLINIC'),
-  ...group(S, 'IDIGITAL|ISTORE|MAX STOCK|OFFICE DEPOT|FOX HOME|HARDWARE STORE'),
+  ...group(S, 'ISTORE|MAX STOCK|OFFICE DEPOT|FOX HOME|HARDWARE STORE'),
   ...group(G, 'AHUZOT HAHOF|GAS STATION|MENTA'),
   ...group(M, 'CAR WASH|GARAGE|TIRES'),
   ...group(E, 'FLOWERS|FLORIST'),
   ...group(B, 'CLINIC|HOSPITAL'),
   ...group(Y, 'TOBACCO'),
+  ...group(F, 'HATZI HINAM|CHATZI HINAM|YENOT BITAN|RAMI LEVI|MAAYAN 2000'),
+  ...group(H, 'TSOMET SFARIM|STEIMATSKI'),
+  ...group(K, 'MISPARA DANA|TISPORET|KOSMETIKA'),
+  ...group(M, 'TZMIGIM'),
+  ...group(B, 'BEIT MERKAHAT|TEREM'),
+  ...group(E, 'PERAHIM LEV'),
+  ...group(O, 'MISADA HAYAM|CINEMA CITY|MEATBAR'),
+  ...group(S, 'KOLBO SHALOM|IVORY|NAAMAN'),
+  ...group(C, 'GOLBARY|ADIKA|CONVERSE'),
+  ...group(F, 'BAKERY|מאפיית הכפר'),
   ['ביטוח', 'ביטוחים'],
   ['ביטוח לאומי', 'ביטוח לאומי'],
-  ...['FIREFOX', 'מגהץ', 'אפליקציה', 'רמת גן', 'xqzv 123', 'ברזלים'].map(name => [name, null])
+  ...['FIREFOX', 'מגהץ', 'אפליקציה', 'רמת גן', 'xqzv 123', 'ברזלים', 'DIGITAL', 'MOSHE COHEN', 'GLOBAL TRADING', 'UNITED SYSTEMS'].map(name => [name, null])
 ];
 
 export const BUSINESS_CASES = [

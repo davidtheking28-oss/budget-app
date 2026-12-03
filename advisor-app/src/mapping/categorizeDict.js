@@ -28,7 +28,7 @@ export function categorizeByDictionary(desc, type, business) {
     if (voted) return voted;
   }
   const key = business ? (income ? 'businessIncome' : 'businessExpense') : (income ? 'income' : 'expense');
-  return merchantMatch(DICTS[key], desc);
+  return merchantMatch(DICTS[key], desc, true);
 }
 
 export function merchantVoteRows(transactions, business, category) {
