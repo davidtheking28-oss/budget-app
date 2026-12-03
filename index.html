@@ -6692,7 +6692,7 @@ const AP_GUIDE=[
   {t:'הדלק את המתג "פעולה אוטומטית", וודא שהפס "הפעולה האוטומטית מכובה" נעלם. בלי זה שום תשלום לא נרשם.',img:'ap-6-auto.png',shot:1},
   {t:'לחץ על ▶ בתחתית הקיצור. אם האייפון שואל על supabase.co, בחר "אפשר תמיד".',img:'ap-8-run.png',shot:1},
   {t:'חזור להגדרות באפליקציה ובדוק שכתוב "הקיצור מחובר". אם לא, צור קוד חדש וחזור על השלבים.',img:'ap-9-connected',theme:1},
-  {t:'שלם סכום קטן עם האייפון או השעון, בהצמדה לקופה. בפתיחה הבאה של האפליקציה ההוצאה תופיע, ובהגדרות יופיע "תשלום אחרון נקלט".',img:'ap-7-done',theme:1}
+  {t:'שלם סכום קטן עם האייפון או השעון, בהצמדה לקופה. בפתיחה הבאה של האפליקציה ההוצאה תופיע, ובהגדרות יופיע "תשלום אחרון נקלט". אם ההוצאה הגיעה בלי סכום, פתח את הכרטיס בארנק: אם התשלום לא מופיע שם, חברת האשראי לא שולחת את הפרטים.',img:'ap-7-done',theme:1}
 ];
 let _apgI=0,_apgBuilt=false,_apgDark=false;
 function _apgBuild(){
@@ -6757,6 +6757,7 @@ async function renderApplePaySection(){
   if(!st){_applePayShell('<p style="font-size:0.8125rem;color:var(--text3);margin:0">לא ניתן לטעון את מצב החיבור כרגע.</p>');return;}
   const ap=_applePayState(st);
   _applePayShell('<p class="ap-lead">כל תשלום ב-Apple Pay שמבצעים בהצמדת האייפון או השעון נרשם כאן לבד כהוצאה, ומסווג לקטגוריה. קניות באינטרנט ובאפליקציות לא נקלטות. ההגדרה חד־פעמית.</p>'
+    +(st.active?'':'<div class="ap-note" style="margin:0 0 12px"><b>לפני שמחברים, בדוק בארנק:</b> פתח את הכרטיס שאיתו אתה משלם, וודא שתשלום שעשית בקופה מופיע שם עם סכום ושם עסק. אם לא מופיעים שם תשלומים מהקופה, חברת האשראי לא שולחת לאפל את הפרטים, וכל תשלום ייקלט כאן בלי סכום.</div>')
     +(st.active?'<div class="ap-status'+ap.cls+'">'+ap.head+'<small>· '+esc(ap.sub)+'</small></div>':'')
     +(st.active&&ap.help?'<p class="ap-after" style="margin:0 4px 12px">'+esc(ap.help)+'</p>':'')
     +'<button type="button" class="ap-btn'+(st.active?'':' primary')+'" onclick="createApplePayHook()"><span>🔗</span> '+(st.active?'צור קוד חדש (מבטל את הקודם)':'חבר Apple Pay')+'</button>'
@@ -6848,7 +6849,7 @@ async function pullIncomingExpenses(){
     const {data,error}=await _sb.from('incoming_expenses').select('id,merchant,amount,occurred_at,kind').eq('user_id',uid).order('created_at',{ascending:true}).limit(100);
     if(error||!Array.isArray(data)||!data.length)return;
     if(_activeMode!==mode||_cloudUser?.id!==uid)return;
-    const ids=[];let added=0,filled=0,aiCalls=0,flagged=0;
+    const ids=[];let added=0,filled=0,aiCalls=0,flagged=0,streak=+localStorage.getItem('budget_ap_empty')||0;
     const place=async d=>{
       const known=d==='Apple Pay'?'':categorize(d,'expense');let cat=known;
       if(!cat&&d!=='Apple Pay'&&(_aiCatCache.has(d)||aiCalls<8)){if(!_aiCatCache.has(d))aiCalls++;cat=await _aiCategorizeMerchant(d);}
@@ -6877,19 +6878,22 @@ async function pullIncomingExpenses(){
             if(!known&&cat==='שונות'){twin.needsCat=true;flagged++;_voteMerchant(desc,null);}
           }
         }
-        filled++;continue;
+        streak=0;filled++;continue;
       }
       const {known,cat}=await place(desc);
       if(_activeMode!==mode||_cloudUser?.id!==uid)return;
       const needsCat=!known&&cat==='שונות'&&!noAmount;
       if(needsCat){flagged++;if(desc!=='Apple Pay')_voteMerchant(desc,null);}
       transactions.unshift({id:Date.now()+Math.random(),type:'expense',cat,desc,amount,date:day,recurring:false,fixed:false,note:'',srcId:row.id,...(needsCat?{needsCat:true}:{}),...(noAmount?{needsAmount:true}:{})});
+      streak=noAmount?streak+1:0;
       added++;
     }
+    try{localStorage.setItem('budget_ap_empty',String(streak));}catch(e){}
+    const warn=streak>=3&&!localStorage.getItem('budget_ap_empty_told');
     if(added||filled)saveData();
     if(ids.length)await _sb.from('incoming_expenses').delete().in('id',ids).eq('user_id',uid);
     const gaps=transactions.filter(t=>t.needsAmount&&ids.includes(t.srcId));
-    if(added||filled){refreshAll();showToast((added?'✓ נוספו '+added+(added===1?' הוצאה':' הוצאות')+' מ-Apple Pay':'✓ הושלמו פרטים מ-Apple Pay')+(flagged?' · '+flagged+' לסיווג':'')+(gaps.length?' · '+gaps.length+' חסר סכום':''));if(gaps.length&&!document.querySelector('.sheet-overlay.open'))editTx(gaps[gaps.length-1].id);if(!_applePayToken&&document.getElementById('page-settings')?.classList.contains('active'))renderApplePaySection();}
+    if(added||filled){refreshAll();showToast((added?'✓ נוספו '+added+(added===1?' הוצאה':' הוצאות')+' מ-Apple Pay':'✓ הושלמו פרטים מ-Apple Pay')+(flagged?' · '+flagged+' לסיווג':'')+(gaps.length?' · '+gaps.length+' חסר סכום':''));if(warn){try{localStorage.setItem('budget_ap_empty_told','1');}catch(e){}confirmSheet({icon:'💳',title:'הכרטיס לא שולח סכומים',message:'3 התשלומים האחרונים ב-Apple Pay הגיעו בלי סכום ובלי שם עסק. כנראה שחברת האשראי של הכרטיס לא מעבירה לאפל את פרטי התשלומים בקופה. כדי לבדוק: פתח את הכרטיס בארנק. אם התשלומים האלה לא מופיעים שם, שום הגדרה בטלפון לא תשנה את זה. אפשר לשלם בכרטיס אחר שהתשלומים שלו כן מופיעים בארנק, או להמשיך להקליד את הסכום כשמגיעה ההתראה.',confirmText:'הבנתי',okOnly:true});}else if(gaps.length&&!document.querySelector('.sheet-overlay.open'))editTx(gaps[gaps.length-1].id);if(!_applePayToken&&document.getElementById('page-settings')?.classList.contains('active'))renderApplePaySection();}
   }catch(e){}finally{_applePayPulling=false;}
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){pullIncomingExpenses();_applePayCheckTest();}});
