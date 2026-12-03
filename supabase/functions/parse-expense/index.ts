@@ -61,6 +61,7 @@ const BUSINESS_CATEGORIES = [
 ]
 
 const GUIDE = `Category guide (Israeli merchants, names may be Hebrew or English):
+- Card-terminal names are often Hebrew written in English letters (Mahsanei Hashmal = מחסני חשמל, Lehamim = לחמים). Read them as the Hebrew business they spell
 - מזון לבית: supermarkets, grocery, minimarket, butcher, greengrocer, bakery (שופרסל, רמי לוי, ויקטורי, יוחננוף, אושר עד, AM:PM)
 - אוכל בחוץ ובילויים: restaurants, cafes, fast food, delivery (Wolt, תן ביס, סיבוס), cinema, shows, streaming
 - פארם: drugstores (סופר-פארם, Be, ניו פארם). Health funds, clinics, doctors, optics are בריאות
@@ -68,7 +69,9 @@ const GUIDE = `Category guide (Israeli merchants, names may be Hebrew or English
 - תחב״צ: bus, train, rav-kav, taxis (Gett, Uber, Yango). Toll roads (כביש 6) are כבישי אגרה
 - ביגוד והנעלה: clothing and shoes. תחביבים: books, games, gym, sport
 - חופשה/טיול: airlines, hotels, booking sites. תיקוני רכב: garages, tyres, vehicle test
-- Electronics, furniture and home stores (KSP, באג, איקאה, מחסני חשמל) are שונות
+- תספורת וקוסמטיקה: hair salons, barbers, nails, beauty, cosmetics shops (Sephora, Sabon, Laline, Kiko)
+- בעלי חיים: pet shops, vets. מתנות לאירועים ולשמחות: florists, gift shops. דמי כיס/ילדים: toy stores
+- Electronics, furniture and home stores (KSP, באג, איקאה, מחסני חשמל, Max Stock) are שונות
 Use the guide only for categories that appear in the allowed list.`
 
 // free-tier availability varies per model; try in order and use the first that answers
