@@ -149,7 +149,7 @@
   .heroValue { font-size: 2rem; }
 }
 
-.num { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; min-width: 72px; text-align: end; }
+.num { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; min-width: 9ch; text-align: end; direction: ltr; unicode-bidi: isolate; }
 
 .formField { display: flex; flex-direction: column; gap: 6px; min-width: 0; color: var(--text2); font-size: var(--text-sm); font-weight: 600; }
 .formField .input { width: 100%; min-width: 0; flex: none; }

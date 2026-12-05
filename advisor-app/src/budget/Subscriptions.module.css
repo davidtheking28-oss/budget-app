@@ -178,7 +178,7 @@
   direction: ltr;
   unicode-bidi: isolate;
   font-size: var(--text-md);
-  min-width: 64px;
+  min-width: calc(9ch + 2.6em + 6px);
   text-align: end;
   white-space: nowrap;
 }
@@ -189,6 +189,9 @@
   color: var(--text3);
   margin: 0 3px;
   unicode-bidi: isolate;
+  display: inline-block;
+  min-width: 2.6em;
+  text-align: start;
 }
 
 .soonBadge {
