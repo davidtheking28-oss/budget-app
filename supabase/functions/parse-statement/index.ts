@@ -57,7 +57,7 @@ const EXPENSE_CATEGORIES = [
   'חופשה/טיול','עזרת/שמרטף','תיקוני רכב','בריאות','בעלי חיים','דמי כיס/ילדים',
   'יהדות/חגים','ביטוח לאומי',
   'דיור','ועד בית','גז','ארנונה','מים וביוב','חשמל','ביטוחים','החזר הלוואות + חיוב קבוע','מנויים ושירותים',
-  'חינוך, חוגים וקייטנות','עמלת פעולות בערוץ ישיר','דמי כרטיס אשראי','ריבית על המינוס','שונות'
+  'חינוך, חוגים וקייטנות','עמלת פעולות בערוץ ישיר','דמי כרטיס אשראי','ריבית על המינוס','ליווי פיננסי','שונות'
 ]
 // A transfer into savings is an expense line on the statement (money leaving the
 // account) but the advisor still needs to see it split out — it is the one
@@ -72,7 +72,7 @@ const BUSINESS_EXPENSE_CATEGORIES = [
   'משכורת לחשבון הבית','שכירות','ועד בית','חשמל','מים וביוב','ארנונה','גז','עמלות וריביות בנקים','ביטוחים','מנויים ושירותים',
   'רואה חשבון','מקדמות ביטוח לאומי','מקדמות מס הכנסה','מע״מ','החזר הלוואות + חיוב קבוע','עסקאות בתשלומים',
   'סחורה','קידום ממומן','צרכי משרד','שונות','קמפיינים','שיווק','ספקים','משכורות עובדים','פרילנסרים','צילום','עריכה',
-  'ביטוח לאומי עובדים','מזומן ללא מעקב','ביט ללא מעקב','קורסים מקצועיים'
+  'ביטוח לאומי עובדים','מזומן ללא מעקב','ביט ללא מעקב','קורסים מקצועיים','ליווי פיננסי'
 ]
 const BUSINESS_INCOME_CATEGORIES = ['סליקה','העברות','ביט','הפקדות מזומן']
 
@@ -84,6 +84,7 @@ const GUIDE = `Category guide (Israeli merchants, names may be Hebrew or English
 - תחב״צ: bus, train, rav-kav, taxis (Gett, Uber, Yango). Toll roads (כביש 6) are כבישי אגרה
 - ביגוד והנעלה: clothing and shoes. תחביבים: books, games, gym, sport
 - חופשה/טיול: airlines, hotels, booking sites. תיקוני רכב: garages, tyres, vehicle test
+- ליווי פיננסי: payments for financial coaching or advisory, single or in installments
 - Electronics, furniture and home stores (KSP, באג, איקאה, מחסני חשמל) are שונות
 Use the guide only for categories that appear in the allowed list.`
 

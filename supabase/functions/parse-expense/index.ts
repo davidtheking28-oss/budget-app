@@ -51,13 +51,13 @@ const CATEGORIES = [
   'מזון לבית','אוכל בחוץ ובילויים','פארם','דלק וחניה','מתנות לאירועים ולשמחות',
   'ביגוד והנעלה','תחב״צ','כבישי אגרה','תספורת וקוסמטיקה','תחביבים','סיגריות',
   'חופשה/טיול','עזרת/שמרטף','תיקוני רכב','בריאות','בעלי חיים','דמי כיס/ילדים',
-  'יהדות/חגים','ביטוח לאומי','שונות'
+  'יהדות/חגים','ביטוח לאומי','ליווי פיננסי','שונות'
 ]
 
 const BUSINESS_CATEGORIES = [
   'סחורה','קידום ממומן','צרכי משרד','קמפיינים','שיווק','ספקים','משכורות עובדים','פרילנסרים','צילום','עריכה','ביטוח לאומי עובדים','קורסים מקצועיים',
   'משכורת לחשבון הבית','שכירות','ועד בית','חשמל','מים וביוב','ארנונה','גז','עמלות וריביות בנקים','ביטוחים','מנויים ושירותים','רואה חשבון',
-  'מקדמות ביטוח לאומי','מקדמות מס הכנסה','מע״מ','החזר הלוואות + חיוב קבוע','עסקאות בתשלומים','שונות'
+  'מקדמות ביטוח לאומי','מקדמות מס הכנסה','מע״מ','החזר הלוואות + חיוב קבוע','עסקאות בתשלומים','ליווי פיננסי','שונות'
 ]
 
 const GUIDE = `Category guide (Israeli merchants, names may be Hebrew or English):
@@ -71,6 +71,7 @@ const GUIDE = `Category guide (Israeli merchants, names may be Hebrew or English
 - חופשה/טיול: airlines, hotels, booking sites. תיקוני רכב: garages, tyres, vehicle test
 - תספורת וקוסמטיקה: hair salons, barbers, nails, beauty, cosmetics shops (Sephora, Sabon, Laline, Kiko)
 - בעלי חיים: pet shops, vets. מתנות לאירועים ולשמחות: florists, gift shops. דמי כיס/ילדים: toy stores
+- ליווי פיננסי: payments for financial coaching or advisory, single or in installments
 - Electronics, furniture and home stores (KSP, באג, איקאה, מחסני חשמל, Max Stock) are שונות
 Use the guide only for categories that appear in the allowed list.`
 
