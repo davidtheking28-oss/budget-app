@@ -2208,3 +2208,50 @@ test('the salary that comes from the business keeps its mark and cannot be renam
   ctx._expDeleteIncome(0);
   assert.equal(committed,0);assert.equal(list.length,1);assert.match(toast,/מהעסק/);
 });
+
+function switchContext(stored,over={}){
+  const calls={save:0,cloud:0,sched:0};
+  const ctx=functions(['_modeKey','switchMode'],{
+    localStorage:storage(stored),_activeMode:'personal',_syncPending:false,_cloudSaveTimer:null,_cloudSaveQueued:true,
+    _cloudUser:{id:'u'},_sb:{},navigator:{onLine:true},transactions:[],goals:[],subscriptions:[],budgets:{},loans:[],payments:[],fixedExpenses:[],insurances:[],
+    userSettings:{},_syncMeta:{},_planCloudReady:true,clearTimeout(){},
+    _flushLocalSave(){},_doCloudSave(){calls.save++;},_loadFromCloud(){calls.cloud++;},scheduleCloudSave(){calls.sched++;},
+    _readStored:(key,fallback)=>JSON.parse(storage(stored).getItem(key)||'null')??fallback,
+    _seedIncomeHistory(){},_syncCurrentIncome(){},_loadSyncMeta:()=>({}),_rebuildShadow(){},_canWriteLocalData:()=>false,
+    updateModeSwitcher(){},refreshAll(){},_renderSyncStatus(){},showToast(){},...over});
+  return {ctx,calls};
+}
+test('switching to business mode reads that mode\'s own pending-save flag',()=>{
+  const {ctx,calls}=switchContext({budget_sync_pending:'0',budget_sync_pending_business:'1'});
+  ctx.switchMode('business');
+  assert.equal(ctx._activeMode,'business');
+  assert.equal(ctx._syncPending,true);
+  assert.equal(calls.sched,1);
+});
+test('switching to a mode with nothing pending does not schedule a save',()=>{
+  const {ctx,calls}=switchContext({budget_sync_pending:'1',budget_sync_pending_business:'0'});
+  ctx._syncPending=true;
+  ctx.switchMode('business');
+  assert.equal(ctx._syncPending,false);
+  assert.equal(calls.sched,0);
+});
+test('switching modes pushes the old mode\'s unsynced changes before the new mode loads',()=>{
+  const {ctx,calls}=switchContext({});
+  ctx._syncPending=true;
+  ctx.switchMode('business');
+  assert.equal(calls.save,1);
+  assert.equal(ctx._cloudSaveQueued,false);
+});
+test('switching modes offline or signed out does not try to push',()=>{
+  const {ctx,calls}=switchContext({},{navigator:{onLine:false}});
+  ctx._syncPending=true;
+  ctx.switchMode('business');
+  assert.equal(calls.save,0);
+});
+test('switching to the mode that is already active does nothing',()=>{
+  const {ctx,calls}=switchContext({});
+  ctx._syncPending=true;
+  ctx.switchMode('personal');
+  assert.equal(calls.save,0);
+  assert.equal(ctx._syncPending,true);
+});
