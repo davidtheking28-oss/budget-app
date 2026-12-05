@@ -171,7 +171,7 @@ function SalesBody({ advisorId, ym, scope }) {
   if (loading) return <Skeleton height="220px" radius="18px" />;
   const periods = periodsFor(scope, ym, []);
   const months = periods.map(p => monthFunnel(prospects, p));
-  const stats = scope === 'month' ? months[months.length - 1] : funnelStats(prospects.filter(p => leadMonthKey(p).startsWith(String(ym.year))));
+  const stats = scope === 'month' ? months[months.length - 1] : sumFunnel(months);
   const chartMetrics = [
     { key: 'total', label: 'לידים', values: months.map(s => s.total), format: plain },
     { key: 'meetings', label: 'פגישות', values: months.map(s => s.meetings), format: plain },

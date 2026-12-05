@@ -10285,8 +10285,10 @@ function switchMode(mode){
   _planCloudReady=false;
   if(mode===_activeMode)return;
   _flushLocalSave();
+  clearTimeout(_cloudSaveTimer);
   _activeMode=mode;
   localStorage.setItem('budget_active_mode',mode);
+  _syncPending=localStorage.getItem(_modeKey('budget_sync_pending'))==='1';
   transactions=_readStored(_modeKey('budget_tx'),[]);
   goals=_readStored(_modeKey('budget_goals'),[]);
   subscriptions=_readStored(_modeKey('budget_subs'),[]);
@@ -10309,6 +10311,8 @@ function switchMode(mode){
   updateModeSwitcher();
   refreshAll();
   if(_cloudUser)_loadFromCloud(true);
+  if(_syncPending)scheduleCloudSave();
+  _renderSyncStatus();
   showToast(mode==='business'?'💼 מצב עסקי פעיל':'🏠 מצב פרטי פעיל');
 }
 function toggleBusinessMode(on){

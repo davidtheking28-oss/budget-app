@@ -58,13 +58,15 @@ export function sumFunnel(rows) {
   return buildFunnel(sum('total'), sum('meetings'), sum('showed'), sum('relevant'), sum('closed'));
 }
 
+const capped = (part, whole) => (whole > 0 ? Math.min(1, part / whole) : null);
+
 function buildFunnel(total, meetings, showed, relevant, closed) {
   return {
     total, meetings, showed, relevant, closed,
-    showRate: ratio(showed, total),
-    relevantRate: ratio(relevant, showed),
-    closeRate: ratio(closed, relevant),
-    closeOfShowedRate: ratio(closed, showed)
+    showRate: capped(showed, total),
+    relevantRate: capped(relevant, showed),
+    closeRate: capped(closed, relevant),
+    closeOfShowedRate: capped(closed, showed)
   };
 }
 

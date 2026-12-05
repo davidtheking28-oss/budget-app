@@ -157,6 +157,14 @@ describe('monthFunnel', () => {
     expect(oct).toMatchObject({ total: 2, meetings: 2, showed: 2, relevant: 1, closed: 1 });
     expect(monthFunnel(leads, '2026-09')).toMatchObject({ total: 1, meetings: 0, closed: 0 });
   });
+  it('never shows a conversion rate above 100% when a close lands in a later month', () => {
+    const late = [{ contacted_at: '2026-09-01', meeting_date: '2026-09-05', showed: true, relevant: true, closed: true, closed_at: '2026-10-02' }];
+    const oct = monthFunnel(late, '2026-10');
+    expect(oct.closed).toBe(1);
+    expect(oct.closeRate).toBeNull();
+    const two = monthFunnel([...late, { contacted_at: '2026-10-01', meeting_date: '2026-10-03', showed: true, relevant: true }], '2026-10');
+    expect(two.closeRate).toBe(1);
+  });
   it('sums rows and recomputes rates from the totals', () => {
     const sum = sumFunnel([monthFunnel(leads, '2026-09'), monthFunnel(leads, '2026-10')]);
     expect(sum).toMatchObject({ total: 3, showed: 2, relevant: 1, closed: 1 });
