@@ -3226,8 +3226,8 @@ function _migrateInsuranceCats(){
   }
   return changed;
 }
-function _migrateCats(){
-  const keepCategory=cat=>(typeof _activeMode!=='undefined'&&_activeMode==='business'?FIXED_CATS_BUSINESS:FIXED_CATS).includes(cat)||fixedExpenses.some(row=>row.id===cat&&row.linkedSource)||(userSettings.customCats||[]).includes(cat)||(userSettings.customFixedCats||[]).includes(cat)||(typeof _activeMode!=='undefined'&&_activeMode==='business'&&EXPENSE_CATS_BUSINESS.includes(cat));
+function _migrateCats(cloudSettings){
+  const keepCategory=cat=>(typeof _activeMode!=='undefined'&&_activeMode==='business'?FIXED_CATS_BUSINESS:FIXED_CATS).includes(cat)||fixedExpenses.some(row=>row.id===cat&&row.linkedSource)||(userSettings.customCats||[]).includes(cat)||(userSettings.customFixedCats||[]).includes(cat)||(cloudSettings?.customCats||[]).includes(cat)||(cloudSettings?.customFixedCats||[]).includes(cat)||(typeof _activeMode!=='undefined'&&_activeMode==='business'&&EXPENSE_CATS_BUSINESS.includes(cat));
   let changed=_mergeFixedCatInto(['משכנתא','שכר דירה'],'דיור');
   changed=_mergeFixedCatInto(['מניות'],'הוראת קבע לחסכון')||changed;
   changed=_migrateInsuranceCats()||changed;
@@ -5024,7 +5024,7 @@ function _sanitizeIds(m){
     });
   });
 }
-function _applyMerged(m){
+function _applyMerged(m,cloudSettings){
   _sanitizeIds(m);
   const changed=JSON.stringify(m.transactions)!==JSON.stringify(transactions)
     ||JSON.stringify(m.goals)!==JSON.stringify(goals)
@@ -5036,7 +5036,7 @@ function _applyMerged(m){
     ||JSON.stringify(m.budgets)!==JSON.stringify(budgets);
   transactions=m.transactions;goals=m.goals;subscriptions=m.subscriptions;loans=m.loans;payments=m.payments;fixedExpenses=m.fixed_expenses;insurances=m.insurances;budgets=m.budgets;
   _rebuildShadow();
-  let normalized=_migrateCats();   // cloud rows may still carry the old category names
+  let normalized=_migrateCats(cloudSettings);   // cloud rows may still carry the old category names
   if(normalized)_stampChanges();
   Object.assign(m,{transactions,goals,subscriptions,loans,payments,fixed_expenses:fixedExpenses,insurances,budgets});
   localStorage.setItem(_modeKey('budget_tx'),JSON.stringify(transactions));
@@ -5153,7 +5153,7 @@ async function _doCloudSave(){
       const localBu={...(_syncMeta.bu||{})};
       if(cloudMeta)_syncMeta=_mergeMeta(_syncMeta,cloudMeta);
       const merged=_buildMerged(bundle,localBu,cloudMeta&&cloudMeta.bu);
-      changed=_applyMerged(merged)||changed;
+      changed=_applyMerged(merged,bundle.settings)||changed;
       const cloudSettings=bundle.settings;
       const base=_settingsBase();
       const cloudObj=!!cloudSettings&&typeof cloudSettings==='object'&&!Array.isArray(cloudSettings);
@@ -5242,7 +5242,7 @@ async function _loadFromCloud(silent){
       const cloudMeta=isBiz?bundle.sync_meta:data.sync_meta;
       const localBu={...(_syncMeta.bu||{})};
       if(cloudMeta)_syncMeta=_mergeMeta(_syncMeta,cloudMeta);
-      let changed=_applyMerged(_buildMerged(bundle,localBu,cloudMeta&&cloudMeta.bu));
+      let changed=_applyMerged(_buildMerged(bundle,localBu,cloudMeta&&cloudMeta.bu),bundle.settings);
       // read-only mirror of the advisor's asset list — never part of _collections()/_buildMerged,
       // so a client save can never touch or wipe what the advisor entered (see commit 4d0c8a8)
       _advisorAssets=bundle.assets||[];

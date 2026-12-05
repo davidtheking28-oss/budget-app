@@ -793,6 +793,13 @@ test('re-reading unchanged linked categories does not schedule another normaliza
   vm.runInContext(html.match(/function _migrateCats\([^]*?\n\}/)[0],ctx);assert.equal(ctx._migrateCats(),false);assert.equal(ctx._migrateCats(),false);
 });
 
+test('a fresh device keeps categories that exist only in the cloud settings when it migrates old names',()=>{
+  const ctx=insuranceContext();Object.assign(ctx,{_activeMode:'business',EXPENSE_CATS_BUSINESS:['שיווק ופרסום'],FIXED_CATS:['חשמל'],FIXED_CATS_BUSINESS:['חשמל'],EXPENSE_CATS:[],_CAT_MIGRATE:{'תקשורת':'שונות','חינוך':'שונות'},subscriptions:[],userSettings:{}});
+  ctx.transactions=[{type:'expense',cat:'תקשורת'},{type:'expense',cat:'חינוך'}];ctx.budgets={'תקשורת':300,'חינוך':100};
+  vm.runInContext(html.match(/function _migrateCats\([^]*?\n\}/)[0],ctx);assert.equal(ctx._migrateCats({customCats:['תקשורת'],customFixedCats:['חינוך']}),false);assert.equal(ctx.transactions[0].cat,'תקשורת');assert.equal(ctx.transactions[1].cat,'חינוך');assert.equal(ctx.budgets['תקשורת'],300);
+  assert.equal(ctx._migrateCats(),true);assert.equal(ctx.transactions[0].cat,'שונות');
+});
+
 test('recorded expenses in linked fixed categories appear under fixed cash flow',()=>{
   const ctx=vm.createContext({fixedExpenses:[{id:'חשמל',linkedSource:'mapping'}],getEffectiveFixedCats:()=>['חשמל']});vm.runInContext(html.split('\n').find(line=>line.startsWith('function isFixed(')),ctx);
   assert.equal(ctx.isFixed({type:'expense',cat:'חשמל'}),true);assert.equal(ctx.isFixed({type:'expense',cat:'מזון לבית'}),false);assert.equal(ctx.isFixed({type:'expense',cat:'חשמל',fixed:false}),false);
