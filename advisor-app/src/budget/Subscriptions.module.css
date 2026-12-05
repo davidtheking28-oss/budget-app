@@ -138,6 +138,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-3);
   min-width: 0;
   padding: 10px 0;
   border-bottom: 1px solid var(--border);
@@ -177,6 +178,9 @@
   direction: ltr;
   unicode-bidi: isolate;
   font-size: var(--text-md);
+  min-width: 64px;
+  text-align: end;
+  white-space: nowrap;
 }
 
 .amountSuffix {
