@@ -10287,6 +10287,8 @@ function switchMode(mode){
   if(mode===_activeMode)return;
   _flushLocalSave();
   clearTimeout(_cloudSaveTimer);
+  if(_syncPending&&_cloudUser&&_sb&&navigator.onLine)_doCloudSave();
+  _cloudSaveQueued=false;
   _activeMode=mode;
   localStorage.setItem('budget_active_mode',mode);
   _syncPending=localStorage.getItem(_modeKey('budget_sync_pending'))==='1';
