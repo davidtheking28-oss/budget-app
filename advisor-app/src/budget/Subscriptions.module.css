@@ -125,7 +125,11 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  flex: 1;
+  min-width: 0;
 }
+
+.nameRow > div { min-width: 0; }
 
 .dot {
   width: var(--space-2);
@@ -163,15 +167,18 @@
 .name {
   font-weight: 600;
   font-size: var(--text-md);
+  overflow-wrap: anywhere;
 }
 
 .meta {
   color: var(--text3);
   font-size: var(--text-sm);
   margin-top: 2px;
+  overflow-wrap: anywhere;
 }
 
 .amount {
+  flex-shrink: 0;
   font-variant-numeric: tabular-nums;
   font-family: var(--font-body);
   font-weight: 700;
