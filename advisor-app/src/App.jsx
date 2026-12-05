@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
+import { lazyRetry } from './lazyRetry.js';
 import { useSession } from './auth/useSession.js';
 import Login from './auth/Login.jsx';
 import NotAdvisor from './auth/NotAdvisor.jsx';
@@ -25,8 +26,8 @@ import Prospects from './clients/Prospects.jsx';
 import { PERSONAL_NAV, PERSONAL_KEYS } from './business/PersonalNav.jsx';
 import { BUSINESS_NAV, BUSINESS_KEYS, DEPARTMENTS, deptOf, pageTitle } from './business/BusinessNav.jsx';
 
-const BusinessView = lazy(() => import('./business/BusinessView.jsx'));
-const PersonalView = lazy(() => import('./business/PersonalView.jsx'));
+const BusinessView = lazyRetry(() => import('./business/BusinessView.jsx'));
+const PersonalView = lazyRetry(() => import('./business/PersonalView.jsx'));
 
 // Older links opened a standalone client screen (?client=<id>&nav=<tab>); that
 // screen now lives inside the department's "תצוגת לקוח".

@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
+import { lazyRetry } from '../lazyRetry.js';
 import { BudgetModeContext } from '../budget/useClientBudget.js';
 import { addMonths } from '../budget/monthUtils.js';
 import Budget from '../budget/Budget.jsx';
@@ -9,8 +10,8 @@ import Skeleton from '../components/Skeleton.jsx';
 import { CHIPS } from './ClientView.jsx';
 import styles from './Business.module.css';
 
-const Mortgage = lazy(() => import('../budget/Mortgage.jsx'));
-const EconomicMapping = lazy(() => import('../mapping/EconomicMapping.jsx'));
+const Mortgage = lazyRetry(() => import('../budget/Mortgage.jsx'));
+const EconomicMapping = lazyRetry(() => import('../mapping/EconomicMapping.jsx'));
 
 const PERIODS = [
   { key: 'month', label: 'חודשי' },

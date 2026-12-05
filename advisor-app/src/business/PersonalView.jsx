@@ -1,4 +1,5 @@
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
+import { lazyRetry } from '../lazyRetry.js';
 import Skeleton from '../components/Skeleton.jsx';
 import PersonalExpenses from './PersonalExpenses.jsx';
 import PersonalBudget from './PersonalBudget.jsx';
@@ -6,7 +7,7 @@ import PersonalSettings from './PersonalSettings.jsx';
 import CompoundCalculator from './CompoundCalculator.jsx';
 import styles from './Business.module.css';
 
-const Assets = lazy(() => import('../budget/Assets.jsx'));
+const Assets = lazyRetry(() => import('../budget/Assets.jsx'));
 
 export default function PersonalView({ view, userId, email }) {
   if (view === 'personal-budget') return <PersonalBudget key={userId} userId={userId} />;
