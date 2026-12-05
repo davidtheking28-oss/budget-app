@@ -57,11 +57,13 @@ export function useClientDeals(advisorId) {
     savingRef.current++;
     requestRef.current++;
     const before = rows;
-    const next = { link_id: link.id, advisor_id: advisorId, payment_status: 'unpaid', receipt_issued: false, ...(link.deal || {}), ...patch };
+    const defaults = { payment_status: 'unpaid', receipt_issued: false };
+    const next = { link_id: link.id, advisor_id: advisorId, ...defaults, ...(link.deal || {}), ...patch };
     setRows(prev => prev.map(r => r.id === link.id ? { ...r, deal: next } : r));
     let err;
     try {
-      ({ error: err } = await supabase.from('advisor_client_deals').upsert({ ...next, updated_at: new Date().toISOString() }));
+      const stored = link.deal?.link_id ? {} : defaults;
+      ({ error: err } = await supabase.from('advisor_client_deals').upsert({ link_id: link.id, advisor_id: advisorId, ...stored, ...patch, updated_at: new Date().toISOString() }));
     } catch { err = true; }
     savingRef.current--;
     requestRef.current++;
