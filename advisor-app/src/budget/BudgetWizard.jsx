@@ -21,6 +21,7 @@ import MonthTransactions from './MonthTransactions.jsx';
 import { toast } from '../toast.js';
 import styles from './BudgetWizard.module.css';
 import { fmt, fmtExact } from '../format.js';
+import { GUIDANCE_CATEGORY } from '../mapping/mappingTemplates.js';
 
 ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip);
 
@@ -48,7 +49,7 @@ const topLabels = {
   }
 };
 
-const isSavingsRow = r => r.savings || r.name === SAVINGS_CATEGORY;
+const isSavingsRow = r => r.savings || r.name === SAVINGS_CATEGORY || r.name === GUIDANCE_CATEGORY;
 
 let rowSequence = 0;
 
