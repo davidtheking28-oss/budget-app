@@ -120,9 +120,9 @@ function footnoteOf(scope, last) {
 
 function MarketingBody({ advisorId, ym, scope, onNavigate }) {
   const { records, loading, error, reload } = useBizRecords(advisorId, 'marketing_month');
-  const { prospects } = useProspects(advisorId);
-  if (error) return <ErrorState onRetry={reload} />;
-  if (loading) return <Skeleton height="220px" radius="18px" />;
+  const { prospects, loading: prospectsLoading, error: prospectsError, reload: reloadProspects } = useProspects(advisorId);
+  if (error || prospectsError) return <ErrorState onRetry={() => { reload(); reloadProspects(); }} />;
+  if (loading || prospectsLoading) return <Skeleton height="220px" radius="18px" />;
   const byPeriod = Object.fromEntries(records.map(r => [r.period, r.data]));
   const periods = periodsFor(scope, ym, records);
   const months = periods.map(p => marketingMetrics(byPeriod[p] || {}));

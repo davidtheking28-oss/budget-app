@@ -3216,9 +3216,10 @@ function _mergeFixedCatInto(oldKeys,newKey){
   return changed;
 }
 function _migrateInsuranceCats(){
+  if(typeof _activeMode!=='undefined'&&_activeMode==='business')return false;
   let changed=_mergeFixedCatInto(['ביטוחי בריאות וחיים','ביטוח בריאות'],'ביטוחים');
   const row=fixedExpenses.find(f=>f.id==='ביטוחים');
-  if(row&&!row.linkedSource){
+  if(changed&&row&&!row.linkedSource){
     const id=-2026100701;
     if(parseFloat(row.amount)>0&&!insurances.some(i=>i.id===id))insurances.push({id,name:'ביטוח',monthly:parseFloat(row.amount)});
     fixedExpenses=fixedExpenses.filter(f=>f.id!=='ביטוחים');

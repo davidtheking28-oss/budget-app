@@ -238,6 +238,11 @@ test('repeated legacy insurance migration preserves a single editable policy',()
  const ctx=insuranceContext();ctx.fixedExpenses=[{id:'ביטוח בריאות',amount:120}];ctx._migrateInsuranceCats();ctx.insurances[0].monthly=200;
  ctx.fixedExpenses=[{id:'ביטוח בריאות',amount:120}];ctx._migrateInsuranceCats();assert.equal(ctx.insurances.length,1);assert.equal(ctx.insurances[0].monthly,200);
 });
+test('a manually added insurance fixed row is not deleted by the legacy migration',()=>{
+ const ctx=insuranceContext();ctx.fixedExpenses=[{id:'ביטוחים',amount:300}];
+ assert.equal(ctx._migrateInsuranceCats(),false);
+ assert.equal(ctx.fixedExpenses.length,1);assert.equal(ctx.insurances.length,0);
+});
 test('legacy and current insurance expenses consolidate to a single monthly row',()=>{
  const ctx=insuranceContext();ctx.transactions=[{id:'fx|2026-09|ביטוחים',type:'expense',cat:'ביטוחים',desc:'ביטוחים',fx:true,amount:100},{id:'fx|2026-09|ביטוח בריאות',type:'expense',cat:'ביטוח בריאות',desc:'ביטוח בריאות',fx:true,amount:50}];
  ctx._migrateInsuranceCats();assert.equal(ctx.transactions.length,1);assert.equal(ctx.transactions[0].amount,150);assert.equal(ctx.transactions[0].desc,'ביטוחים');

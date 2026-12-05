@@ -10,10 +10,15 @@ export function useProspects(advisorId) {
   const reload = useCallback(async () => {
     if (!advisorId) return;
     setLoading(true);
-    const { data, error } = await supabase.from('advisor_prospects').select('*').eq('advisor_id', advisorId).order('contacted_at', { ascending: false });
-    if (error) { setError(error); setLoading(false); return; }
+    const all = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supabase.from('advisor_prospects').select('*').eq('advisor_id', advisorId).order('contacted_at', { ascending: false }).order('id').range(from, from + 999);
+      if (error) { setError(error); setLoading(false); return; }
+      all.push(...(data || []));
+      if ((data || []).length < 1000) break;
+    }
     setError(null);
-    setProspects(data || []);
+    setProspects(all);
     setLoading(false);
   }, [advisorId]);
 

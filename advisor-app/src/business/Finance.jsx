@@ -457,7 +457,7 @@ export default function Finance({ advisorId, scope, onNavigate }) {
   if (scope === 'month') return <MonthView entries={entries} ops={ops} businessType={businessType} ym={ym} onYm={setYm} initialModal={openHint?.modal} />;
 
   if (scope === 'year') {
-    const to = year === now.getFullYear() ? currentPeriod : `${year}-12`;
+    const to = `${year}-12`;
     return <RangeView key="year" entries={entries} ops={ops} businessType={businessType} scope={scope} onNavigate={onNavigate} from={`${year}-01`} to={to} title={String(year)} controls={<MonthPicker year={year} month={0} withMonth={false} onChange={y => setYear(y)} />} />;
   }
 
