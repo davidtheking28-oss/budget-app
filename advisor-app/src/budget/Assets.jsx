@@ -169,8 +169,10 @@ export default function Assets({ clientUserId, advisorId }) {
                 </select></label>
                 <label className={styles.formField}>סכום הנכס<input className={styles.input + ' ' + styles.amountInput} type="number" inputMode="decimal" placeholder="סכום" aria-label="סכום הנכס" value={amount} onChange={e => setAmount(e.target.value)} onKeyDown={e => e.key === 'Enter' && submit()} /></label>
                 {saveError === 'asset' && <p className={styles.saveError} role="alert">הנכס לא נשמר. הפרטים נשארו בטופס — אפשר לנסות שוב.</p>}
-                <Button disabled={!!saving} onClick={submit}>{saving === 'asset' ? 'שומר…' : editingAssetId != null ? 'שמור' : 'הוסף'}</Button>
-                <Button variant="ghost" onClick={closeAsset}>ביטול</Button>
+                <div className={styles.formActions}>
+                  <Button disabled={!!saving} onClick={submit}>{saving === 'asset' ? 'שומר…' : editingAssetId != null ? 'שמור' : 'הוסף'}</Button>
+                  <Button variant="ghost" onClick={closeAsset}>ביטול</Button>
+                </div>
               </AddForm>
             ) : (
               <button type="button" className={styles.addBtn} onClick={() => setShowAsset(true)}>+ הוספת נכס</button>
@@ -206,8 +208,10 @@ export default function Assets({ clientUserId, advisorId }) {
                 <label className={styles.formField}>יתרת ההתחייבות<input className={styles.input + ' ' + styles.amountInput} type="number" inputMode="decimal" placeholder="יתרה" aria-label="יתרת ההתחייבות" value={loanRemaining} onChange={e => setLoanRemaining(e.target.value)} /></label>
                 <label className={styles.formField}>החזר חודשי להתחייבות<input className={styles.input + ' ' + styles.amountInput} type="number" inputMode="decimal" placeholder="החזר חודשי" aria-label="החזר חודשי להתחייבות" value={loanMonthly} onChange={e => setLoanMonthly(e.target.value)} onKeyDown={e => e.key === 'Enter' && submitLoan()} /></label>
                 {saveError === 'loan' && <p className={styles.saveError} role="alert">ההתחייבות לא נשמרה. הפרטים נשארו בטופס — אפשר לנסות שוב.</p>}
-                <Button disabled={!!saving} onClick={submitLoan}>{saving === 'loan' ? 'שומר…' : editingLoanId != null ? 'שמור' : 'הוסף'}</Button>
-                <Button variant="ghost" onClick={closeLoan}>ביטול</Button>
+                <div className={styles.formActions}>
+                  <Button disabled={!!saving} onClick={submitLoan}>{saving === 'loan' ? 'שומר…' : editingLoanId != null ? 'שמור' : 'הוסף'}</Button>
+                  <Button variant="ghost" onClick={closeLoan}>ביטול</Button>
+                </div>
               </AddForm>
             ) : (
               <button type="button" className={styles.addBtn} onClick={() => setShowLoan(true)}>+ הוספת התחייבות</button>
