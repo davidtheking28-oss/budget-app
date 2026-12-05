@@ -33,6 +33,7 @@ function builder(table) {
     if (params.get('write') === 'fail' && table === 'budget_data' && pendingWrite !== null) return { data: null, error: { message: 'QA write failed' } };
     if (params.get('crmWrite') === 'fail' && ['advisor_meetings', 'advisor_tasks'].includes(table) && pendingWrite !== null) return { data: null, error: { message: 'QA CRM write failed' } };
     if (params.get('clientsRead') === 'fail' && table === 'advisor_clients' && pendingWrite === null) return { data: null, error: { message: 'QA client list read failed' } };
+    if (table === 'advisor_meetings' && pendingWrite === null && !params.get('bookingToast') && columns?.join(',') === 'id,client_id,scheduled_at,status,created_at') return { data: [], error: null, count: null };
     let out = rows();
     if (pendingWrite === null) for (const f of filters) out = out.filter(f);
     if (order) {
