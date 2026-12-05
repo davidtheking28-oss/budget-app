@@ -59,6 +59,7 @@ const ICONS = {
   'דמי כיס/ילדים': childUser,
   'יהדות/חגים': sun,
   'ביטוח לאומי': columns,
+  'ליווי פיננסי': users,
   'שונות': dots,
   'דיור': house,
   'ועד בית': building,
