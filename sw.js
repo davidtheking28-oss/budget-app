@@ -57,7 +57,8 @@ self.addEventListener('push', (e) => {
 
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const target = new URL(e.notification.data?.url || './', self.registration.scope).href;
+  const asked = new URL(e.notification.data?.url || './', self.registration.scope);
+  const target = (asked.origin === new URL(self.registration.scope).origin ? asked : new URL(self.registration.scope)).href;
   const deep = target !== self.registration.scope;
   e.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {

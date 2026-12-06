@@ -4624,7 +4624,7 @@ function renderTxCategorized(byCat){
       if(!amount&&(done||past))return;
       const body=(entries.map(t=>'<div class="exp-struct-row"><span>'+heDate(t.date)+'</span><bdi dir="ltr" class="exp-amt">'+fmt(t.amount)+'</bdi></div>').join('')||'<div class="budget-tx-empty">אין הפקדות החודש</div>')
         +(past||done?'':'<button type="button" class="exp-add-row" onclick="event.stopPropagation();addToGoal('+_jsId(g.id)+')">+ הפקדה</button>');
-      savingEntries.push({amount,html:_expRowHtml({key:'goal:'+g.id,cat:g.name,label:g.name,iconCat:'הוראת קבע לחסכון',badge:'למטרה',amount,body})});
+      savingEntries.push({amount,html:_expRowHtml({key:'goal:'+g.id,cat:g.name,label:g.name,iconCat:'הוראת קבע לחסכון',badge:'למטרה',amount,editable:!locked,onEdit:'editGoal('+_jsId(g.id)+')',onDelete:'deleteGoal('+_jsId(g.id)+')',body})});
     });
     if(savingEntries.length||txListFilter==='all'){
       html+=_cfSectionHtml('חסכונות והשקעות',savingEntries.reduce((s,e)=>s+e.amount,0),

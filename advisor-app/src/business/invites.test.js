@@ -9,8 +9,8 @@ describe('personal invites', () => {
   });
 
   it('turns an Israeli mobile number into a WhatsApp number', () => {
-    expect(waPhone('050-448 7878')).toBe('972504487878');
-    expect(waPhone('+972504487878')).toBe('972504487878');
+    expect(waPhone('050-123 4567')).toBe('972501234567');
+    expect(waPhone('+972501234567')).toBe('972501234567');
     expect(waPhone('')).toBe('');
   });
 

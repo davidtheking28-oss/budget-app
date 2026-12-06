@@ -68,7 +68,10 @@ Deno.serve(async (req) => {
     if (advisorRow) {
       for (const t of BY_ADVISOR) await del(t, 'advisor_id')
     }
-    await del('households', 'member_id')
+    {
+      const { error } = await admin.from('households').update({ member_id: null, member_email: null }).eq('member_id', uid)
+      if (error) failed.push(`households.member_id: ${error.message}`)
+    }
     await del('households', 'owner_id')
     for (const t of BY_USER) await del(t, 'user_id')
     if (advisorRow) {
@@ -80,7 +83,7 @@ Deno.serve(async (req) => {
 
     if (failed.length) {
       console.error('delete-account partial failure', uid, failed)
-      return json({ error: 'partial', failed }, 500)
+      return json({ error: 'partial' }, 500)
     }
 
     if (sharedWithOtherApp) {

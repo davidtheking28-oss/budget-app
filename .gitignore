@@ -9,3 +9,8 @@ advisor/
 .agents/
 skills-lock.json
 .claude/skills/web-design-guidelines/
+.env
+.env.*
+*.pem
+*.key
+!.env.example
