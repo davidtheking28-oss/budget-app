@@ -93,13 +93,15 @@ export const isWizardAdjustment = row => String(row.id).startsWith('adj') && row
 
 export function budgetActuals(data, transactions) {
   const fixedNames = new Set(fixedCatsFor(data));
+  const coachingIsExpense = !data?.businessMode;
   const savingsNames = new Set(['הוראת קבע לחסכון', ...(data?.fixed_expenses || []).filter(row => row.savings).map(row => row.id)]);
+  if (coachingIsExpense) savingsNames.delete('ליווי פיננסי');
   const result = { income: 0, fixed: {}, variable: {}, savings: 0, markShift: 0 };
   (transactions || []).forEach(transaction => {
     const amount = parseFloat(transaction.amount) || 0;
     if (transaction.type === 'income') result.income += amount;
     if (transaction.type !== 'expense' && transaction.type !== 'saving') return;
-    const isSavings = transaction.type === 'saving' || savingsNames.has(transaction.cat);
+    const isSavings = (transaction.type === 'saving' && !(coachingIsExpense && transaction.cat === 'ליווי פיננסי')) || savingsNames.has(transaction.cat);
     const bucket = fixedNames.has(transaction.cat) || isSavings ? result.fixed : result.variable;
     bucket[transaction.cat] = (bucket[transaction.cat] || 0) + amount;
     if (isSavings) result.savings += amount;

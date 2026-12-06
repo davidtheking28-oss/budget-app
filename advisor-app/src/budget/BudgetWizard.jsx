@@ -49,7 +49,6 @@ const topLabels = {
   }
 };
 
-const isSavingsRow = r => r.savings || r.name === SAVINGS_CATEGORY || r.name === GUIDANCE_CATEGORY;
 
 let rowSequence = 0;
 
@@ -70,6 +69,7 @@ function sameCategory(a, b) {
 export default function BudgetWizard({ data, source, save, year, month, focusCategory, onDirtyChange, period, onPeriodChange, onEditLinkedExpense, actionsHost }) {
   const mode = useContext(BudgetModeContext);
   const business = mode === 'business';
+  const isSavingsRow = r => r.name === GUIDANCE_CATEGORY ? business : !!(r.savings || r.name === SAVINGS_CATEGORY);
   const baseFixed = fixedBaseFor(mode);
   const wizardRef = useRef(null);
   useEffect(() => {

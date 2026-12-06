@@ -302,3 +302,14 @@ describe('fixed mark on a transaction', () => {
     expect(out.markShift).toBe(100);
   });
 });
+
+describe('financial coaching category', () => {
+  const tx = [{ type: 'saving', cat: 'ליווי פיננסי', amount: 800, date: '2026-06-10' }];
+  it('is a regular expense in personal mode', () => {
+    const actual = budgetActuals({ fixed_expenses: [{ id: 'ליווי פיננסי', savings: true }] }, tx);
+    expect(actual.savings).toBe(0);
+  });
+  it('is savings in business mode', () => {
+    expect(budgetActuals({ businessMode: true }, tx).savings).toBe(800);
+  });
+});

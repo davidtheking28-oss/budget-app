@@ -11,7 +11,7 @@ export function monthFigures(data, year, month, mode, today = new Date()) {
   const view = planView(data, year, month, today);
   const rows = Object.fromEntries((view.fixed_expenses || []).map(row => [row.id, row]));
   const fixedNames = fixedCatsFor(view).filter(name => !rows[name]?.fromSalary);
-  const isSavings = name => rows[name]?.savings || name === SAVINGS_CATEGORY;
+  const isSavings = name => name === 'ליווי פיננסי' ? mode === 'business' : rows[name]?.savings || name === SAVINGS_CATEGORY;
   const fixed = Object.fromEntries(fixedNames.map(name => [name, parseFloat(rows[name]?.amount) || 0]));
   const variable = Object.fromEntries(expenseCatsFor(mode, view).map(name => [name, parseFloat(view.budgets?.[name]) || 0]));
   const actual = budgetActuals(view, getMonthTx(view.transactions, year, month));
