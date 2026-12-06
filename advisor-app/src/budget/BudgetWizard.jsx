@@ -3,7 +3,7 @@ import { BudgetModeContext } from './useClientBudget.js';
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Chart as ChartJS, BarElement, CategoryScale, LinearScale, Tooltip } from 'chart.js';
 import { Bar } from 'react-chartjs-2';
-import { CHART_PALETTE, chartTheme, fixedCatsFor, fixedBaseFor, expenseCatsFor, budgetCatsFor, INCOME_CATS_BUSINESS, HOME_CATS_BUSINESS } from '../categories.js';
+import { CHART_PALETTE, chartTheme, fixedCatsFor, fixedBaseFor, expenseCatsFor, budgetCatsFor, INCOME_CATS_BUSINESS, HOME_CATS_BUSINESS, catLabel } from '../categories.js';
 import { getMonthTx, MONTH_NAMES, isLoanEnded } from './monthUtils.js';
 import { avgMonthFromPlan, avgMonthTotals, avgMonthFor, withAvgMonth } from './avgMonth.js';
 import AvgMonthEditor from './AvgMonthEditor.jsx';
@@ -144,6 +144,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
   const lockedFor = name => (fixedNameSet.has(name) ? lockedActual.fixed[name] : lockedActual.variable[name]) || 0;
   const [rowActualEdits, setRowActualEdits] = useState({});
   const [emptyRowsOpen, setEmptyRowsOpen] = useState({});
+  const [pickedEmpty, setPickedEmpty] = useState(() => new Set());
   const actualEdits = useMemo(() => Object.fromEntries([...fixed, ...variable]
     .filter(row => Object.hasOwn(rowActualEdits, row._key))
     .map(row => [row.name.trim(), rowActualEdits[row._key]])), [fixed, variable, rowActualEdits]);
@@ -597,7 +598,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
   function tableList(list, setter, placeholder, actualOf, editableActual = false, rowFilter = () => true, newRow = {}, canAdd = true) {
     const isEmptyRow = r => !!r._before?.name && !((data?.loans || []).some(loan => !loan.closed && !loan.hidden && !isLoanEnded(loan, monthKey)) && data?.fixed_expenses?.find(item => item.id === r._before.name)?.linkedSource === 'loans') && r._before.name !== focusCategory && !(parseFloat(r._before.amount) > 0) && !(parseFloat(actualOf(r._before.name.trim(), r._before.amount)) > 0);
     const emptyOpen = emptyRowsOpen[placeholder] ?? false;
-    const emptyCount = list.filter(r => rowFilter(r) && isEmptyRow(r)).length;
+    const emptyCount = list.filter(r => rowFilter(r) && isEmptyRow(r) && !pickedEmpty.has(r._key)).length;
     return (
       <>
         <div className={styles.tbl}>
@@ -607,7 +608,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
             <span>ביצוע</span>
             <span />
           </div>
-          {list.map((r, i) => rowFilter(r) && (emptyOpen || !isEmptyRow(r)) && ((() => {
+          {list.map((r, i) => rowFilter(r) && (pickedEmpty.has(r._key) || !isEmptyRow(r)) && ((() => {
             const actual = rowActualEdits[r._key] ?? (Math.round((actualOf(r.name.trim(), r.amount) || 0) * 100) / 100);
             const over = (parseFloat(actual) || 0) > (parseFloat(r.amount) || 0);
             const recorded = lockedFor(r.name.trim());
@@ -677,7 +678,16 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
             );
           })()))}
         </div>
-        {emptyCount > 0 && <Button variant="ghost" aria-expanded={emptyOpen} onClick={() => setEmptyRowsOpen(prev => ({ ...prev, [placeholder]: !emptyOpen }))}>{emptyOpen ? 'הסתר קטגוריות ריקות' : emptyCount === 1 ? 'הצג קטגוריה ריקה אחת' : `הצג ${emptyCount} קטגוריות ריקות`}</Button>}
+        {emptyCount > 0 && <Button variant="ghost" aria-expanded={emptyOpen} onClick={() => setEmptyRowsOpen(prev => ({ ...prev, [placeholder]: !emptyOpen }))}>{emptyOpen ? 'סגור' : '+ הוסף קטגוריה מהרשימה'}</Button>}
+        {emptyOpen && emptyCount > 0 && (
+          <div className={styles.chips}>
+            {list.filter(r => rowFilter(r) && isEmptyRow(r) && !pickedEmpty.has(r._key)).map(r => (
+              <button type="button" key={r._key} className={styles.chip} onClick={() => { setPickedEmpty(prev => new Set(prev).add(r._key)); setEmptyRowsOpen(prev => ({ ...prev, [placeholder]: false })); }}>
+                {getCategoryIcon(r.name)}{catLabel(r.name)}
+              </button>
+            ))}
+          </div>
+        )}
         {canAdd && <Button variant="ghost" onClick={() => addRow(setter, '', newRow)}>{editableActual && list === variable ? '+ קטגוריה' : '+ הוסף שורה'}</Button>}
       </>
     );
