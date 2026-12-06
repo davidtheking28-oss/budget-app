@@ -4575,6 +4575,15 @@ function _expStructListHtml(kind){
   return '';
 }
 const _EXP_AUTO_KIND={'החזר הלוואות + חיוב קבוע':'loans','עסקאות בתשלומים':'payments','מנויים ושירותים':'subs','ביטוחים':'insurance'};
+function _expPastStructHtml(kind,amount){
+  let items;
+  if(kind==='insurance')items=insurances.filter(i=>!i.closed).map(i=>({name:i.name,amt:parseFloat(i.monthly)||0}));
+  else if(kind==='subs')items=subscriptions.filter(s=>s.active).map(s=>({name:s.name,amt:subME(s)}));
+  else return '<div class="budget-tx-empty">הפירוט והעריכה זמינים בחודש הנוכחי</div>';
+  const rows=items.map(i=>'<div class="exp-struct-row"><span style="padding:0 4px;font-weight:600;line-height:1.5">'+esc(i.name)+'</span><span class="exp-amt">'+fmt(i.amt)+'</span></div>').join('');
+  const differs=Math.abs(items.reduce((s,i)=>s+i.amt,0)-amount)>0.5;
+  return (rows||'<div class="budget-tx-empty">אין פירוט שמור לחודש הזה</div>')+(rows&&differs?'<div class="budget-tx-empty">החודש הזה נשמר על '+fmt(amount)+'. הרשימה מציגה את המצב הנוכחי</div>':'');
+}
 function _expRowHtml(opts){
   const key=opts.key,open=_expOpenGroups.has(key),id=encodeURIComponent(key);
   return '<div class="exp-row'+(key.startsWith('inc:')?' exp-row-inc':key.startsWith('sv:')?' exp-row-sv':'')+'"><button type="button" class="exp-row-summary" id="exp-toggle-'+id+'" aria-controls="exp-detail-'+id+'" onclick="toggleExpGroup(\''+attrArg(key)+'\')" aria-expanded="'+open+'">'
@@ -4631,7 +4640,7 @@ function renderTxCategorized(byCat){
       const amount=_fxFor(cat,vk);
       const key='fx:'+cat;
       const rowHtml=auto
-        ?_expRowHtml({key,cat,amount,auto:true,body:locked?'<div class="budget-tx-empty">הפירוט והעריכה זמינים בחודש הנוכחי</div>':_expStructListHtml(_EXP_AUTO_KIND[cat])})
+        ?_expRowHtml({key,cat,amount,auto:true,body:locked?_expPastStructHtml(_EXP_AUTO_KIND[cat],amount):_expStructListHtml(_EXP_AUTO_KIND[cat])})
         :_expRowHtml({key,cat,amount,planned:true,editable:!locked,
             onEdit:'_expEditManual(\''+attrArg(cat)+'\')',
             onDelete:'_expDeleteManual(\''+attrArg(cat)+'\')',
