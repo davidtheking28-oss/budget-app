@@ -3241,6 +3241,7 @@ function _migrateCats(cloudSettings){
     if(t.type!=='expense'||t.fx)return;
     const n=keepCategory(t.cat)?t.cat:_CAT_MIGRATE[t.cat];
     if(n&&n!==t.cat){t.cat=n;changed=true;}
+    if(t.needsCat&&t.cat==='שונות'){const c=categorize(t.desc,'expense');if(c&&c!=='שונות'){t.cat=c;delete t.needsCat;changed=true;}}
   });
   const nb={};
   Object.entries(budgets).forEach(([c,v])=>{
@@ -7476,7 +7477,7 @@ async function callAiCategorize(val){
 
 // ── wizDescNlp: auto-suggest category from description ───────────
 const MERCHANTS_EXPENSE={
-'מזון לבית':'שופרסל|shufersal|רמי לוי|rami levy|ramilevy|ויקטורי|victory|יוחננוף|yochananof|אושר עד|osher ad|טיב טעם|tiv taam|קרפור|carrefour|יינות ביתן|yeinot bitan|חצי חינם|hazi hinam|מחסני השוק|mahsanei hashuk|machsanei hashuk|am pm|אי אם פי אם|קשת טעמים|סופר יודה|super yoda|פרש מרקט|fresh market|גוד מרקט|good market|מגה בעיר|מגה|mega|זול ובגדול|זול סטוק|zol stock|סטופ מרקט|stop market|שוק העיר|סופר ספיר|סופר דוש|נתיב החסד|יש חסד|אקסטרה|אלונה מרקט|מחסני להב|סופר ברקת|שערי רווחה|פוליצר|נטו חיסכון|מעיין אלפיים|king store|קינג סטור|מרקט|market|מינימרקט|מינימרקט השכונה|מרכול|מכולת|מעדנייה|מעדניית|סופר|סופרמרקט|supermarket|grocery|קצביה|קצבייה|קצביית|קצב|אטליז|ירקן|ירקות|פירות|ביצים|לחם|חלב|מאפיה|מאפייה|מאפיית|bakery|אנגל|angel bakery|ברמן|נספרסו|nespresso|אוכל|מזון|אינדומי|שוק|זול סטופ|zol stop|zolstop|קואופ שופ|coop shop|keshet teamim|super yuda|yesh hesed|ניצת הדובדבן|nizat haduvdevan|makolet|שוק הכרמל|shuk hacarmel|מחנה יהודה|mahane yehuda|לחמנינה|lahmanina|rami levi|רמי לוי שיווק|maayan 2000|מעיין 2000|shuk hair|butcher|greengrocer|organic market',
+'מזון לבית':'שופרסל|shufersal|hiper mor|hyper mor|היפר מור|היפרמרקט|hypermarket|היפר|hiper|hyper|רמי לוי|rami levy|ramilevy|ויקטורי|victory|יוחננוף|yochananof|אושר עד|osher ad|טיב טעם|tiv taam|קרפור|carrefour|יינות ביתן|yeinot bitan|חצי חינם|hazi hinam|מחסני השוק|mahsanei hashuk|machsanei hashuk|am pm|אי אם פי אם|קשת טעמים|סופר יודה|super yoda|פרש מרקט|fresh market|גוד מרקט|good market|מגה בעיר|מגה|mega|זול ובגדול|זול סטוק|zol stock|סטופ מרקט|stop market|שוק העיר|סופר ספיר|סופר דוש|נתיב החסד|יש חסד|אקסטרה|אלונה מרקט|מחסני להב|סופר ברקת|שערי רווחה|פוליצר|נטו חיסכון|מעיין אלפיים|king store|קינג סטור|מרקט|market|מינימרקט|מינימרקט השכונה|מרכול|מכולת|מעדנייה|מעדניית|סופר|סופרמרקט|supermarket|grocery|קצביה|קצבייה|קצביית|קצב|אטליז|ירקן|ירקות|פירות|ביצים|לחם|חלב|מאפיה|מאפייה|מאפיית|bakery|אנגל|angel bakery|ברמן|נספרסו|nespresso|אוכל|מזון|אינדומי|שוק|זול סטופ|zol stop|zolstop|קואופ שופ|coop shop|keshet teamim|super yuda|yesh hesed|ניצת הדובדבן|nizat haduvdevan|makolet|שוק הכרמל|shuk hacarmel|מחנה יהודה|mahane yehuda|לחמנינה|lahmanina|rami levi|רמי לוי שיווק|maayan 2000|מעיין 2000|shuk hair|butcher|greengrocer|organic market',
 'אוכל בחוץ ובילויים':'וולט|wolt|תן ביס|ten bis|10bis|סיבוס|cibus|pluxee|uber eats|bolt food|מקדונלדס|mcdonalds|mcdonald|בורגר קינג|burger king|בורגר ראנץ|burger ranch|בורגר|burger|המבורגר|bbb|מוזס|moses|אגאדיר|agadir|גירף|giraffe|ארומה|aroma|קפה קפה|cafe cafe|cafe|coffee|קופיקס|cofix|קופיקס|גרג|greg|לנדוור|landwer|ארקפה|arcaffe|רולדין|roladin|סטארבקס|starbucks|ביגה|בית קפה|קפה|קונדיטוריה|קונדיטוריית|דומינוס|דומינו|dominos|domino|פיצה האט|pizza hut|פיצה|pizza|פיצריה|ספארו|sbarro|kfc|שיפודי התקווה|שיפודי|שיפודיה|שווארמה|פלאפל|חומוס|חומוסיה|שניצליה|סטייק|סטקיה|סושי|sushi|japanika|גפניקה|מסעדה|מסעדת|מסעדות|misada|misadat|restaurant|ביסטרו|bistro|פאב|pub|בירה|קולה|סודה|שתייה|קינוח|גלידה|גלידריה|נקניקיה|נקנקיה|נקניקייה|נקנקייה|הוט דוג|הוטדוג|אנילוס|מנטה ריי|טיפ|משלוח|סינמה סיטי|cinema city|יס פלאנט|yes planet|רב חן|לב סמדר|lev cinema|לב קולנוע|קולנוע|סרט|תיאטרון|הופעה|כרטיסים|לונה פארק|באולינג|בילוי|בילויים|מסיבה|netflix|נטפליקס|spotify|ספוטיפי|ספוטיפיי|disney|דיסני|youtube|יוטיוב|hbo|yes|גולדה|golda|לחמים|lehamim|מקס ברנר|max brenner|ויניליה|vaniglia|אניטה|anita gelato|hummus|falafel|shawarma|הוט סינמה|hot cinema|rav hen|בנדיקט|benedict|ויטרינה|vitrina|כפיצה|cofizz|shipudei hatikva|אייסברג|iceberg|cinema|ice cream|meatbar|מיטבר|dixie|דיקסי|rebar|ריבר|abulafia|אבולעפיה|cafe hillel|קפה הלל|cafe joe|קפה גו|globus max|גלובוס מקס|קולנוע לב|escape room|חדר בריחה|bowling|luna park',
 'פארם':'סופר פארם|סופרפארם|super pharm|superpharm|be pharm|בי פארם|בי דראגסטור|ניו פארם|new pharm|גוד פארם|good pharm|פארם|pharm',
 'דלק וחניה':'פז|paz|פז יילו|paz yellow|yellow|ילו|דלק|delek|סונול|sonol|דור אלון|dor alon|אלונית|alonit|טן|ten|טן דלק|דלק מנטה|תחנת דלק|פנגו|pango|סלופארק|cellopark|אחוזות החוף|איזי פארק|easy park|easypark|סנטרל פארק|centralpark|חניון|חניה|חנייה|parking|ahuzot hahof|gas station|fuel|מנטה|menta|so good|סו גוד|יילו|charging|evcharge|אפקון טעינה|afcon',
@@ -7529,7 +7530,7 @@ const MERCHANTS_BUSINESS={
 'ארנונה':'ארנונה|עיריית|עירית',
 'גז':'סופרגז|אמישראגז|פזגז|סופר גז',
 'ספקים':'ספק|ספקים|שילוח|דואר שליחים|שליחויות|מחסן|לוגיסטיקה|דואר ישראל|dhl|fedex|ups|צ׳יטה|hfd',
-'סחורה':'סחורה|רכישת מלאי|מלאי|aliexpress|alibaba|temu|amazon',
+'סחורה':'סחורה|רכישת מלאי|מלאי|aliexpress|alibaba|temu|amazon|מכונת תספורת|מכונות תספורת|מכונת גילוח|מכונת דירוג|ציוד מספרה|ציוד למספרה|ציוד למספרות|ציוד לספרים|ציוד מקצועי|ציוד לעסק|מוצרים למספרה|מוצרי שיער|barber supply|wahl|babyliss|andis',
 'מע״מ':'מע מ|מעמ',
 'מקדמות מס הכנסה':'מס הכנסה|מקדמות מס',
 'מקדמות ביטוח לאומי':'ביטוח לאומי',
@@ -7675,7 +7676,7 @@ async function _loadCrowdCats(){
 function _voteMerchant(desc,category){
   const merchant=merchantVotable(desc);
   if(!merchant||!_sb||!_cloudUser)return;
-  const row={merchant,business:false,category:category&&category!=='שונות'?category:null,source:'applepay',updated_at:new Date().toISOString()};
+  const row={merchant,business:_activeMode==='business',category:category&&category!=='שונות'?category:null,source:'applepay',updated_at:new Date().toISOString()};
   _sb.from('merchant_votes').upsert(row,{onConflict:'user_id,merchant,business',ignoreDuplicates:!row.category}).then(()=>{},()=>{});
 }
 setTimeout(()=>_loadCrowdCats(),5000);
