@@ -4575,9 +4575,11 @@ function _expStructListHtml(kind){
   return '';
 }
 const _EXP_AUTO_KIND={'החזר הלוואות + חיוב קבוע':'loans','עסקאות בתשלומים':'payments','מנויים ושירותים':'subs','ביטוחים':'insurance'};
-function _expPastStructHtml(kind,amount){
+function _expPastStructHtml(kind,amount,key){
   let items;
-  if(kind==='insurance')items=insurances.filter(i=>!i.closed).map(i=>({name:i.name,amt:parseFloat(i.monthly)||0}));
+  if(kind==='loans')items=loans.filter(l=>!l.closed&&!l.hidden&&!_loanEnded(l,key)).map(l=>({name:l.name,amt:_loanAt(l,key).monthly}));
+  else if(kind==='payments')items=payments.filter(p=>!p.closed&&!p.hidden&&Number(p.total)>0&&_payCalc(p,key).left>0).map(p=>({name:p.name,amt:Number(p.amount)||0}));
+  else if(kind==='insurance')items=insurances.filter(i=>!i.closed).map(i=>({name:i.name,amt:parseFloat(i.monthly)||0}));
   else if(kind==='subs')items=subscriptions.filter(s=>s.active).map(s=>({name:s.name,amt:subME(s)}));
   else return '<div class="budget-tx-empty">הפירוט והעריכה זמינים בחודש הנוכחי</div>';
   const rows=items.map(i=>'<div class="exp-struct-row"><span style="padding:0 4px;font-weight:600;line-height:1.5">'+esc(i.name)+'</span><span class="exp-amt">'+fmt(i.amt)+'</span></div>').join('');
@@ -4640,7 +4642,7 @@ function renderTxCategorized(byCat){
       const amount=_fxFor(cat,vk);
       const key='fx:'+cat;
       const rowHtml=auto
-        ?_expRowHtml({key,cat,amount,auto:true,body:locked?_expPastStructHtml(_EXP_AUTO_KIND[cat],amount):_expStructListHtml(_EXP_AUTO_KIND[cat])})
+        ?_expRowHtml({key,cat,amount,auto:true,body:locked?_expPastStructHtml(_EXP_AUTO_KIND[cat],amount,vk):_expStructListHtml(_EXP_AUTO_KIND[cat])})
         :_expRowHtml({key,cat,amount,planned:true,editable:!locked,
             onEdit:'_expEditManual(\''+attrArg(cat)+'\')',
             onDelete:'_expDeleteManual(\''+attrArg(cat)+'\')',
