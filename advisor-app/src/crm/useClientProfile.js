@@ -12,14 +12,25 @@ export function useClientProfile(advisorId, clientId) {
     if (!advisorId || !clientId) return;
     const requestId = ++requestIdRef.current;
     setLoading(true);
-    const { data, error } = await supabase
+    const { data: base, error } = await supabase
       .from('advisor_clients')
-      .select('id, name, phone, background, created_at, tags, is_vip')
+      .select('id, name, phone, created_at')
       .eq('advisor_id', advisorId)
       .eq('client_id', clientId)
       .maybeSingle();
+    let data = base;
+    let noteError = null;
+    if (base) {
+      const { data: notes, error: nErr } = await supabase
+        .from('advisor_client_notes')
+        .select('background, tags, is_vip')
+        .eq('id', base.id)
+        .maybeSingle();
+      noteError = nErr;
+      data = { ...base, ...notes };
+    }
     if (requestId !== requestIdRef.current) return;
-    if (error) { setError(error); setLoading(false); return; }
+    if (error || noteError) { setError(error || noteError); setLoading(false); return; }
     setError(null);
     setProfile(data);
     setLoading(false);

@@ -38,7 +38,8 @@ async function checkRateLimit(req: Request): Promise<boolean> {
       .eq('user_id', user.id)
       .gte('created_at', dayAgo)
     if ((dayCount ?? 0) >= DAILY_LIMIT_MAX) return false
-    const { error: capErr } = await supabase.from('ai_requests').insert({ user_id: user.id })
+    const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
+    const { error: capErr } = await admin.from('ai_requests').insert({ user_id: user.id })
     if (capErr) return false
     return true
   } catch (err) {
