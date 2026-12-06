@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../supabaseClient.js';
 
-export const LEGAL_VERSION = '2026-10-12';
+export const LEGAL_VERSION = '2026-12-07';
 
 export function useLegalConsent(userId) {
   const [accepted, setAccepted] = useState(null);
