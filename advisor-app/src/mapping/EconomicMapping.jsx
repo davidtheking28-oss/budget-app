@@ -601,7 +601,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
   };
   const labelsMap = data?.category_labels || {};
   const labelFor = cat => labelsMap[cat] || set.labelOf(cat);
-  const reservedNames = [...SAVINGS_KEYS, ...set.variableAdd, ...set.homeKeys, ...set.variable.map(t => t.key)].flatMap(c => [c, labelFor(c)]);
+  const reservedNames = [...SAVINGS_KEYS, ...set.variableAdd, ...set.homeKeys, ...set.variable.map(t => t.key)];
   const renameCategory = (cat, name) => {
     const next = { ...labelsMap };
     if (name && name !== set.labelOf(cat)) next[cat] = name;
