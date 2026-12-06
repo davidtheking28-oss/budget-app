@@ -3233,7 +3233,7 @@ function _migrateCats(cloudSettings){
   changed=_mergeFixedCatInto(['מניות'],'הוראת קבע לחסכון')||changed;
   changed=_migrateInsuranceCats()||changed;
   transactions.forEach(t=>{
-    if(t.fx&&_isSavingCat(t.cat)&&t.type==='expense'){t.type='saving';changed=true;}
+    if(_isSavingCat(t.cat)&&t.type==='expense'){t.type='saving';changed=true;}
     if(t.goalTx&&t.type==='expense'){t.type='saving';changed=true;}
     if(t.type!=='expense'||t.fx)return;
     const n=keepCategory(t.cat)?t.cat:_CAT_MIGRATE[t.cat];
@@ -4039,7 +4039,7 @@ function addTransaction(prefill){
   }
   if(!prefill)_txSaving=true;
   const note=prefill?'':(document.getElementById('txNote')?.value.trim()||'');
-  transactions.unshift({id:Date.now()+Math.random(),type,cat,desc,amount,date,recurring,fixed:isFixed,note});
+  transactions.unshift({id:Date.now()+Math.random(),type:type==='expense'&&_isSavingCat(cat)?'saving':type,cat,desc,amount,date,recurring,fixed:isFixed,note});
   if(!prefill) learnCat(desc, cat, type, amount); // לומד את השיוך והסכום לפעם הבאה
   saveData();
   if(!prefill){
@@ -4609,14 +4609,17 @@ function renderTxCategorized(byCat){
   const past=_viewingPastMonth();
   if(txListFilter!=='variable'){
     const savingEntries=[];
-    (locked?_savingCatsFor(vk).map(id=>_fxRow(id)||{id,savings:true}).filter(r=>_fxFor(r.id,vk)>0):_funds()).forEach(row=>{
-      const cat=row.id,amount=_fxFor(cat,vk),posts=_fundPostsTx(cat);
+    const manualSv=cat=>(byCat[cat]||[]).filter(t=>t.type==='saving'&&!t.fx).reduce((a,t)=>a+(+t.amount||0),0);
+    const svRows=locked?_savingCatsFor(vk).map(id=>_fxRow(id)||{id,savings:true}).filter(r=>_fxFor(r.id,vk)>0):_funds();
+    _savingCatsFor(vk).filter(id=>!svRows.some(r=>r.id===id)&&manualSv(id)>0).forEach(id=>svRows.push(_fxRow(id)||{id,savings:true}));
+    svRows.forEach(row=>{
+      const cat=row.id,manual=manualSv(cat),amount=_fxFor(cat,vk)+manual,posts=_fundPostsTx(cat);
       const key='sv:'+cat;
       const rowHtml=_expRowHtml({key,cat,label:cat,iconCat:'הוראת קבע לחסכון',badge:posts?'':'מהמשכורת',amount,editable:!locked,
         onEdit:'editFund(\''+attrArg(cat)+'\')',
         onDelete:'deleteFund(\''+attrArg(cat)+'\')',
         body:_expTxListHtml(cat,byCat)+(locked?'':'<button type="button" class="exp-add-row" onclick="event.stopPropagation();editFund(\''+attrArg(cat)+'\')">+ עדכן חיסכון או השקעה</button>')});
-      savingEntries.push({amount:posts?amount:0,html:rowHtml});
+      savingEntries.push({amount:(posts?amount-manual:0)+manual,html:rowHtml});
     });
     goals.filter(g=>!(g.fund&&_funds().some(r=>r.id===g.fund))).forEach(g=>{
       const entries=getMonthTx(currentYear,currentMonth).filter(t=>t.goalTx&&t.goalId===g.id&&t.type==='saving');
@@ -8055,6 +8058,7 @@ function renderTxPage(){
   const _useCategorized=!q&&!fromDate&&!toDate;
   if(_useCategorized){
     const byCat={};list.forEach(t=>{(byCat[t.cat]=byCat[t.cat]||[]).push(t);});
+    mTx.filter(t=>t.type==='saving'&&!t.goalTx&&!t.fx&&_isSavingCat(t.cat)).sort(_byNewest).forEach(t=>{(byCat[t.cat]=byCat[t.cat]||[]).push(t);});
     _setTxListHtml(document.getElementById('allTxList'),renderTxCategorized(byCat));
   } else {
     _setTxListHtml(document.getElementById('allTxList'),list.length?groupedTxHtml(list,true,true):_txEmpty);
