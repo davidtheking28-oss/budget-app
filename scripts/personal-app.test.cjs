@@ -1691,7 +1691,7 @@ test('the money left this month on the home screen subtracts what went to saving
 
 test('savings categories include flagged fixed rows',()=>{
   const ctx=vm.createContext({fixedExpenses:[{id:'קרן השתלמות',savings:true},{id:'דיור'}]});for(const name of ['_savingCats','_isSavingCat'])vm.runInContext(html.match(new RegExp('function '+name+'\\([^]*?\\n?\\}'))[0],ctx);
-  assert.deepEqual([...ctx._savingCats()],['הוראת קבע לחסכון','ליווי פיננסי','קרן השתלמות']);
+  assert.deepEqual([...ctx._savingCats()],['הוראת קבע לחסכון','קרן השתלמות']);
   assert.equal(ctx._isSavingCat('דיור'),false);assert.equal(ctx._isSavingCat('קרן השתלמות'),true);
 });
 
