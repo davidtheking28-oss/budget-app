@@ -187,6 +187,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
   const paidFixed = fixed.filter(row => !salaryNames.has(row._before?.name || row.name));
   const totalFixed = sumAmounts(paidFixed);
   const totalSavings = sumAmounts(paidFixed.filter(countsAsSavings));
+  const listedSavings = sumAmounts(paidFixed.filter(isSavingsRow));
   const totalVar = useMemo(() => sumAmounts(variable), [variable]);
   // goal contributions aren't something the advisor enters in this wizard (goal editing
   // lives in the separate יעדים screen) — don't silently deduct them from cash flow here
@@ -860,7 +861,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
             <div className={styles.card}>
               <div className={styles.cardTitleRow}>
                 <span className={styles.cardTitle}>חסכונות והשקעות</span>
-                <span className={styles.cardTotal}>{fmt(totalSavings)}</span>
+                <span className={styles.cardTotal}>{fmt(listedSavings)}</span>
               </div>
               {tableList(fixed, setFixed, 'שם החיסכון', name => fixedActual[name] || 0, true, isSavingsRow, { savings: true })}
             </div>
@@ -870,7 +871,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
             <div className={styles.card}>
               <div className={styles.cardTitleRow}>
                 <span className={styles.cardTitle}>הוצאות חודשיות קבועות</span>
-                <span className={styles.cardTotal}>{fmt(totalFixed - totalSavings)}</span>
+                <span className={styles.cardTotal}>{fmt(totalFixed - listedSavings)}</span>
               </div>
               {tableList(fixed, setFixed, 'שם ההוצאה הקבועה', name => fixedActual[name] || 0, true, r => !isSavingsRow(r))}
             </div>
