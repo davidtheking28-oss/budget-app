@@ -9,6 +9,7 @@ const ICONS = {
 };
 
 const EXIT_MS = 220;
+const ACTION_MS = 7000;
 
 export default function Toaster() {
   const [items, setItems] = useState([]);
@@ -31,11 +32,9 @@ export default function Toaster() {
   useEffect(() => {
     const timers = timersRef.current;
     const unsubscribe = subscribeToast(item => {
+      if (item.clear) { setItems([]); setLeaving(new Set()); return; }
       setItems(prev => (!item.action && prev.some(p => !p.action && p.message === item.message && p.kind === item.kind) ? prev : [...prev, item]));
-      // A toast carrying an action (e.g. "undo") must stay until the user
-      // dismisses it, not disappear on a timer — otherwise the undo window
-      // closes silently while they're still deciding.
-      if (!item.action) setTrackedTimeout(() => dismiss(item.id), 3200);
+      setTrackedTimeout(() => dismiss(item.id), item.action ? ACTION_MS : 3200);
     });
     return () => {
       unsubscribe();

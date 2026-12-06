@@ -1,4 +1,5 @@
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import { clearToasts } from './toast.js';
 import { lazyRetry } from './lazyRetry.js';
 import { useSession } from './auth/useSession.js';
 import Login from './auth/Login.jsx';
@@ -43,6 +44,7 @@ export default function App() {
   const [viewClientId, setViewClientId] = useUrlParam('client', null, legacyClient);
   const [viewTab, setViewTab] = useUrlParam('nav', null, legacyTab);
   const [searchOpen, setSearchOpen] = useState(false);
+  useEffect(() => { clearToasts(); }, [viewClientId, homeView]);
   const [legalAccepted, markLegalAccepted] = useLegalConsent(session?.user?.id);
   const isAdvisor = useIsAdvisor(session?.user?.id);
   const { status: advisorRequestStatus, submit: submitAdvisorRequest } = useAdvisorRequest(!isAdvisor ? session?.user?.id : null);

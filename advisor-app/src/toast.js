@@ -8,6 +8,10 @@ export function toast(message, kind = 'info', action = null) {
   return id;
 }
 
+export function clearToasts() {
+  listeners.forEach(fn => fn({ clear: true }));
+}
+
 export function subscribeToast(fn) {
   listeners.push(fn);
   return () => { listeners = listeners.filter(l => l !== fn); };
