@@ -596,7 +596,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
 
   function tableList(list, setter, placeholder, actualOf, editableActual = false, rowFilter = () => true, newRow = {}, canAdd = true) {
     const isEmptyRow = r => !!r._before?.name && !((data?.loans || []).some(loan => !loan.closed && !loan.hidden && !isLoanEnded(loan, monthKey)) && data?.fixed_expenses?.find(item => item.id === r._before.name)?.linkedSource === 'loans') && r._before.name !== focusCategory && !(parseFloat(r._before.amount) > 0) && !(parseFloat(actualOf(r._before.name.trim(), r._before.amount)) > 0);
-    const emptyOpen = emptyRowsOpen[placeholder] ?? business;
+    const emptyOpen = emptyRowsOpen[placeholder] ?? false;
     const emptyCount = list.filter(r => rowFilter(r) && isEmptyRow(r)).length;
     return (
       <>
