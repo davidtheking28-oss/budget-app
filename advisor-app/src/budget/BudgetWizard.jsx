@@ -70,6 +70,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
   const mode = useContext(BudgetModeContext);
   const business = mode === 'business';
   const isSavingsRow = r => r.name === GUIDANCE_CATEGORY ? business : !!(r.savings || r.name === SAVINGS_CATEGORY);
+  const countsAsSavings = r => r.name !== GUIDANCE_CATEGORY && isSavingsRow(r);
   const baseFixed = fixedBaseFor(mode);
   const wizardRef = useRef(null);
   useEffect(() => {
@@ -128,7 +129,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
   const draftData = useMemo(() => ({
     ...data,
     transactions: renameExpenseCategories(data?.transactions, categoryRenames),
-    fixed_expenses: fixed.map(row => ({ ...(data?.fixed_expenses || []).find(item => item.id === (row._before?.name || row.name)), id: row.name.trim(), ...(isSavingsRow(row) ? { savings: true } : {}) })),
+    fixed_expenses: fixed.map(row => ({ ...(data?.fixed_expenses || []).find(item => item.id === (row._before?.name || row.name)), id: row.name.trim(), ...(countsAsSavings(row) ? { savings: true } : {}) })),
     settings: { ...data?.settings, customFixedCats: (data?.settings?.customFixedCats || []).map(name => categoryRenames[name] || name) }
   }), [data, categoryRenames, fixed]);
 
@@ -185,7 +186,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
   const salaryNames = new Set((data?.fixed_expenses || []).filter(row => row.fromSalary).map(row => row.id));
   const paidFixed = fixed.filter(row => !salaryNames.has(row._before?.name || row.name));
   const totalFixed = sumAmounts(paidFixed);
-  const totalSavings = sumAmounts(paidFixed.filter(isSavingsRow));
+  const totalSavings = sumAmounts(paidFixed.filter(countsAsSavings));
   const totalVar = useMemo(() => sumAmounts(variable), [variable]);
   // goal contributions aren't something the advisor enters in this wizard (goal editing
   // lives in the separate יעדים screen) — don't silently deduct them from cash flow here
@@ -202,7 +203,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
   // "left"/actualFlow already have the savings standing-order subtracted as an ordinary
   // fixed expense — that's "with a savings deposit". Add it back for the "without" figure.
   const plannedSavings = totalSavings;
-  const savingsNames = new Set([SAVINGS_CATEGORY, ...fixed.filter(isSavingsRow).map(row => row.name.trim())]);
+  const savingsNames = new Set([SAVINGS_CATEGORY, ...fixed.filter(countsAsSavings).map(row => row.name.trim())]);
   const actualSavings = monthlyActual.savings + Object.entries(actualEdits).reduce((sum, [name, value]) => savingsNames.has(name) && parseFloat(value) >= (lockedActual.fixed[name] || 0) ? sum + parseFloat(value) - (fixedActual[name] || 0) : sum, 0);
 
   const CT = chartTheme();
@@ -230,7 +231,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
     : flowPeriod === 'avg' && avg
     ? { sub: avg.mappedFixed ? 'קבועות מהמיפוי ומהמחשבונים · יתר התנועות בממוצע בפועל' : `ממוצע חודשי על פני ${avg.months === 1 ? 'חודש אחד' : `${avg.months} חודשים`}`, income: avg.income, expenses: avg.fixed + avg.variable, flow: avg.income - avg.fixed - avg.variable, savings: avg.savings, fixed: avg.fixed, variable: avg.variable }
     : { sub: 'מה קרה בפועל', income: totalIncomeActual, expenses: totalFixedActual + totalVarActual, flow: actualFlow, savings: actualSavings, fixed: totalFixedActual, variable: totalVarActual };
-  const planCategories = [...paidFixed.filter(r => !isSavingsRow(r)), ...variable].map(r => ({ label: r.name, value: parseFloat(r.amount) || 0 }));
+  const planCategories = [...paidFixed.filter(r => !countsAsSavings(r)), ...variable].map(r => ({ label: r.name, value: parseFloat(r.amount) || 0 }));
   const actualCategories = [...Object.entries(fixedActualFinal), ...Object.entries(variableActual)].map(([label, value]) => ({ label, value }));
   const summaryCards = [
     { key: 'plan', title: 'תקציב', sub: 'מה תוקצב לחודש הזה', income: totalIncome, expenses: totalFixed + totalVar, flow: left, flowNoSavings: left + plannedSavings, breakdown: breakdownOf(totalFixed, totalVar, left), categories: planCategories },
@@ -255,7 +256,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
   function addRow(setter, name = '', extra = {}) { autoSaveRequested.current = false; setter(prev => [...prev, { ...trackRow({ name, amount: '', ...extra }), _before: {} }]); }
   function updateRow(setter, i, patch) {
     autoSaveRequested.current = Object.values(patch).some(value => String(value).trim() !== '');
-    setter(prev => prev.map((r, idx) => idx === i ? { ...r, ...(patch.name !== undefined && isSavingsRow(r) ? { savings: true } : {}), ...patch } : r));
+    setter(prev => prev.map((r, idx) => idx === i ? { ...r, ...(patch.name !== undefined && countsAsSavings(r) ? { savings: true } : {}), ...patch } : r));
   }
   function removeRow(setter, i) {
     autoSaveRequested.current = true;
@@ -390,7 +391,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
         changedFixed.forEach(row => {
           const name = row.name.trim(), prior = nextFixed.find(item => item.id === name);
           nextFixed = nextFixed.filter(item => item.id !== name);
-          if (Number(row.amount) > 0 || prior?.savings) nextFixed.push({ ...prior, id: name, amount: Number(row.amount) || 0, ...(isSavingsRow(row) ? { savings: true } : {}) });
+          if (Number(row.amount) > 0 || prior?.savings) nextFixed.push({ ...prior, id: name, amount: Number(row.amount) || 0, ...(countsAsSavings(row) ? { savings: true } : {}) });
         });
         return {
           budgets: nextBudgets,

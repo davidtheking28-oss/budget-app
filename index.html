@@ -3232,7 +3232,7 @@ function _migrateCats(cloudSettings){
   let changed=_mergeFixedCatInto(['משכנתא','שכר דירה'],'דיור');
   changed=_mergeFixedCatInto(['מניות'],'הוראת קבע לחסכון')||changed;
   changed=_migrateInsuranceCats()||changed;
-  const coaching=typeof _activeMode!=='undefined'&&_activeMode==='business'?null:fixedExpenses.find(r=>r.id==='ליווי פיננסי'&&r.savings);
+  const coaching=fixedExpenses.find(r=>r.id==='ליווי פיננסי'&&r.savings);
   if(coaching){delete coaching.savings;delete coaching.fromSalary;delete coaching.kind;changed=true;}
   transactions.forEach(t=>{
     if(_isSavingCat(t.cat)&&t.type==='expense'){t.type='saving';changed=true;}
@@ -3304,7 +3304,7 @@ const FIXED_CATS=['דיור','ועד בית','גז','ארנונה','מים וב�
 const FIXED_CATS_BUSINESS=['משכורת לחשבון הבית','שכירות','ועד בית','חשמל','מים וביוב','ארנונה','גז','עמלות וריביות בנקים','ביטוחים','מנויים ושירותים','הוצאות שנתיות (חלק חודשי)','רואה חשבון','מקדמות ביטוח לאומי','מקדמות מס הכנסה','מע״מ','החזר הלוואות + חיוב קבוע','עסקאות בתשלומים','הוראת קבע לחסכון','ליווי פיננסי'];
 // Fixed cats that are money moved to savings, not actually spent — kept out of
 // every expense total (see _fxUpsert's transaction type and _fxRefreshTotal).
-function _savingCats(){return [...new Set(['הוראת קבע לחסכון',...(typeof _activeMode!=='undefined'&&_activeMode==='business'?['ליווי פיננסי']:[]),...fixedExpenses.filter(r=>r.savings).map(r=>r.id)])];}
+function _savingCats(){return [...new Set(['הוראת קבע לחסכון',...fixedExpenses.filter(r=>r.savings).map(r=>r.id)])];}
 function _isSavingCat(c){return _savingCats().includes(c);}
 function _fundPostsTx(c){
   const row=fixedExpenses.find(r=>r.id===c);

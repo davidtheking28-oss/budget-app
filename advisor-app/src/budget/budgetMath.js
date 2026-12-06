@@ -93,7 +93,7 @@ export const isWizardAdjustment = row => String(row.id).startsWith('adj') && row
 
 export function budgetActuals(data, transactions) {
   const fixedNames = new Set(fixedCatsFor(data));
-  const coachingIsExpense = !data?.businessMode;
+  const coachingIsExpense = true;
   const savingsNames = new Set(['הוראת קבע לחסכון', ...(data?.fixed_expenses || []).filter(row => row.savings).map(row => row.id)]);
   if (coachingIsExpense) savingsNames.delete('ליווי פיננסי');
   const result = { income: 0, fixed: {}, variable: {}, savings: 0, markShift: 0 };
