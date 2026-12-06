@@ -3232,6 +3232,8 @@ function _migrateCats(cloudSettings){
   let changed=_mergeFixedCatInto(['משכנתא','שכר דירה'],'דיור');
   changed=_mergeFixedCatInto(['מניות'],'הוראת קבע לחסכון')||changed;
   changed=_migrateInsuranceCats()||changed;
+  const coaching=typeof _activeMode!=='undefined'&&_activeMode==='business'?null:fixedExpenses.find(r=>r.id==='ליווי פיננסי'&&r.savings);
+  if(coaching){delete coaching.savings;delete coaching.fromSalary;delete coaching.kind;changed=true;}
   transactions.forEach(t=>{
     if(_isSavingCat(t.cat)&&t.type==='expense'){t.type='saving';changed=true;}
     else if(t.cat==='ליווי פיננסי'&&t.type==='saving'&&!t.goalTx&&!_isSavingCat(t.cat)){t.type='expense';changed=true;}
