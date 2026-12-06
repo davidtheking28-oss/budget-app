@@ -13,7 +13,7 @@ const PAGES = {
         'התנאים כתובים בלשון זכר מטעמי נוחות ופונים לכל המגדרים. כותרות הסעיפים נועדו להתמצאות בלבד.'
       ]],
       ['2. הרשמה, חשבון והתחברות', [
-        'באפליקציית התקציב ההתחברות היא בקישור שנשלח לדוא״ל או בחשבון גוגל. במערכת היועץ ההתחברות היא בדוא״ל וסיסמה. השימוש בשירות מחייב חשבון.',
+        'באפליקציית התקציב ההתחברות היא בקוד שנשלח לדוא״ל או בחשבון גוגל. במערכת היועץ ההתחברות היא בדוא״ל וסיסמה. השימוש בשירות מחייב חשבון.',
         'יש למסור פרטים נכונים ולשמור על הגישה לחשבון ולתיבת הדוא״ל. כל פעולה שנעשית מהחשבון נחשבת כפעולה של בעל החשבון. בחשד לשימוש לא מורשה יש לפנות אלינו מיד.',
         'אין להעביר את החשבון לאחר, לפתוח חשבון בשם אדם אחר או להתחזות.'
       ]],
@@ -216,21 +216,25 @@ const PAGES = {
   }
 };
 
+export function LegalPage({ name, onClose }) {
+  const page = PAGES[name];
+  return (
+    <Modal title={page.label} onClose={onClose}>
+      <div className={styles.body}>
+        {page.sections.map(([title, text]) => <section key={title}><h4>{title}</h4>{[].concat(text).map(t => <p key={t}>{t}</p>)}</section>)}
+      </div>
+    </Modal>
+  );
+}
+
 export default function LegalLinks({ onLight }) {
   const [open, setOpen] = useState(null);
-  const page = open ? PAGES[open] : null;
   return (
     <>
       <div className={onLight ? `${styles.links} ${styles.light}` : styles.links}>
         {Object.entries(PAGES).map(([key, p]) => <button key={key} type="button" className={styles.link} onClick={() => setOpen(key)}>{p.label}</button>)}
       </div>
-      {page && (
-        <Modal title={page.label} onClose={() => setOpen(null)}>
-          <div className={styles.body}>
-            {page.sections.map(([title, text]) => <section key={title}><h4>{title}</h4>{[].concat(text).map(t => <p key={t}>{t}</p>)}</section>)}
-          </div>
-        </Modal>
-      )}
+      {open && <LegalPage name={open} onClose={() => setOpen(null)} />}
     </>
   );
 }

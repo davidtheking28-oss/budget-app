@@ -2,8 +2,11 @@ import { useRef, useState } from 'react';
 import { supabase } from '../supabaseClient.js';
 import Button from '../components/Button.jsx';
 import Logo from '../components/Logo.jsx';
-import LegalLinks from '../components/LegalLinks.jsx';
+import LegalLinks, { LegalPage } from '../components/LegalLinks.jsx';
+import { markPendingConsent } from './useLegalConsent.js';
 import styles from './Login.module.css';
+
+const CONSENT_ERROR = 'כדי להמשיך יש לאשר את תנאי השימוש';
 
 export default function Login({ recovery, onRecoveryDone }) {
   const [mode, setMode] = useState(recovery ? 'newPassword' : 'login');
@@ -11,7 +14,23 @@ export default function Login({ recovery, onRecoveryDone }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
+  const [consent, setConsent] = useState(false);
+  const [legalPage, setLegalPage] = useState(null);
+  const consentRef = useRef(null);
   const glowRef = useRef(null);
+
+  function toggleConsent(on) {
+    setConsent(on);
+    markPendingConsent(on);
+    if (on && error === CONSENT_ERROR) setError('');
+  }
+
+  function consentOk() {
+    if (consent) return true;
+    setError(CONSENT_ERROR);
+    consentRef.current?.focus();
+    return false;
+  }
   const reducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function onMouseMove(e) {
@@ -25,6 +44,7 @@ export default function Login({ recovery, onRecoveryDone }) {
     if (sending) return;
     setError('');
     if (!email.trim() || !password) { setError('הזן אימייל וסיסמה'); return; }
+    if (!consentOk()) return;
     setSending(true);
     try {
       const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
@@ -41,6 +61,7 @@ export default function Login({ recovery, onRecoveryDone }) {
     setError('');
     if (!email.trim() || !password) { setError('הזן אימייל וסיסמה'); return; }
     if (password.length < 6) { setError('הסיסמה חייבת להיות באורך 6 תווים לפחות'); return; }
+    if (!consentOk()) return;
     setSending(true);
     let created = false;
     try {
@@ -172,6 +193,17 @@ export default function Login({ recovery, onRecoveryDone }) {
                 onKeyDown={e => e.key === 'Enter' && (mode === 'signup' ? signUp() : signIn())}
               />
             )}
+            {(mode === 'login' || mode === 'signup') && (
+              <>
+                <label className={styles.consent}>
+                  <input ref={consentRef} type="checkbox" checked={consent} onChange={e => toggleConsent(e.target.checked)} />
+                  <span>אני מאשר/ת את <button type="button" className={styles.legalLink} onClick={e => { e.preventDefault(); setLegalPage('terms'); }}>תנאי השימוש</button> ומסכים/ה להם, כולל שמירת סודיות נתוני הלקוחות, ואני בן/בת 18 ומעלה.</span>
+                </label>
+                <div className={styles.consentNote}>
+                  <button type="button" className={styles.legalLink} onClick={() => setLegalPage('privacy')}>מדיניות הפרטיות</button> מסבירה איך נאסף ומעובד מידע אישי בשירות.
+                </div>
+              </>
+            )}
             {mode === 'login' && (
               <Button className={styles.button} onClick={signIn} disabled={sending}>{sending ? 'מתחבר…' : 'התחבר'}</Button>
             )}
@@ -195,6 +227,7 @@ export default function Login({ recovery, onRecoveryDone }) {
         )}
         <LegalLinks onLight />
       </div>
+      {legalPage && <LegalPage name={legalPage} onClose={() => setLegalPage(null)} />}
     </div>
   );
 }
