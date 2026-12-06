@@ -335,12 +335,17 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
     const adjustmentDate = `${monthKeyOf(year, month)}-${year === today.getFullYear() && month === today.getMonth() ? String(today.getDate()).padStart(2, '0') : '01'}`;
     const changedActuals = typedActuals.filter(([cat, v]) => Math.abs((parseFloat(v) || 0) - ((fixedNameSet.has(cat) ? fixedActual[cat] : variableActualBase[cat]) || 0)) >= 0.005);
     const changedCats = new Set(changedActuals.map(([cat]) => cat));
-    const replaced = new Set(monthTx.filter(t => isWizardAdjustment(t) && changedCats.has(t.cat)).map(t => t.id));
-    const keptTx = list => (list || []).filter(t => !replaced.has(t.id));
-    const adjustments = changedActuals
-      .map(([cat, v]) => ({ cat, delta: (parseFloat(v) || 0) - lockedFor(cat) }))
-      .filter(a => a.delta >= 0.005)
-      .map((a, i) => ({ id: 'adj' + Date.now() + '_' + i, type: savingsNames.has(a.cat) ? 'saving' : 'expense', cat: a.cat, desc: 'התאמת ביצוע (אשף תקציב)', amount: Math.round(a.delta * 100) / 100, date: adjustmentDate, recurring: false }));
+    const adjustmentsFor = cur => {
+      const curTx = getMonthTx(renameExpenseCategories(cur.transactions, categoryRenames), year, month);
+      const curLocked = budgetActuals(draftData, curTx.filter(t => !isWizardAdjustment(t)));
+      const curLockedFor = name => (fixedNameSet.has(name) ? curLocked.fixed[name] : curLocked.variable[name]) || 0;
+      const replaced = new Set(curTx.filter(t => isWizardAdjustment(t) && changedCats.has(t.cat)).map(t => t.id));
+      const adjustments = changedActuals
+        .map(([cat, v]) => ({ cat, delta: (parseFloat(v) || 0) - curLockedFor(cat) }))
+        .filter(a => a.delta >= 0.005)
+        .map((a, i) => ({ id: 'adj' + Date.now() + '_' + i, type: savingsNames.has(a.cat) ? 'saving' : 'expense', cat: a.cat, desc: 'התאמת ביצוע (אשף תקציב)', amount: Math.round(a.delta * 100) / 100, date: adjustmentDate, recurring: false }));
+      return { adjustments, replaced, keptTx: list => (list || []).filter(t => !replaced.has(t.id)) };
+    };
 
     retryAutoSave.current = automatic;
     saveInFlight.current = true;
@@ -348,6 +353,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
     setSaving(true);
     setSaveStatus('saving');
     const build = cur => {
+      const { adjustments, replaced, keptTx } = adjustmentsFor(cur);
       if (monthKey !== currentKey) {
         const linked = new Set((data?.fixed_expenses || []).filter(row => row.linkedSource).map(row => row.id));
         const edits = [
