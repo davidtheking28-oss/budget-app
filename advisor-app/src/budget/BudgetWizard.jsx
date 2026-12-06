@@ -672,7 +672,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
                 )}
                 {monthKey !== currentKey && data?.fixed_expenses?.find(item => item.id === (r._before?.name || r.name))?.linkedSource ? <span /> : <DeleteButton title={`מחק · ${r.name || 'שורה'}`} onClick={() => removeRow(setter, i)} />}
                 {belowRecorded && <p className={styles.actualError} id={errorId} role="alert">כבר נרשמו {fmtExact(recorded)}. להקטנת הביצוע יש לערוך או למחוק את העסקאות בתזרים.</p>}
-                {sourceDetails(r) || transactionDetails(r.name.trim())}
+                {sourceDetails(r)}{transactionDetails(r.name.trim())}
               </div>
             );
           })()))}
