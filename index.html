@@ -6243,12 +6243,12 @@ async function _ensureLegalConsent(){
   const uid=_cloudUser.id;
   const {data,error}=await _sb.from('legal_acceptances').select('id').eq('user_id',uid).eq('terms_version',LEGAL_VERSION).eq('privacy_version',LEGAL_VERSION).limit(1);
   if(error)return;
+  let pending='';try{pending=localStorage.getItem('legal_consent_pending')||'';localStorage.removeItem('legal_consent_pending');}catch(e){}
   if(data&&data.length){_legalCheckedFor=uid;_ensureClientAgreement();return;}
-  let pending='';try{pending=localStorage.getItem('legal_consent_pending')||'';}catch(e){}
   const [pv,pt]=pending.split('|');
   if(pv===LEGAL_VERSION&&Date.now()-Number(pt)<86400000){
     const {error:pe}=await _sb.rpc('accept_legal_documents',{p_terms_version:LEGAL_VERSION,p_privacy_version:LEGAL_VERSION,p_age_18:true});
-    if(!pe){try{localStorage.removeItem('legal_consent_pending');}catch(e){}_legalCheckedFor=uid;_ensureClientAgreement();return;}
+    if(!pe){_legalCheckedFor=uid;_ensureClientAgreement();return;}
   }
   const gate=document.createElement('div');
   gate.id='legalGate';

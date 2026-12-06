@@ -30,11 +30,14 @@ export function useLegalConsent(userId) {
     (async () => {
       const { data, error } = await supabase.from('legal_acceptances').select('id').eq('user_id', userId).eq('terms_version', LEGAL_VERSION).eq('privacy_version', LEGAL_VERSION).limit(1);
       if (cancelled) return;
-      if (error || data?.length) { setAccepted(true); return; }
-      if (hasPendingConsent()) {
+      if (error) { setAccepted(true); return; }
+      const pending = hasPendingConsent();
+      markPendingConsent(false);
+      if (data?.length) { setAccepted(true); return; }
+      if (pending) {
         const { error: acceptError } = await supabase.rpc('accept_legal_documents', { p_terms_version: LEGAL_VERSION, p_privacy_version: LEGAL_VERSION, p_age_18: true });
         if (cancelled) return;
-        if (!acceptError) { markPendingConsent(false); setAccepted(true); return; }
+        if (!acceptError) { setAccepted(true); return; }
       }
       setAccepted(false);
     })();
