@@ -1321,12 +1321,31 @@ test('apple pay merchants the dictionary cannot place are categorized by the AI 
 
 test('the AI merchant lookup accepts only known expense categories and survives failures',async()=>{
   let answer={category:'אוכל בחוץ ובילויים'},calls=0,ok=true;
-  const make=()=>functions(['_aiCategorizeMerchant'],{_aiCatCache:new Map(),_sb:{auth:{getSession:async()=>({data:{session:{access_token:'tok'}}})}},SUPA_URL:'https://x.test',SUPA_ANON:'anon',userSettings:{},wizCats:()=>['אוכל בחוץ ובילויים','שונות'],AbortController,setTimeout,clearTimeout,fetch:async()=>{calls++;if(!ok)throw new Error('offline');return {ok:true,json:async()=>answer};}});
+  const make=()=>functions(['_aiCategorizeMerchant'],{_activeMode:'personal',_aiCatCache:new Map(),_sb:{auth:{getSession:async()=>({data:{session:{access_token:'tok'}}})}},SUPA_URL:'https://x.test',SUPA_ANON:'anon',userSettings:{},wizCats:()=>['אוכל בחוץ ובילויים','שונות'],AbortController,setTimeout,clearTimeout,fetch:async()=>{calls++;if(!ok)throw new Error('offline');return {ok:true,json:async()=>answer};}});
   const ctx=make();
   assert.equal(await ctx._aiCategorizeMerchant('A'),'אוכל בחוץ ובילויים');
   assert.equal(await ctx._aiCategorizeMerchant('A'),'אוכל בחוץ ובילויים');assert.equal(calls,1);
   answer={category:'קטגוריה מומצאת'};assert.equal(await ctx._aiCategorizeMerchant('B'),null);
   ok=false;assert.equal(await ctx._aiCategorizeMerchant('C'),null);
+});
+
+test('the AI merchant lookup tells the server about a business account and caches it apart from personal',async()=>{
+  const bodies=[];
+  const ctx=functions(['_aiCategorizeMerchant'],{_activeMode:'business',_aiCatCache:new Map(),_sb:{auth:{getSession:async()=>({data:{session:{access_token:'tok'}}})}},SUPA_URL:'https://x.test',SUPA_ANON:'anon',userSettings:{},wizCats:()=>['סחורה','שונות'],AbortController,setTimeout,clearTimeout,fetch:async(u,o)=>{bodies.push(JSON.parse(o.body));return {ok:true,json:async()=>({category:'סחורה'})};}});
+  assert.equal(await ctx._aiCategorizeMerchant('X'),'סחורה');
+  assert.equal(bodies[0].business,true);
+  assert.ok(ctx._aiCatCache.has('b:X'));
+});
+
+test('an uncategorized import is retried through the AI service and keeps its flag when the AI cannot place it',async()=>{
+  const tx=[{id:1,type:'expense',cat:'שונות',desc:'MYSTERY CAFE',needsCat:true},{id:2,type:'expense',cat:'שונות',desc:'WEIRD SHOP',needsCat:true},{id:3,type:'expense',cat:'שונות',desc:'Apple Pay',needsCat:true}];
+  let saved=0;
+  const ctx=functions(['_retryNeedsCat'],{_aiRetrying:false,_sb:{},_cloudUser:{id:'u'},document:{hidden:false},_localAccountReady:true,navigator:{onLine:true},_activeMode:'personal',transactions:tx,_aiCatCache:new Map(),_canWriteLocalData:()=>true,saveData:()=>{saved++;},refreshAll:()=>{},_aiCategorizeMerchant:async d=>d==='MYSTERY CAFE'?'אוכל בחוץ ובילויים':null});
+  await ctx._retryNeedsCat();
+  assert.equal(tx[0].cat,'אוכל בחוץ ובילויים');assert.equal(tx[0].needsCat,undefined);
+  assert.equal(tx[1].cat,'שונות');assert.equal(tx[1].needsCat,true);
+  assert.equal(tx[2].cat,'שונות');
+  assert.equal(saved,1);
 });
 
 test('a client over the upcoming-meeting limit gets a clear message and keeps the slot list',async()=>{

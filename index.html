@@ -6844,7 +6844,8 @@ async function revokeApplePayHook(){
 let _aiCatCache=new Map();
 try{_aiCatCache=new Map(Object.entries(JSON.parse(localStorage.getItem('budget_ai_cats')||'{}')));}catch(e){}
 async function _aiCategorizeMerchant(desc){
-  if(_aiCatCache.has(desc)){const c=_aiCatCache.get(desc);return wizCats('expense').includes(c)?c:null;}
+  const biz=_activeMode==='business',ckey=(biz?'b:':'')+desc;
+  if(_aiCatCache.has(ckey)){const c=_aiCatCache.get(ckey);return wizCats('expense').includes(c)?c:null;}
   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),8000);
   try{
     const {data:{session}}=await _sb.auth.getSession();
@@ -6852,16 +6853,33 @@ async function _aiCategorizeMerchant(desc){
     const res=await fetch(SUPA_URL+'/functions/v1/parse-expense',{
       method:'POST',signal:ctl.signal,
       headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token,'apikey':SUPA_ANON},
-      body:JSON.stringify({message:desc,customCats:userSettings.customCats||[]})
+      body:JSON.stringify({message:desc,customCats:userSettings.customCats||[],business:biz})
     });
     if(!res.ok)return null;
     const data=await res.json();
     const cat=wizCats('expense').includes(data&&data.category)?data.category:null;
-    _aiCatCache.set(desc,cat);
+    _aiCatCache.set(ckey,cat);
     if(cat&&cat!=='שונות')try{localStorage.setItem('budget_ai_cats',JSON.stringify(Object.fromEntries([..._aiCatCache].filter(([,c])=>c&&c!=='שונות').slice(-300))));}catch(e){}
     return cat;
   }catch(e){return null;}
   finally{clearTimeout(timer);}
+}
+let _aiRetrying=false;
+async function _retryNeedsCat(){
+  if(_aiRetrying||!_sb||!_cloudUser||document.hidden||!_localAccountReady||!navigator.onLine)return;
+  const mode=_activeMode,uid=_cloudUser.id,pre=mode==='business'?'b:':'';
+  const todo=transactions.filter(t=>t.needsCat&&t.cat==='שונות'&&t.type==='expense'&&t.desc&&t.desc!=='Apple Pay'&&!_aiCatCache.has(pre+t.desc)).slice(0,5);
+  if(!todo.length)return;
+  _aiRetrying=true;
+  try{
+    let fixed=0;
+    for(const t of todo){
+      const cat=await _aiCategorizeMerchant(t.desc);
+      if(_activeMode!==mode||_cloudUser?.id!==uid)return;
+      if(cat&&cat!=='שונות'&&t.needsCat&&t.cat==='שונות'){t.cat=cat;delete t.needsCat;fixed++;}
+    }
+    if(fixed&&_canWriteLocalData()){saveData();refreshAll();}
+  }catch(e){}finally{_aiRetrying=false;}
 }
 async function pullIncomingExpenses(){
   if(_applePayPulling||!_sb||!_cloudUser||document.hidden||_activeMode!=='personal'||!_localAccountReady||!navigator.onLine)return;
@@ -6874,7 +6892,7 @@ async function pullIncomingExpenses(){
     const ids=[];let added=0,filled=0,aiCalls=0,flagged=0,reset=false;
     const place=async d=>{
       const known=d==='Apple Pay'?'':categorize(d,'expense');let cat=known;
-      if(!cat&&d!=='Apple Pay'&&(_aiCatCache.has(d)||aiCalls<8)){if(!_aiCatCache.has(d))aiCalls++;cat=await _aiCategorizeMerchant(d);}
+      if(!cat&&d!=='Apple Pay'&&(_aiCatCache.has((_activeMode==='business'?'b:':'')+d)||aiCalls<8)){if(!_aiCatCache.has((_activeMode==='business'?'b:':'')+d))aiCalls++;cat=await _aiCategorizeMerchant(d);}
       return {known,cat:cat||'שונות'};
     };
     for(const row of data){
@@ -6924,7 +6942,7 @@ async function pullIncomingExpenses(){
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){pullIncomingExpenses();_applePayCheckTest();}});
 window.addEventListener('online',()=>pullIncomingExpenses());
 setInterval(()=>pullIncomingExpenses(),60000);
-setTimeout(()=>pullIncomingExpenses(),4000);
+setTimeout(()=>pullIncomingExpenses().then(_retryNeedsCat),4000);
 
 function _avatarImgHtml(){
   const a=userSettings.avatar;
