@@ -232,7 +232,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
   const planCategories = [...paidFixed.filter(r => !isSavingsRow(r)), ...variable].map(r => ({ label: r.name, value: parseFloat(r.amount) || 0 }));
   const actualCategories = [...Object.entries(fixedActualFinal), ...Object.entries(variableActual)].map(([label, value]) => ({ label, value }));
   const summaryCards = [
-    { key: 'plan', title: 'תכנון', sub: 'מה תוכנן לחודש הזה', income: totalIncome, expenses: totalFixed + totalVar, flow: left, flowNoSavings: left + plannedSavings, breakdown: breakdownOf(totalFixed, totalVar, left), categories: planCategories },
+    { key: 'plan', title: 'תקציב', sub: 'מה תוקצב לחודש הזה', income: totalIncome, expenses: totalFixed + totalVar, flow: left, flowNoSavings: left + plannedSavings, breakdown: breakdownOf(totalFixed, totalVar, left), categories: planCategories },
     { key: 'actual', title: flowPeriod === 'avg' ? 'חודש ממוצע' : 'ביצוע', sub: actualCard.sub, income: actualCard.income, expenses: actualCard.expenses, flow: actualCard.flow, flowNoSavings: actualCard.flow + actualCard.savings, breakdown: breakdownOf(actualCard.fixed, actualCard.variable, actualCard.flow), categories: flowPeriod === 'avg' ? (avgSnap ? avgSnap.rows.filter(r => r.kind !== 'income' && !r.savings).map(r => ({ label: r.name, value: r.amount })) : null) : actualCategories }
   ];
   if (flowPeriod === 'year') {
@@ -245,7 +245,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
     summaryCards.forEach(card => {
       const side = totals[card.key];
       const flow = side.income - side.fixed - side.variable;
-      Object.assign(card, { sub: card.key === 'plan' ? 'מה תוכנן בחודשי השנה' : 'מה קרה בפועל השנה', income: side.income, expenses: side.fixed + side.variable, flow, flowNoSavings: flow + side.savings, breakdown: breakdownOf(side.fixed, side.variable, flow), categories: Object.entries(side.categories).map(([label, value]) => ({ label, value })) });
+      Object.assign(card, { sub: card.key === 'plan' ? 'מה תוקצב בחודשי השנה' : 'מה קרה בפועל השנה', income: side.income, expenses: side.fixed + side.variable, flow, flowNoSavings: flow + side.savings, breakdown: breakdownOf(side.fixed, side.variable, flow), categories: Object.entries(side.categories).map(([label, value]) => ({ label, value })) });
     });
   }
   const [years, setYears] = useState(5);
@@ -705,7 +705,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
     const amounts = (r, i) => (
       <>
         <div className={styles.itemAmountBox}>
-          <div className={styles.itemAmountBoxLabel}>{actualOf ? 'תכנון' : 'סכום'}</div>
+          <div className={styles.itemAmountBoxLabel}>{actualOf ? 'תקציב' : 'סכום'}</div>
           <div className={styles.formattedAmount}>
           <input
             className={styles.itemAmountInput}
