@@ -113,7 +113,7 @@ export function linkedFixedBudgetPatch(data, mapping) {
   const fixed = new Map((data?.fixed_expenses || []).map(row => [row.id, row]));
   const budgets = { ...(data?.budgets || {}) };
   const mapped = mapping === undefined ? data?.settings?.mappingFixedExpenses || {} : computeMappingRows(mapping?.transactions || []).expense
-    .filter(row => (data?.businessMode ? BUSINESS_SYNC_KEYS : FIXED_KEYS).includes(row.category))
+    .filter(row => row.fixedCustom || (data?.businessMode ? BUSINESS_SYNC_KEYS : FIXED_KEYS).includes(row.category))
     .reduce((totals, row) => ({ ...totals, [row.category]: (totals[row.category] || 0) + row.amount }), {});
   const sum = (rows, field) => (rows || []).reduce((total, row) => total + (Number(row[field]) || 0), 0);
   const automatic = {

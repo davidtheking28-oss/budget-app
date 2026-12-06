@@ -170,6 +170,26 @@ describe('automatic linked fixed budget', () => {
 });
 
 
+describe('custom fixed expense added in the mapping', () => {
+  const mapping = { transactions: [
+    { id: 1, manual: true, monthly: true, type: 'expense', category: 'חשבונית ירוקה', amount: 145, fixedCustom: true },
+    { id: 2, manual: true, monthly: true, type: 'expense', category: 'חשמל', amount: 200 },
+    { id: 3, manual: true, type: 'expense', category: 'משקאות', amount: 90 }
+  ] };
+  it('reaches the budget under its own name, in both modes, and variable names stay out', () => {
+    for (const businessMode of [true, false]) {
+      const patch = linkedFixedBudgetPatch({ businessMode, budgets: {} }, mapping);
+      expect(patch.budgets).toEqual({ 'חשבונית ירוקה': 145, 'חשמל': 200 });
+      expect(patch.fixed_expenses.find(row => row.id === 'חשבונית ירוקה')).toMatchObject({ amount: 145, linkedSource: 'mapping' });
+    }
+  });
+  it('zeroes the budget row when the mapping row is deleted', () => {
+    const linked = { budgets: {}, ...linkedFixedBudgetPatch({ budgets: {} }, mapping) };
+    const cleared = linkedFixedBudgetPatch(linked, { transactions: [] });
+    expect(cleared.budgets['חשבונית ירוקה']).toBe(0);
+  });
+});
+
 describe('all mapping fixed expenses sync automatically', () => {
   const mapping = { transactions: [
     { id: 1, manual: true, type: 'expense', category: 'חשמל', amount: 420 },

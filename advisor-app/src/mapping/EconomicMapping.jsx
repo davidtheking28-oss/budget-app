@@ -573,13 +573,14 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
   const cashflow = computeCashflowSummary(mathTransactions);
   const mappingRows = computeMappingRows(mathTransactions);
   const savingsRows = mappingRows.expense.filter(r => SAVINGS_KEYS.includes(r.category));
-  const fixedRows = mappingRows.expense.filter(r => set.fixedKeys.includes(r.category));
+  const customFixed = new Set(manualItems.filter(t => t.fixedCustom).map(t => t.category));
+  const fixedRows = mappingRows.expense.filter(r => set.fixedKeys.includes(r.category) || customFixed.has(r.category));
   const homeRows = mappingRows.expense.filter(r => set.homeKeys.includes(r.category));
 
-  const variableRows = mappingRows.expense.filter(r => !SAVINGS_KEYS.includes(r.category) && !set.fixedKeys.includes(r.category) && !set.homeKeys.includes(r.category));
+  const variableRows = mappingRows.expense.filter(r => !SAVINGS_KEYS.includes(r.category) && !set.fixedKeys.includes(r.category) && !customFixed.has(r.category) && !set.homeKeys.includes(r.category));
   const addEntry = (type, extra) => (category, desc, amount) => saveManual([...manualItems, { id: Date.now() + Math.random(), manual: true, type, category, desc, amount, entries: [amount], date: null, source_month: 'manual', ...extra }]);
   const addManual = type => addEntry(type, { monthly: true });
-  const setManualAmount = (id, value) => {
+  const addFixed = (category, desc, amount) => addEntry('expense', { monthly: true, ...(set.fixedKeys.includes(category) ? {} : { fixedCustom: true }) })(category, desc, amount);  const setManualAmount = (id, value) => {
     const amount = parseFloat(value);
     if (amount > 0) saveManual(manualItems.map(t => (t.id === id ? { ...t, amount, entries: [amount] } : t)));
     else if (String(value).trim() === '' || amount === 0) saveManual(manualItems.filter(t => t.id !== id));
@@ -600,6 +601,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
   };
   const labelsMap = data?.category_labels || {};
   const labelFor = cat => labelsMap[cat] || set.labelOf(cat);
+  const reservedNames = [...SAVINGS_KEYS, ...set.variableAdd, ...set.homeKeys, ...set.variable.map(t => t.key)].flatMap(c => [c, labelFor(c)]);
   const renameCategory = (cat, name) => {
     const next = { ...labelsMap };
     if (name && name !== set.labelOf(cat)) next[cat] = name;
@@ -665,7 +667,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
     const cats = Object.keys(avgs).filter(c => avgs[c] > 0).sort((a, b) => avgs[b] - avgs[a]);
     if (!cats.length) return [];
     if (donutView === 'type') {
-      return computeExpenseTypeBreakdown(avgs, set.fixedKeys);
+      return computeExpenseTypeBreakdown(avgs, [...set.fixedKeys, ...customFixed]);
     }
     const top = cats.slice(0, 7).map(c => ({ name: c, value: avgs[c] }));
     const rest = cats.slice(7).reduce((sum, c) => sum + avgs[c], 0);
@@ -782,7 +784,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
       <div className={layout.tables}>
         <MappingTable onRenameRow={business ? undefined : renameManual} onTopUp={topUpManual} onRemoveEntry={removeManualEntry} title="הכנסות" note="סכום חודשי" descLabel={business ? 'מקור הכנסה' : undefined} allowCustom={!business} quarterManual separateRows showTotal={business} rows={mappingRows.income} template={set.income} addLabel="מקור הכנסה" addCats={set.incomeAdd} hidden={hiddenCats} onHide={hideCategory} labelFor={labelFor} onAdd={addManual('income')} onAmount={setManualAmount} onDelete={deleteManual} onDeleteMany={deleteManualMany} />
         <MappingTable onRenameRow={renameManual} onTopUp={topUpManual} onRemoveEntry={removeManualEntry} title="חסכונות והשקעות" rows={savingsRows} template={set.savings} addLabel="שורה" addCats={SAVINGS_KEYS} hidden={hiddenCats} onHide={hideCategory} labelFor={labelFor} onAdd={addManual('expense')} onAmount={setManualAmount} onDelete={deleteManual} onDeleteMany={deleteManualMany} />
-        <MappingTable onRenameRow={renameManual} onTopUp={topUpManual} onRemoveEntry={removeManualEntry} showTotal title="הוצאות חודשיות קבועות" note="מסתנכרנות אוטומטית לתקציב ולחודש ממוצע" details={autoDetails} rows={fixedRows} template={set.fixed} addLabel="הוצאה קבועה" addCats={set.fixedAdd} hidden={hiddenCats} onHide={hideCategory} labelFor={labelFor} onAdd={addManual('expense')} onAmount={setManualAmount} onDelete={deleteManual} onDeleteMany={deleteManualMany} />
+        <MappingTable onRenameRow={renameManual} onTopUp={topUpManual} onRemoveEntry={removeManualEntry} showTotal title="הוצאות חודשיות קבועות" note="מסתנכרנות אוטומטית לתקציב ולחודש ממוצע" details={autoDetails} rows={fixedRows} template={set.fixed} addLabel="הוצאה קבועה" addCats={set.fixedAdd} allowCustom reservedNames={reservedNames} hidden={hiddenCats} onHide={hideCategory} labelFor={labelFor} onAdd={addFixed} onAmount={setManualAmount} onDelete={deleteManual} onDeleteMany={deleteManualMany} />
         <MappingTable showTotal title="הוצאות חודשיות משתנות" note="סכום חודשי. רק מה שנרשם במחשבון המיפוי מחולק ב-3" rows={variableRows} template={set.variable} addLabel="קטגוריה" addCats={set.variableAdd} allowCustom quarterManual hidden={hiddenCats} onHide={hideCategory} labelFor={labelFor} onAdd={addManual('expense')} onAmount={setManualAmount} onDelete={deleteManual} onDeleteMany={deleteManualMany} />
         {business && <MappingTable showTotal title="הוצאות עסק מהחשבון של הבית" rows={homeRows} template={set.home} addLabel="שורה" addCats={set.homeKeys} onTopUp={topUpManual} onRemoveEntry={removeManualEntry} hidden={hiddenCats} onHide={hideCategory} labelFor={labelFor} onAdd={addManual('expense')} onAmount={setManualAmount} onDelete={deleteManual} onDeleteMany={deleteManualMany} />}
         {business && <AccountBalances accounts={data?.accounts || []} onChange={saveAccounts} />}

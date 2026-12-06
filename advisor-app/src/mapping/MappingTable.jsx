@@ -5,7 +5,7 @@ import { toast } from '../toast.js';
 import { labelOf } from './mappingTemplates.js';
 import styles from './MappingTable.module.css';
 
-export default function MappingTable({ title, note, rows, template = [], tag, addLabel, addCats, allowCustom = false, quarterManual = false, separateRows = false, showTotal = false, descLabel, onRenameRow, onTopUp, onRemoveEntry, hidden, onHide, details, labelFor = labelOf, onAdd, onAmount, onDelete, onDeleteMany }) {
+export default function MappingTable({ title, note, rows, template = [], tag, addLabel, addCats, allowCustom = false, reservedNames = [], quarterManual = false, separateRows = false, showTotal = false, descLabel, onRenameRow, onTopUp, onRemoveEntry, hidden, onHide, details, labelFor = labelOf, onAdd, onAmount, onDelete, onDeleteMany }) {
   const [adding, setAdding] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState([]);
@@ -112,6 +112,7 @@ export default function MappingTable({ title, note, rows, template = [], tag, ad
       if (!typed) { setError('כתוב שם לקטגוריה'); return; }
       if (!separateRows && shownNames.includes(norm(typed))) { setError('קטגוריה בשם הזה כבר קיימת'); return; }
       target = addCats.find(c => norm(c) === norm(typed) || norm(labelFor(c)) === norm(typed)) || typed;
+      if (!addCats.includes(target) && reservedNames.some(c => norm(c) === norm(typed))) { setError('השם הזה שייך לקטגוריה אחרת במיפוי'); return; }
     }
     if (!(value > 0)) return;
     onAdd(target, desc.trim(), value);

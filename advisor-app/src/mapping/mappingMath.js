@@ -118,7 +118,7 @@ export function computeMappingRows(allTransactions) {
   }
   for (const t of transactions) {
     if (!t.manual) continue;
-    rows[t.type === 'income' ? 'income' : 'expense'].push({ key: 'm:' + t.id, id: t.id, category: t.category, name: t.name, entries: t.entries, desc: t.desc, amount: manualMonthly(t), raw: Number(t.amount) || 0, manual: true, auto: !!t.auto, monthly: !!t.monthly });
+    rows[t.type === 'income' ? 'income' : 'expense'].push({ key: 'm:' + t.id, id: t.id, category: t.category, name: t.name, entries: t.entries, desc: t.desc, amount: manualMonthly(t), raw: Number(t.amount) || 0, manual: true, auto: !!t.auto, monthly: !!t.monthly, ...(t.fixedCustom ? { fixedCustom: true } : {}) });
   }
   return rows;
 }
