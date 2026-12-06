@@ -891,11 +891,11 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
                       </div>
                     </div>
                     <div className={styles.flowLine}>
-                      <span>בחשבון</span>
+                      <span>מה נכנס לחשבון</span>
                       <span className={c.flow < 0 ? styles.negative : styles.positive}>{fmt(c.flow)}</span>
                     </div>
                     <div className={styles.flowLine}>
-                      <span>בלי חיסכון</span>
+                      <span>מה נכנס לחשבון בלי חיסכון</span>
                       <span className={c.flowNoSavings < 0 ? styles.negative : styles.positive}>{fmt(c.flowNoSavings)}</span>
                     </div>
                   </div>

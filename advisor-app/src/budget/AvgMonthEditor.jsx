@@ -18,7 +18,7 @@ export default function AvgMonthEditor({ snapshot, onChange, onReset }) {
     <div className={styles.card} style={{ marginTop: 16 }}>
       <div className={styles.cardTitleRow}>
         <span className={styles.cardTitle}>החודש הממוצע</span>
-        <span className={styles.cardTotal}>בחשבון <bdi>{fmt(totals.flow)}</bdi></span>
+        <span className={styles.cardTotal}>נכנס לחשבון <bdi>{fmt(totals.flow)}</bdi></span>
       </div>
       <p className={styles.incomeHint}>עותק של התקציב. אפשר לשנות סכומים ולהוריד שורות. התקציב עצמו לא משתנה.</p>
       {GROUPS.map(([kind, title]) => {

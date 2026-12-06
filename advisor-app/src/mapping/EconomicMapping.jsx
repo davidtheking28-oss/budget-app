@@ -732,11 +732,11 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
               </div>
             </div>
             <div className={styles.cashflowRow}>
-              <span className={styles.cashflowRowLabel}>בחשבון</span>
+              <span className={styles.cashflowRowLabel}>מה נכנס לחשבון</span>
               <span className={styles.cashflowRowValue + (cashflow.netInAccount < 0 ? ' ' + styles.cashflowRowValueNeg : '')}>{fmt(cashflow.netInAccount * periodMul)}</span>
             </div>
             <div className={styles.cashflowRow}>
-              <span className={styles.cashflowRowLabel}>בלי חיסכון</span>
+              <span className={styles.cashflowRowLabel}>מה נכנס לחשבון בלי חיסכון</span>
               <span className={styles.cashflowRowValue + (cashflow.netExcludingSavings < 0 ? ' ' + styles.cashflowRowValueNeg : '')}>{fmt(cashflow.netExcludingSavings * periodMul)}</span>
             </div>
             {flowPeriod === 'year' && <p className={styles.actualSub}>אומדן שנתי: הממוצע החודשי מוכפל ב־12.</p>}
