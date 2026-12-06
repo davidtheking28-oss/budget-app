@@ -3296,11 +3296,11 @@ function budgetChipColor(cat){
   const table=document.body.classList.contains('dark')?BUDGET_CHIP_HEX_DARK:BUDGET_CHIP_HEX;
   return table[BUDGET_CHIP_COLOR[cat]||'gray'];
 }
-const FIXED_CATS=['דיור','ועד בית','גז','ארנונה','מים וביוב','חשמל','תרומות בהוראת קבע','חינוך, חוגים וקייטנות','ביטוחים','הוראת קבע לחסכון','ריבית על המינוס','עמלת פעולות בערוץ ישיר','עמלת SMS','דמי כרטיס אשראי','החזר הלוואות + חיוב קבוע','עסקאות בתשלומים','מנויים ושירותים'];
-const FIXED_CATS_BUSINESS=['משכורת לחשבון הבית','שכירות','ועד בית','חשמל','מים וביוב','ארנונה','גז','עמלות וריביות בנקים','ביטוחים','מנויים ושירותים','הוצאות שנתיות (חלק חודשי)','רואה חשבון','מקדמות ביטוח לאומי','מקדמות מס הכנסה','מע״מ','החזר הלוואות + חיוב קבוע','עסקאות בתשלומים','הוראת קבע לחסכון'];
+const FIXED_CATS=['דיור','ועד בית','גז','ארנונה','מים וביוב','חשמל','תרומות בהוראת קבע','חינוך, חוגים וקייטנות','ביטוחים','הוראת קבע לחסכון','ליווי פיננסי','ריבית על המינוס','עמלת פעולות בערוץ ישיר','עמלת SMS','דמי כרטיס אשראי','החזר הלוואות + חיוב קבוע','עסקאות בתשלומים','מנויים ושירותים'];
+const FIXED_CATS_BUSINESS=['משכורת לחשבון הבית','שכירות','ועד בית','חשמל','מים וביוב','ארנונה','גז','עמלות וריביות בנקים','ביטוחים','מנויים ושירותים','הוצאות שנתיות (חלק חודשי)','רואה חשבון','מקדמות ביטוח לאומי','מקדמות מס הכנסה','מע״מ','החזר הלוואות + חיוב קבוע','עסקאות בתשלומים','הוראת קבע לחסכון','ליווי פיננסי'];
 // Fixed cats that are money moved to savings, not actually spent — kept out of
 // every expense total (see _fxUpsert's transaction type and _fxRefreshTotal).
-function _savingCats(){return [...new Set(['הוראת קבע לחסכון',...fixedExpenses.filter(r=>r.savings).map(r=>r.id)])];}
+function _savingCats(){return [...new Set(['הוראת קבע לחסכון','ליווי פיננסי',...fixedExpenses.filter(r=>r.savings).map(r=>r.id)])];}
 function _isSavingCat(c){return _savingCats().includes(c);}
 function _fundPostsTx(c){
   const row=fixedExpenses.find(r=>r.id===c);
