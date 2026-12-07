@@ -323,12 +323,12 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
 
 
 
-    if (Object.hasOwn(actualEdits, '')) { invalid('יש לתת שם לקטגוריה לפני שמירת הביצוע.'); return false; }
+    if (Object.hasOwn(actualEdits, '')) { invalid('יש לתת שם לקטגוריה לפני שמירת הסכומים בפועל.'); return false; }
 
     const typedActuals = Object.entries(actualEdits).filter(([, value]) => String(value).trim() !== '');
     const belowRecorded = typedActuals.find(([name, value]) => (parseFloat(value) || 0) < lockedFor(name));
     if (belowRecorded) {
-      invalid('לא ניתן להקטין ביצוע מתחת לסכום שכבר נרשם. יש לערוך או למחוק את העסקאות בתזרים.');
+      invalid('לא ניתן להקטין את הסכום בפועל מתחת למה שכבר נרשם. יש לערוך או למחוק את העסקאות בתזרים.');
       if (!automatic) wizardRef.current?.querySelector('input[aria-invalid="true"]')?.focus();
       return false;
     }
@@ -540,9 +540,9 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
     if (!count || (income && count === 1)) return null;
     return (
       <details className={styles.transactionDetails} data-budget-transactions>
-        <summary aria-label={'עסקאות הביצוע · ' + (name || 'שורה חדשה')}>עסקאות הביצוע · {count}</summary>
+        <summary aria-label={'העסקאות שנרשמו · ' + (name || 'שורה חדשה')}>העסקאות שנרשמו · {count}</summary>
         <div className={styles.transactionPanel}>
-          <p className={styles.incomeHint}>העסקאות שנרשמו בחודש הנבחר עבור {name}. שינויים בביצוע שטרם נשמרו אינם כלולים.</p>
+          <p className={styles.incomeHint}>העסקאות שנרשמו בחודש הנבחר עבור {name}. שינויים בסכום בפועל שטרם נשמרו אינם כלולים.</p>
           <MonthTransactions data={data} save={save} mode={mode} year={year} month={month} transactionFilter={matches} embedded />
         </div>
       </details>
@@ -680,7 +680,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
                   <div className={styles.tblValue + (over ? ' ' + styles.tblOverText : '')}>{fmt(actual)}</div>
                 )}
                 {monthKey !== currentKey && data?.fixed_expenses?.find(item => item.id === (r._before?.name || r.name))?.linkedSource ? <span /> : <DeleteButton title={`מחק · ${r.name || 'שורה'}`} onClick={() => removeRow(setter, i)} />}
-                {belowRecorded && <p className={styles.actualError} id={errorId} role="alert">כבר נרשמו {fmtExact(recorded)}. להקטנת הביצוע יש לערוך או למחוק את העסקאות בתזרים.</p>}
+                {belowRecorded && <p className={styles.actualError} id={errorId} role="alert">כבר נרשמו {fmtExact(recorded)}. כדי להקטין את הסכום בפועל יש לערוך או למחוק את העסקאות בתזרים.</p>}
                 {sourceDetails(r)}{transactionDetails(r.name.trim())}
               </div>
             );
@@ -854,7 +854,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
                 <div className={styles.incomeTotals}><span>תכנון <bdi>{fmt(totalIncome)}</bdi></span><span>בפועל <bdi>{fmt(totalIncomeActual)}</bdi></span></div>
               </div>
               {rowList(incomes, setIncomes, 'שם מקור ההכנסה', [], (_name, _amount, index) => incomeActual.amounts[index], true)}
-              <p className={styles.incomeHint}>הביצוע מחושב מההכנסות שנרשמו בחודש הנבחר.</p>
+              <p className={styles.incomeHint}>הסכום בפועל מחושב מההכנסות שנרשמו בחודש הנבחר.</p>
               {!business && incomes.some(r => r.name === BUSINESS_SALARY) && <p className={styles.incomeHint}>"{BUSINESS_SALARY}" מתעדכנת אוטומטית מ"משכורת לחשבון הבית" בתקציב העסקי.</p>}
               {incomeActual.unmatched !== 0 && <p className={styles.incomeHint}>הכנסות בפועל ללא שיוך למקורות האלה: <bdi>{fmt(incomeActual.unmatched)}</bdi></p>}
             </div>
