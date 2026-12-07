@@ -4859,7 +4859,7 @@ function renderTxCategorized(byCat){
       fxEntries.push({amount,html:rowHtml});
     });
     fxEntries.sort((a,b)=>b.amount-a.amount);
-    html+=_cfSectionHtml('הוצאות קבועות',fxEntries.reduce((s,e)=>s+e.amount,0),
+    html+=_cfSectionHtml('הוצאות קבועות',fxEntries.reduce((s,e)=>s+Math.round(e.amount),0),
       (fxEntries.map(e=>e.html).join('')||'<div class="budget-tx-empty">אין הוצאות קבועות עדיין — הוסף שכירות, חשבונות או מנויים</div>')
       +(locked?'':'<button type="button" class="exp-add-row" onclick="openFixedCatPicker()"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>הוסף הוצאה קבועה</button>'));
 
@@ -4883,7 +4883,7 @@ function renderTxCategorized(byCat){
       varEntries.push({amount,html:rowHtml});
     });
     varEntries.sort((a,b)=>b.amount-a.amount);
-    html+=_cfSectionHtml('הוצאות משתנות',varEntries.reduce((s,e)=>s+e.amount,0),
+    html+=_cfSectionHtml('הוצאות משתנות',varEntries.reduce((s,e)=>s+Math.round(e.amount),0),
       (varEntries.map(e=>e.html).join('')||'<div class="budget-tx-empty">אין הוצאות משתנות עדיין — הוסף הוצאה באמצעות הפלוס</div>')
       +(locked?'':'<button type="button" class="exp-add-row" onclick="addCustomBudgetCat()"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>הוסף הוצאה משתנה</button>'));
   }
@@ -8261,7 +8261,7 @@ function renderTxPage(){
   if(!hasRange&&_txFlowView==='plan'){
     const f=_sumFigures();
     dispInc=f.planInc;dispExp=f.planExp;dispSav=f.plan.sav;
-  }
+  } else if(!hasRange)dispExp=_sumFigures().actExp;
   const incEl=document.getElementById('txPageIncome');const expEl=document.getElementById('txPageExpense');const rngEl=document.getElementById('txRangeExpense');const flowEl=document.getElementById('txPageFlow');
   if(incEl)incEl.textContent=fmt(dispInc);
   const incLabelEl=document.getElementById('txPageIncomeLabel');
@@ -8487,12 +8487,12 @@ function _sumFigures(y=currentYear,m=currentMonth){
   const expTx=mTx.filter(t=>t.type==='expense');
   const actInc=monthlyIncomeFor(y,m);
   const actSav=sumOf(mTx.filter(t=>t.type==='saving'));
-  const byCat=(list)=>{const o={};list.forEach(t=>{o[t.cat]=(o[t.cat]||0)+(+t.amount||0);});return Object.entries(o).map(([label,value])=>({label,value}));};
+  const byCat=(list)=>{const o={};list.forEach(t=>{o[t.cat]=(o[t.cat]||0)+(+t.amount||0);});return Object.entries(o).map(([label,value])=>({label,value:Math.round(value)}));};
   const actFixedCats=byCat(expTx.filter(t=>isFixed(t))),actVarCats=byCat(expTx.filter(t=>!isFixed(t)));
   const srcInc=_incomeSourcesFor(y,m).reduce((s,x)=>s+(parseFloat(x.amount)||0),0);
   const vk=mk(y,m),savingNames=_savingCatsFor(vk),view=_budgetsFor(vk);
-  const planFixedCats=_fixedCatsFor(vk).filter(c=>!savingNames.includes(c)).map(c=>({label:c,value:_fxFor(c,vk)})).filter(c=>c.value>0);
-  const planVarCats=_varCatsFor(vk).filter(c=>view[c]).map(c=>({label:c,value:view[c]}));
+  const planFixedCats=_fixedCatsFor(vk).filter(c=>!savingNames.includes(c)).map(c=>({label:c,value:Math.round(_fxFor(c,vk))})).filter(c=>c.value>0);
+  const planVarCats=_varCatsFor(vk).filter(c=>view[c]).map(c=>({label:c,value:Math.round(view[c])}));
   const planSav=savingNames.filter(_fundPostsTx).reduce((s,c)=>s+_fxFor(c,vk),0);
   const add=l=>l.reduce((s,c)=>s+c.value,0);
   const planFixed=add(planFixedCats),planVar=add(planVarCats),actFixed=add(actFixedCats),actVar=add(actVarCats);

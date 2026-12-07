@@ -20,8 +20,7 @@ export const INCOME_TEMPLATE = [
 ];
 
 export const SAVINGS_TEMPLATE = [
-  entry(SAVINGS_CATEGORY, 'חיסכון והשקעות'),
-  entry(GUIDANCE_CATEGORY)
+  entry(SAVINGS_CATEGORY, 'חיסכון והשקעות')
 ];
 
 export const FIXED_TEMPLATE = [
@@ -37,7 +36,8 @@ export const FIXED_TEMPLATE = [
   entry('חינוך, חוגים וקייטנות', 'חינוך'),
   entry('ביטוחים'),
   entry('מנויים ושירותים', 'מנויים'),
-  entry(ANNUAL_CATEGORY)
+  entry(ANNUAL_CATEGORY),
+  entry(GUIDANCE_CATEGORY)
 ];
 
 export const VARIABLE_TEMPLATE = [
@@ -65,7 +65,7 @@ export const VARIABLE_TEMPLATE = [
 ];
 
 export const SAVINGS_KEYS = SAVINGS_TEMPLATE.map(t => t.key);
-export const FIXED_KEYS = [...new Set([...FIXED_CATS.filter(c => c !== SAVINGS_CATEGORY), ANNUAL_CATEGORY, 'משכנתא'])];
+export const FIXED_KEYS = [...new Set([...FIXED_CATS.filter(c => c !== SAVINGS_CATEGORY), ANNUAL_CATEGORY, 'משכנתא', GUIDANCE_CATEGORY])];
 
 const LABELS = Object.fromEntries([...INCOME_TEMPLATE, ...SAVINGS_TEMPLATE, ...FIXED_TEMPLATE, ...VARIABLE_TEMPLATE].map(t => [t.key, t.label]));
 
@@ -76,8 +76,7 @@ const LOAN_KEY = 'החזר הלוואות + חיוב קבוע';
 export const BUSINESS_INCOME_TEMPLATE = ['סליקה', 'העברות', 'ביט', 'הפקדות מזומן'].map(key => entry(key));
 
 export const BUSINESS_SAVINGS_TEMPLATE = [
-  entry(SAVINGS_CATEGORY, 'הוראות קבע לחיסכון'),
-  entry(GUIDANCE_CATEGORY)
+  entry(SAVINGS_CATEGORY, 'הוראות קבע לחיסכון')
 ];
 
 export const SIMULATION_KEYS = ['סימולציה 1 לסגירת הלוואות', 'סימולציה 2 לסגירת הלוואות'];
@@ -100,6 +99,7 @@ export const BUSINESS_FIXED_TEMPLATE = [
   entry('מע״מ'),
   entry(LOAN_KEY, 'החזר הלוואות'),
   entry('עסקאות בתשלומים', 'עסקאות תשלומים'),
+  entry(GUIDANCE_CATEGORY),
   ...SIMULATION_KEYS.map(key => entry(key))
 ];
 
