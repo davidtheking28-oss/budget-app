@@ -4853,11 +4853,13 @@ function renderTxCategorized(byCat){
     // Same fix as renderBudget: list every category that has spending this period,
     // not just the ones with a budget defined.
     const _spentCats=Object.keys(byCat).filter(c=>(byCat[c]||[]).some(t=>!t.fx));
-    [...new Set([...Object.keys(_budgetsFor(vk)),..._spentCats])].filter(c=>_varCats.includes(c)).forEach(cat=>{
-      const amount=(byCat[cat]||[]).filter(t=>!t.fx).reduce((s,t)=>s+t.amount,0);
+    const _plan=_budgetsFor(vk),planView=_txFlowView==='plan';
+    [...new Set([...Object.keys(_plan),...(planView?[]:_spentCats)])].filter(c=>_varCats.includes(c)).forEach(cat=>{
+      const spent=(byCat[cat]||[]).filter(t=>!t.fx).reduce((s,t)=>s+t.amount,0);
+      const amount=planView?_plan[cat]:spent;
       const key='var:'+cat;
       const needs=(byCat[cat]||[]).filter(t=>t.needsCat||t.needsAmount).length;
-      const rowHtml=_expRowHtml({key,cat,amount,editable:!locked,badge:needs?needs+' לסיווג':'',
+      const rowHtml=_expRowHtml({key,cat,amount,planAmount:!planView&&_plan[cat]>0?_plan[cat]:null,editable:!locked,badge:needs?needs+' לסיווג':'',
         onEdit:'editBudgetCat(\''+attrArg(cat)+'\')',
         onDelete:'deleteBudget(\''+attrArg(cat)+'\')',
         body:_expTxListHtml(cat,byCat)});
