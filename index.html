@@ -8681,7 +8681,7 @@ function confirmAddToGoal(){
   closeSheet('addToGoalSheet');renderGoals();refreshAll();
 }
 // ── תשלומים ───────────────────────────────────────────────────────
-function _payFmt(n){const sym=_safeSym(typeof userSettings!=='undefined'&&userSettings.currency);return sym+Math.ceil(n||0).toLocaleString('he-IL',{minimumFractionDigits:0,maximumFractionDigits:0});}
+function _payFmt(n){const sym=_safeSym(typeof userSettings!=='undefined'&&userSettings.currency);return sym+Math.round(n||0).toLocaleString('he-IL',{minimumFractionDigits:0,maximumFractionDigits:0});}
 function _monthsElapsed(fromKey,toKey){
   const[fy,fm]=fromKey.split('-').map(Number),[ty,tm]=toKey.split('-').map(Number);
   return (ty-fy)*12+(tm-fm);
