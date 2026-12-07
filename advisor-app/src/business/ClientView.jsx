@@ -193,7 +193,7 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
             <div className={styles.stack}>
               <Heading
                 title={tab === 'budget' ? 'תקציב' : 'מיפוי'}
-                text={tab === 'budget' ? 'חודשי: תכנון בתחילת החודש מול ביצוע בסופו.' : 'מיפוי: התמונה המלאה של ההוצאות וההכנסות, עם מחשבונים לכל קטגוריה משתנה.'}
+                text={tab === 'budget' ? 'חודשי: תכנון בתחילת החודש מול מה שקרה בפועל בסופו.' : 'מיפוי: התמונה המלאה של ההוצאות וההכנסות, עם מחשבונים לכל קטגוריה משתנה.'}
               />
               {view === 'budget' && (
                 <div className={styles.toolbar}>

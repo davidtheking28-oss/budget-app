@@ -721,7 +721,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
         <div className={layout.summaryGrid}>
           <div className={layout.box + ' ' + layout.comparisonPanel}>
             <h3 className={layout.boxTitle}>הכנסות מול הוצאות</h3>
-            <div className={styles.actualChart} role="img" aria-label={`ביצוע: הכנסות ${fmt(cashflow.income * periodMul)}, הוצאות ${fmt(cashflow.expense * periodMul)}`}>
+            <div className={styles.actualChart} role="img" aria-label={`בפועל: הכנסות ${fmt(cashflow.income * periodMul)}, הוצאות ${fmt(cashflow.expense * periodMul)}`}>
               <Bar aria-hidden="true" data={actualChartData} plugins={[barValueLabels]} options={actualChartOptions} />
             </div>
           </div>

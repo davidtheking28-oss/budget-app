@@ -75,7 +75,7 @@ export default function SharedReport({ token }) {
 
       {cats.length > 0 && (
         <>
-          <h2 className={styles.sectionTitle}>תקציב מול ביצוע</h2>
+          <h2 className={styles.sectionTitle}>תקציב מול בפועל</h2>
           <table>
             <thead><tr><th>קטגוריה</th><th>תקציב</th><th>בפועל</th></tr></thead>
             <tbody>

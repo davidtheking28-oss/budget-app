@@ -236,7 +236,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
   const actualCategories = [...Object.entries(fixedActualFinal), ...Object.entries(variableActual)].map(([label, value]) => ({ label, value }));
   const summaryCards = [
     { key: 'plan', title: 'תקציב', sub: 'מה תוקצב לחודש הזה', income: totalIncome, expenses: totalFixed + totalVar, flow: left, flowNoSavings: left + plannedSavings, breakdown: breakdownOf(totalFixed, totalVar, left), categories: planCategories },
-    { key: 'actual', title: flowPeriod === 'avg' ? 'חודש ממוצע' : 'ביצוע', sub: actualCard.sub, income: actualCard.income, expenses: actualCard.expenses, flow: actualCard.flow, flowNoSavings: actualCard.flow + actualCard.savings, breakdown: breakdownOf(actualCard.fixed, actualCard.variable, actualCard.flow), categories: flowPeriod === 'avg' ? (avgSnap ? avgSnap.rows.filter(r => r.kind !== 'income' && !r.savings).map(r => ({ label: r.name, value: r.amount })) : null) : actualCategories }
+    { key: 'actual', title: flowPeriod === 'avg' ? 'חודש ממוצע' : 'בפועל', sub: actualCard.sub, income: actualCard.income, expenses: actualCard.expenses, flow: actualCard.flow, flowNoSavings: actualCard.flow + actualCard.savings, breakdown: breakdownOf(actualCard.fixed, actualCard.variable, actualCard.flow), categories: flowPeriod === 'avg' ? (avgSnap ? avgSnap.rows.filter(r => r.kind !== 'income' && !r.savings).map(r => ({ label: r.name, value: r.amount })) : null) : actualCategories }
   ];
   if (flowPeriod === 'year') {
     const current = {
@@ -613,7 +613,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
           <div className={styles.tblHead}>
             <span>קטגוריה</span>
             <span>תקציב</span>
-            <span>ביצוע</span>
+            <span>בפועל</span>
             <span />
           </div>
           {list.map((r, i) => rowFilter(r) && (pickedEmpty.has(r._key) || !isEmptyRow(r)) && ((() => {
@@ -667,7 +667,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
                     aria-invalid={belowRecorded || undefined}
                     aria-describedby={belowRecorded ? errorId : undefined}
                     min={lockedFor(r.name.trim())}
-                    aria-label={'ביצוע · ' + (r.name || 'שורה חדשה')}
+                    aria-label={'בפועל · ' + (r.name || 'שורה חדשה')}
                     placeholder="0"
                     data-changed={rowActualEdits[r._key] !== undefined && String(rowActualEdits[r._key]) !== String((actualOf(r.name.trim(), r.amount) || ''))}
                     value={rowActualEdits[r._key] ?? (actualOf(r.name.trim(), r.amount) || '')}
@@ -744,7 +744,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
         </div>
         {actualOf && (
           <div className={styles.itemActualBox}>
-            <div className={styles.itemAmountBoxLabel}>ביצוע</div>
+            <div className={styles.itemAmountBoxLabel}>בפועל</div>
             {editableActual ? (
               <input
                 className={styles.itemAmountInput}
@@ -753,14 +753,14 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
                     onWheel={event => event.currentTarget.blur()}
                     onKeyDown={event => { if (event.key === 'ArrowUp' || event.key === 'ArrowDown') event.preventDefault(); }}
                 min={lockedFor(r.name.trim())}
-                aria-label="ביצוע בפועל"
+                aria-label="סכום בפועל"
                 data-changed={rowActualEdits[r._key] !== undefined && String(rowActualEdits[r._key]) !== String((actualOf(r.name.trim(), r.amount) || ''))}
                     value={rowActualEdits[r._key] ?? (actualOf(r.name.trim(), r.amount) || '')}
                 placeholder="0"
                 onChange={e => { autoSaveRequested.current = e.target.value !== ''; setRowActualEdits(prev => ({ ...prev, [r._key]: e.target.value })); }}
               />
             ) : (
-              <output className={styles.itemActualValue} aria-label={'ביצוע הכנסה · ' + (r.name || 'מקור חדש')}>{fmt(actualOf(r.name.trim(), r.amount, i))}</output>
+              <output className={styles.itemActualValue} aria-label={'הכנסה בפועל · ' + (r.name || 'מקור חדש')}>{fmt(actualOf(r.name.trim(), r.amount, i))}</output>
             )}
           </div>
         )}
@@ -851,7 +851,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
             <div className={styles.card}>
               <div className={styles.cardTitleRow}>
                 <span className={styles.cardTitle}>מאיפה מגיע הכסף?</span>
-                <div className={styles.incomeTotals}><span>תכנון <bdi>{fmt(totalIncome)}</bdi></span><span>ביצוע <bdi>{fmt(totalIncomeActual)}</bdi></span></div>
+                <div className={styles.incomeTotals}><span>תכנון <bdi>{fmt(totalIncome)}</bdi></span><span>בפועל <bdi>{fmt(totalIncomeActual)}</bdi></span></div>
               </div>
               {rowList(incomes, setIncomes, 'שם מקור ההכנסה', [], (_name, _amount, index) => incomeActual.amounts[index], true)}
               <p className={styles.incomeHint}>הביצוע מחושב מההכנסות שנרשמו בחודש הנבחר.</p>
