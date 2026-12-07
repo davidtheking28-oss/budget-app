@@ -251,6 +251,19 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
       Object.assign(card, { sub: card.key === 'plan' ? 'מה תוקצב בחודשי השנה' : 'מה קרה בפועל השנה', income: side.income, expenses: side.fixed + side.variable, flow, flowNoSavings: flow + side.savings, breakdown: breakdownOf(side.fixed, side.variable, flow), categories: Object.entries(side.categories).map(([label, value]) => ({ label, value })) });
     });
   }
+  const savingCats = new Set([...savingsNames, ...(data?.transactions || []).filter(t => t.type === 'saving' && t.cat !== 'ליווי פיננסי').map(t => t.cat)]);
+  summaryCards.forEach(card => {
+    const saved = card.flowNoSavings - card.flow;
+    const [fixedItem] = card.breakdown.items.filter(b => b.label === 'הוצאות קבועות');
+    card.savings = saved;
+    card.expenses -= saved;
+    card.categories = card.categories && [...card.categories.filter(c => !savingCats.has(c.label)), { label: 'חיסכון והשקעות', value: saved }];
+    if (saved > 0 && fixedItem) {
+      fixedItem.value -= saved;
+      card.breakdown.items.splice(card.breakdown.items.indexOf(fixedItem) + 1, 0, { label: 'חיסכון והשקעות', value: saved, color: CHART_PALETTE[2] });
+      card.breakdown.items = card.breakdown.items.filter(b => b.value > 0);
+    }
+  });
   const [years, setYears] = useState(5);
   const [breakdownBy, setBreakdownBy] = useState('type');
 
@@ -909,12 +922,16 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
                       </div>
                     </div>
                     <div className={styles.flowLine}>
-                      <span>מה נכנס לחשבון</span>
-                      <span className={c.flow < 0 ? styles.negative : styles.positive}>{fmt(c.flow)}</span>
-                    </div>
-                    <div className={styles.flowLine}>
                       <span>מה נכנס לחשבון בלי חיסכון</span>
                       <span className={c.flowNoSavings < 0 ? styles.negative : styles.positive}>{fmt(c.flowNoSavings)}</span>
+                    </div>
+                    <div className={styles.flowLine}>
+                      <span>חיסכון והשקעות</span>
+                      <span>{fmt(-c.savings)}</span>
+                    </div>
+                    <div className={styles.flowLine}>
+                      <span>מה נכנס לחשבון</span>
+                      <span className={c.flow < 0 ? styles.negative : styles.positive}>{fmt(c.flow)}</span>
                     </div>
                   </div>
                   {c.breakdown.items.length > 0 && (() => {

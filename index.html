@@ -897,6 +897,7 @@
     .sf-seg.sf-fixed{background:var(--blue);}
     .sf-seg.sf-variable{background:var(--purple);}
     .sf-seg.sf-savings{background:var(--green);}
+    .sf-seg.sf-saved,.sf-dot.sf-saved{background:var(--accent);}
     .sf-seg.sf-deficit{background:var(--red);}
     .sf-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
     .sf-dot.sf-fixed{background:var(--blue);}
@@ -2402,6 +2403,7 @@
         <div class="sf-seg sf-savings" id="sfSavings" style="width:0%"></div>
         <div class="sf-seg sf-fixed" id="sfFixed" style="width:0%"></div>
         <div class="sf-seg sf-variable" id="sfVariable" style="width:0%"></div>
+        <div class="sf-seg sf-saved" id="sfSaved" style="width:0%"></div>
       </div>
       <div id="sfDeficit" style="display:none;color:var(--red);font-size:0.75rem;font-weight:700;margin-top:8px">⚠️ ההוצאות החודש גבוהות מההכנסות</div>
       <div id="sfLabels" style="display:grid;grid-template-columns:repeat(4,1fr);margin-top:12px;font-size:0.75rem;gap:8px"></div>
@@ -4568,7 +4570,8 @@ function renderUpcoming(){
 }
 
 
-function renderSpendingFlow(income,fixedExp,varExp){
+function renderSpendingFlow(income,fixedExp,varExp,savExp=0){
+  const savedSeg=document.getElementById('sfSaved');
   const deficit=document.getElementById('sfDeficit');
   if(!deficit)return;
   const savings=document.getElementById('sfSavings');
@@ -4577,28 +4580,31 @@ function renderSpendingFlow(income,fixedExp,varExp){
   const labels=document.getElementById('sfLabels');
   if(!income){
     labels.innerHTML='<span class="sf-empty">אין הכנסות לחודש</span>';
-    fixedSeg.style.width=varSeg.style.width=savings.style.width='0%';
+    fixedSeg.style.width=varSeg.style.width=savings.style.width=savedSeg.style.width='0%';
     deficit.style.display='none';return;
   }
-  const total=fixedExp+varExp;const isDeficit=total>income;
+  const total=fixedExp+varExp+savExp;const isDeficit=total>income;
   const base=isDeficit?total:income;
   if(isDeficit){
     const fp=Math.round(fixedExp/base*100);
-    fixedSeg.style.width=fp+'%';varSeg.style.width=(100-fp)+'%';
+    const vp=savExp?Math.round(varExp/base*100):100-fp;
+    fixedSeg.style.width=fp+'%';varSeg.style.width=vp+'%';savedSeg.style.width=(savExp?Math.max(0,100-fp-vp):0)+'%';
     savings.style.width='0%';savings.style.display='none';deficit.style.display='none';
   } else {
     const fp=Math.round(fixedExp/base*100);const vp=Math.round(varExp/base*100);
-    fixedSeg.style.width=fp+'%';varSeg.style.width=vp+'%';
-    savings.style.width=Math.max(0,100-fp-vp)+'%';
+    const sp=Math.round(savExp/base*100);
+    fixedSeg.style.width=fp+'%';varSeg.style.width=vp+'%';savedSeg.style.width=sp+'%';
+    savings.style.width=Math.max(0,100-fp-vp-sp)+'%';
     savings.style.display='';deficit.style.display='none';
   }
-  const savedAmt=Math.max(0,income-fixedExp-varExp);
-  const deficitAmt=Math.max(0,fixedExp+varExp-income);
+  const savedAmt=Math.max(0,income-total);
+  const deficitAmt=Math.max(0,total-income);
   const fp2=base?Math.round(fixedExp/base*100):0;
   const vp2=base?Math.round(varExp/base*100):0;
   const _sfItem=(dotCls,val,valColor,pctTxt,name)=>'<div style="display:flex;flex-direction:column;gap:2px"><div style="display:flex;align-items:center;gap:5px"><span class="sf-dot '+dotCls+'"></span><span style="color:var(--text3);font-size:0.75rem">'+name+'</span></div><div style="font-weight:700;color:'+(valColor||'var(--text)')+';font-size:0.82rem;direction:ltr;unicode-bidi:isolate;text-align:right">'+val+'</div><div style="color:var(--text3);font-size:0.75rem;direction:ltr;unicode-bidi:isolate;text-align:right">'+pctTxt+'</div></div>';
   const incPct=isDeficit?(base?Math.round(income/base*100):0):100;
-  labels.innerHTML=_sfItem('sf-income',fmt(income),'',incPct+'%','הכנסות')+_sfItem(isDeficit?'sf-deficit':'sf-savings',isDeficit?'−'+fmt(deficitAmt):fmt(savedAmt),isDeficit?'var(--red)':'var(--green)',(base?Math.round((isDeficit?deficitAmt:savedAmt)/base*100):0)+'%',isDeficit?'גירעון':'נחסך')+_sfItem('sf-fixed',fmt(fixedExp),'',fp2+'%','קבועות')+_sfItem('sf-variable',fmt(varExp),'',vp2+'%','משתנות');
+  labels.innerHTML=_sfItem('sf-income',fmt(income),'',incPct+'%','הכנסות')+_sfItem(isDeficit?'sf-deficit':'sf-savings',isDeficit?'−'+fmt(deficitAmt):fmt(savedAmt),isDeficit?'var(--red)':'var(--green)',(base?Math.round((isDeficit?deficitAmt:savedAmt)/base*100):0)+'%',isDeficit?'גירעון':'נשאר')+_sfItem('sf-fixed',fmt(fixedExp),'',fp2+'%','קבועות')+_sfItem('sf-variable',fmt(varExp),'',vp2+'%','משתנות')+(savExp?_sfItem('sf-saved',fmt(savExp),'',Math.round(savExp/base*100)+'%','חיסכון'):'');
+  labels.style.gridTemplateColumns='repeat('+(savExp?3:4)+',1fr)';
 }
 
 function isFixed(t){if(t.fixed!==undefined)return t.fixed;return t.type==='income'||!!t.recurring||getEffectiveFixedCats().includes(t.cat);}
@@ -8081,7 +8087,8 @@ function renderDashboard(){
   const expenses=mTx.filter(t=>t.type==='expense');
   const expense=expenses.reduce((s,t)=>s+t.amount,0);
   const fixedExp=expenses.filter(t=>isFixed(t)).reduce((s,t)=>s+t.amount,0);
-  const balance=income-expense;
+  const saved=mTx.filter(t=>t.type==='saving').reduce((s,t)=>s+t.amount,0);
+  const balance=income-expense-saved;
   const balEl=document.getElementById('totalBalance');
   balEl.classList.toggle('deficit',balance<0);
   balEl.classList.toggle('surplus',balance>0);
@@ -8091,7 +8098,7 @@ function renderDashboard(){
   const emptyHint=document.getElementById('heroEmptyHint');
   if(emptyHint) emptyHint.style.display=(income===0&&expense===0)?'block':'none';
   countUp('fixedExpMetric',fixedExp);
-  renderSpendingFlow(income, fixedExp, Math.max(0, expense - fixedExp));
+  renderSpendingFlow(income, fixedExp, Math.max(0, expense - fixedExp), saved);
   // Add ₪ suffix after animation
   setTimeout(()=>{
     ['totalIncome','totalExpense','fixedExpMetric'].forEach(id=>{
@@ -8107,19 +8114,19 @@ function renderDashboard(){
   const savEl=document.getElementById('heroSavings');
   if(savEl){
     if(income>0){
-      const rate=Math.round(balance/income*100);
+      const rate=Math.round((income-expense)/income*100);
       savEl.textContent='שיעור חיסכון: '+rate+'%';
       savEl.style.color=rate>=10?'#6ee7b7':rate>=0?'#fde68a':'#fca5a5';
       savEl.style.display='block';
     } else savEl.style.display='none';
   }
   const summaryEl=document.getElementById('heroSummary');
-  if(summaryEl){const n0=new Date();if(currentYear===n0.getFullYear()&&currentMonth===n0.getMonth()&&income>0){const rem=income-expense;const dLeft=daysInMonth(currentYear,currentMonth)-n0.getDate();summaryEl.textContent=rem>=0?'נותר '+fmt(rem)+' · עוד '+dLeft+' ימים':'חרגת ב-'+fmt(Math.abs(rem));}else{summaryEl.textContent='';}}
+  if(summaryEl){const n0=new Date();if(currentYear===n0.getFullYear()&&currentMonth===n0.getMonth()&&income>0){const rem=balance;const dLeft=daysInMonth(currentYear,currentMonth)-n0.getDate();summaryEl.textContent=rem>=0?'נותר '+fmt(rem)+' · עוד '+dLeft+' ימים':'במינוס '+fmt(Math.abs(rem));}else{summaryEl.textContent='';}}
   const prevM=currentMonth===0?11:currentMonth-1;const prevY=currentMonth===0?currentYear-1:currentYear;
   const pTx=getMonthTx(prevY,prevM);
   const pIncome=monthlyIncomeFor(prevY,prevM);
   const pExpense=pTx.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);
-  const pBalance=pIncome-pExpense;
+  const pBalance=pIncome-pExpense-pTx.filter(t=>t.type==='saving').reduce((s,t)=>s+t.amount,0);
   setTrend('trendBalance',balance,pBalance,false);
   setTrend('trendIncome',income,pIncome,false);
   setTrend('trendExpense',expense,pExpense,true);
