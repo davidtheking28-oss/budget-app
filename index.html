@@ -2569,7 +2569,7 @@
   </div>
 
   <div id="page-budget" class="page">
-    <div class="app-page-intro"><h1>סיכום</h1><p id="sumIntro">תקציב מול ביצוע לחודש הנבחר</p></div>
+    <div class="app-page-intro"><h1>סיכום</h1><p id="sumIntro">תקציב מול בפועל לחודש הנבחר</p></div>
     <div id="sumTabs"></div>
     <div id="sumCard"></div>
   </div>
@@ -8520,9 +8520,9 @@ function renderBudget(){
   const tabsEl=document.getElementById('sumTabs'),cardEl=document.getElementById('sumCard');
   if(!tabsEl||!cardEl)return;
   const tab=['plan','actual','compare'].includes(_sumTab)?_sumTab:'compare';
-  const names={compare:'תקציב מול ביצוע',plan:'תקציב',actual:'בפועל'};
+  const names={compare:'תקציב מול בפועל',plan:'תקציב',actual:'בפועל'};
   const yearly=_sumPeriod==='year';
-  const introEl=document.getElementById('sumIntro');if(introEl)introEl.textContent=yearly?'תקציב מול ביצוע לשנה הנבחרת':'תקציב מול ביצוע לחודש הנבחר';
+  const introEl=document.getElementById('sumIntro');if(introEl)introEl.textContent=yearly?'תקציב מול בפועל לשנה הנבחרת':'תקציב מול בפועל לחודש הנבחר';
   tabsEl.innerHTML='<div class="sum-period">'+_sumToggleHtml([['month','חודשי'],['year','שנתי']],_sumPeriod,'setSumPeriod')+'</div><div class="task-tabs sum-tabs" role="group" aria-label="תצוגת סיכום">'+Object.keys(names).map(k=>
     '<button type="button" class="task-tab" aria-pressed="'+(k===tab)+'" onclick="setSumTab(\''+k+'\')">'+names[k]+'</button>').join('')+'</div>';
   const now=new Date();
