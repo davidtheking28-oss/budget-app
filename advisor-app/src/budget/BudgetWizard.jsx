@@ -232,16 +232,18 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
     : flowPeriod === 'avg' && avg
     ? { sub: avg.mappedFixed ? 'קבועות מהמיפוי ומהמחשבונים · יתר התנועות בממוצע בפועל' : `ממוצע חודשי על פני ${avg.months === 1 ? 'חודש אחד' : `${avg.months} חודשים`}`, income: avg.income, expenses: avg.fixed + avg.variable, flow: avg.income - avg.fixed - avg.variable, savings: avg.savings, fixed: avg.fixed, variable: avg.variable }
     : { sub: 'מה קרה בפועל', income: totalIncomeActual, expenses: totalFixedActual + totalVarActual, flow: actualFlow, savings: actualSavings, fixed: totalFixedActual, variable: totalVarActual };
+  const planIncome = totalIncome || totalIncomeActual;
+  const planLeft = planIncome - (totalFixed + totalVar);
   const planCategories = [...paidFixed.filter(r => !countsAsSavings(r)), ...variable].map(r => ({ label: r.name, value: parseFloat(r.amount) || 0 }));
   const actualCategories = [...Object.entries(fixedActualFinal), ...Object.entries(variableActual)].map(([label, value]) => ({ label, value }));
   const summaryCards = [
-    { key: 'plan', title: 'תקציב', sub: 'מה תוקצב לחודש הזה', income: totalIncome, expenses: totalFixed + totalVar, flow: left, flowNoSavings: left + plannedSavings, breakdown: breakdownOf(totalFixed, totalVar, left), categories: planCategories },
+    { key: 'plan', title: 'תקציב', sub: 'מה תוקצב לחודש הזה', income: planIncome, expenses: totalFixed + totalVar, flow: planLeft, flowNoSavings: planLeft + plannedSavings, breakdown: breakdownOf(totalFixed, totalVar, planLeft), categories: planCategories },
     { key: 'actual', title: flowPeriod === 'avg' ? 'חודש ממוצע' : 'בפועל', sub: actualCard.sub, income: actualCard.income, expenses: actualCard.expenses, flow: actualCard.flow, flowNoSavings: actualCard.flow + actualCard.savings, breakdown: breakdownOf(actualCard.fixed, actualCard.variable, actualCard.flow), categories: flowPeriod === 'avg' ? (avgSnap ? avgSnap.rows.filter(r => r.kind !== 'income' && !r.savings).map(r => ({ label: r.name, value: r.amount })) : null) : actualCategories }
   ];
   if (flowPeriod === 'year') {
     const current = {
       key: monthKey,
-      plan: { income: totalIncome, fixed: totalFixed, variable: totalVar, savings: plannedSavings, categories: Object.fromEntries(planCategories.map(c => [c.label, c.value])) },
+      plan: { income: planIncome, fixed: totalFixed, variable: totalVar, savings: plannedSavings, categories: Object.fromEntries(planCategories.map(c => [c.label, c.value])) },
       actual: { income: totalIncomeActual, fixed: totalFixedActual, variable: totalVarActual, savings: actualSavings, categories: Object.fromEntries(actualCategories.map(c => [c.label, c.value])) }
     };
     const totals = yearFigures(source || data, year, mode, current);

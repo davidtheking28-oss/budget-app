@@ -3776,7 +3776,11 @@ function undoDelete(){
   if(_undoFn){_undoFn();_undoFn=null;}
 }
 function _byNewest(a,b){return (b.date||'').localeCompare(a.date||'')||(parseFloat(b.id)||0)-(parseFloat(a.id)||0);}
-function getMonthTx(y,m){return transactions.filter(t=>(t.date||'').startsWith(mk(y,m)));}
+function getMonthTx(y,m){
+  const inMonth=transactions.filter(t=>(t.date||'').startsWith(mk(y,m))&&!(t.fx&&!t.amount));
+  const standingIns=inMonth.some(t=>t.fx&&t.type==='expense'&&t.cat==='ביטוחים');
+  return standingIns?inMonth.filter(t=>!(t.type==='expense'&&t.cat==='בריאות'&&/^ביטוח/.test((t.desc||'').trim()))):inMonth;
+}
 
 const MOON = `<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
 const SUN  = `<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>`;
@@ -4796,21 +4800,24 @@ function renderTxCategorized(byCat){
   const vk=mk(currentYear,currentMonth),locked=vk!==_curMonthKey();
   const allFixed=_fixedCatsFor(vk);
   const past=_viewingPastMonth();
+  const planView=_txFlowView==='plan',monthTx=getMonthTx(currentYear,currentMonth);
+  const actualOf=(cat,type)=>monthTx.filter(t=>t.type===type&&t.cat===cat&&!t.goalTx).reduce((a,t)=>a+(+t.amount||0),0);
   if(txListFilter!=='variable'){
     const savingEntries=[];
     const manualSv=cat=>(byCat[cat]||[]).filter(t=>t.type==='saving'&&!t.fx).reduce((a,t)=>a+(+t.amount||0),0);
     const svRows=locked?_savingCatsFor(vk).map(id=>_fxRow(id)||{id,savings:true}).filter(r=>_fxFor(r.id,vk)>0):_funds();
     _savingCatsFor(vk).filter(id=>!svRows.some(r=>r.id===id)&&manualSv(id)>0).forEach(id=>svRows.push(_fxRow(id)||{id,savings:true}));
     svRows.forEach(row=>{
-      const cat=row.id,manual=manualSv(cat),amount=_fxFor(cat,vk)+manual,posts=_fundPostsTx(cat);
+      const cat=row.id,posts=_fundPostsTx(cat),plan=posts?_fxFor(cat,vk):0;
+      const amount=planView?plan:posts?actualOf(cat,'saving'):_fxFor(cat,vk)+manualSv(cat);
       const key='sv:'+cat;
-      const rowHtml=_expRowHtml({key,cat,label:cat,iconCat:'הוראת קבע לחסכון',badge:posts?'':'מהמשכורת',amount,editable:!locked,
+      const rowHtml=_expRowHtml({key,cat,label:cat,iconCat:'הוראת קבע לחסכון',badge:posts?'':'מהמשכורת',amount,planAmount:!planView&&posts&&plan>0?plan:null,editable:!locked,
         onEdit:'editFund(\''+attrArg(cat)+'\')',
         onDelete:'deleteFund(\''+attrArg(cat)+'\')',
         body:_expTxListHtml(cat,byCat)+(locked?'':'<button type="button" class="exp-add-row" onclick="event.stopPropagation();editFund(\''+attrArg(cat)+'\')">+ עדכן חיסכון או השקעה</button>')});
-      savingEntries.push({amount:(posts?amount-manual:0)+manual,html:rowHtml});
+      savingEntries.push({amount:posts||!planView?(posts?amount:manualSv(cat)):0,html:rowHtml});
     });
-    goals.filter(g=>!(g.fund&&_funds().some(r=>r.id===g.fund))).forEach(g=>{
+    if(!planView)goals.filter(g=>!(g.fund&&_funds().some(r=>r.id===g.fund))).forEach(g=>{
       const entries=getMonthTx(currentYear,currentMonth).filter(t=>t.goalTx&&t.goalId===g.id&&t.type==='saving');
       const amount=entries.reduce((a,t)=>a+(+t.amount||0),0),done=_goalSaved(g)>=g.target;
       if(!amount&&(done||past))return;
@@ -4829,13 +4836,13 @@ function renderTxCategorized(byCat){
     const fxEntries=[];
     const savingNames=_savingCatsFor(vk);
     const nonSavingFixed=allFixed.filter(cat=>!savingNames.includes(cat));
-    nonSavingFixed.filter(cat=>locked?_fxFor(cat,vk)>0:FIXED_AUTO[cat]||_fxMonthly(cat)>0).forEach(cat=>{
-      const auto=!!FIXED_AUTO[cat];
-      const amount=_fxFor(cat,vk);
+    nonSavingFixed.filter(cat=>(locked?_fxFor(cat,vk)>0:FIXED_AUTO[cat]||_fxMonthly(cat)>0)||!planView&&actualOf(cat,'expense')>0).forEach(cat=>{
+      const auto=!!FIXED_AUTO[cat],plan=_fxFor(cat,vk);
+      const amount=planView?plan:actualOf(cat,'expense'),planAmount=!planView&&plan>0?plan:null;
       const key='fx:'+cat;
       const rowHtml=auto
-        ?_expRowHtml({key,cat,amount,auto:true,body:locked?_expPastStructHtml(_EXP_AUTO_KIND[cat],amount,vk):_expStructListHtml(_EXP_AUTO_KIND[cat])})
-        :_expRowHtml({key,cat,amount,planned:true,editable:!locked,
+        ?_expRowHtml({key,cat,amount,planAmount,auto:true,body:locked?_expPastStructHtml(_EXP_AUTO_KIND[cat],amount,vk):_expStructListHtml(_EXP_AUTO_KIND[cat])})
+        :_expRowHtml({key,cat,amount,planAmount,planned:planView,editable:!locked,
             onEdit:'_expEditManual(\''+attrArg(cat)+'\')',
             onDelete:'_expDeleteManual(\''+attrArg(cat)+'\')',
             body:_expTxListHtml(cat,byCat)});
@@ -4853,7 +4860,7 @@ function renderTxCategorized(byCat){
     // Same fix as renderBudget: list every category that has spending this period,
     // not just the ones with a budget defined.
     const _spentCats=Object.keys(byCat).filter(c=>(byCat[c]||[]).some(t=>!t.fx));
-    const _plan=_budgetsFor(vk),planView=_txFlowView==='plan';
+    const _plan=_budgetsFor(vk);
     [...new Set([...Object.keys(_plan),...(planView?[]:_spentCats)])].filter(c=>_varCats.includes(c)).forEach(cat=>{
       const spent=(byCat[cat]||[]).filter(t=>!t.fx).reduce((s,t)=>s+t.amount,0);
       const amount=planView?_plan[cat]:spent;
@@ -4892,9 +4899,10 @@ function _expIncomeSectionHtml(){
         +(future||!src.name?'':'<button type="button" class="exp-add-row" onclick="_addIncomeEntry('+i+')">+ הוסף הכנסה · '+esc(src.name)+'</button>');
     return _expRowHtml({key:'inc:'+i,cat:src.name||'הכנסה',iconCat:'שכר',amount:planView?amount:got,planAmount:!planView&&amount>0?amount:null,editable:!past,onEdit:'_expEditIncome('+i+')',onDelete:'_expDeleteIncome('+i+')',body});
   }).join('');
-  if(!planView){
+  const fallback=planView&&!total;
+  if(!planView||fallback){
     const others=new Map();
-    incomeTx.filter(t=>!names.has(key(t.desc))).forEach(t=>{const k=key(t.desc);if(!others.has(k))others.set(k,[]);others.get(k).push(t);});
+    incomeTx.filter(t=>fallback||!names.has(key(t.desc))).forEach(t=>{const k=key(t.desc);if(!others.has(k))others.set(k,[]);others.get(k).push(t);});
     others.forEach((entries,k)=>{
       const sum=entries.reduce((s,t)=>s+(+t.amount||0),0);
       total+=sum;
@@ -7521,7 +7529,8 @@ function saveEditTx(){
   tx.amount    = amount;
   tx.date      = date;
   tx.cat       = cat;
-  tx.recurring = !!(document.getElementById('editTxRecurring')?.checked);
+  if(tx.type==='expense'||tx.type==='saving')tx.type=_isSavingCat(cat)?'saving':'expense';
+  tx.recurring =!!(document.getElementById('editTxRecurring')?.checked);
   tx.fixed     = !!(document.getElementById('editTxFixed')?.checked);
   tx.note      = document.getElementById('editTxNote')?.value.trim()||'';
   learnCat(desc, cat, tx.type, amount); // עדכון ידני = הלמידה הכי חזקה
@@ -8489,9 +8498,11 @@ function _sumAddSide(a,b){return {...a,inc:a.inc+b.inc,fixed:a.fixed+b.fixed,var
 function _sumFiguresYear(y,upTo){
   const first=transactions.reduce((a,t)=>t.date&&t.date<a?t.date:a,'9999');
   const from=first.startsWith(String(y))?+first.slice(5,7)-1:first<String(y)?0:upTo;
+  const planStart=transactions.filter(t=>t.fx&&t.date).map(t=>t.date.slice(0,7)).sort()[0]||'0000-00';
   let acc=null;
   for(let m=from;m<=upTo;m++){
     const f=_sumFigures(y,m);
+    if(y+"-"+String(m+1).padStart(2,"0")<planStart){f.planInc=0;f.planExp=0;f.plan={...f.plan,inc:0,fixed:0,vari:0,sav:0,fixedCats:[],varCats:[]};}
     acc=acc?{planInc:acc.planInc+f.planInc,planExp:acc.planExp+f.planExp,actInc:acc.actInc+f.actInc,actExp:acc.actExp+f.actExp,plan:_sumAddSide(acc.plan,f.plan),actual:_sumAddSide(acc.actual,f.actual)}:f;
   }
   return acc;
@@ -8608,6 +8619,7 @@ function moveTxToCat(cat){
   if(t.srcId&&(t.needsCat||t.cat!==cat))_voteMerchant(t.desc,cat);
   delete t.needsCat;
   t.cat=cat;
+  if(t.type==='expense'||t.type==='saving')t.type=_isSavingCat(cat)?'saving':'expense';
   learnCat(t.desc,cat,t.type);
   saveData();
   closeSheet('moveCatSheet');
@@ -8922,7 +8934,7 @@ function removeCustomFixedCat(cat){
 }
 function _fxRow(cat){return fixedExpenses.find(f=>f.id===cat);}
 function _fxRaw(cat){const r=_fxRow(cat);return r&&r.amount?r.amount:'';}
-function _fxMonthly(cat){const row=_fxRow(cat);return row?.linkedSource&&(row.linkedSource==='mapping'||!FIXED_AUTO[cat])?(parseFloat(row.amount)||0):FIXED_AUTO[cat]?FIXED_AUTO[cat]():(parseFloat(row?.amount)||0);}
+function _fxMonthly(cat){const row=_fxRow(cat);return row?.linkedSource&&(row.linkedSource==='mapping'||!FIXED_AUTO[cat])?(parseFloat(row.amount)||0):FIXED_AUTO[cat]?(FIXED_AUTO[cat]()||parseFloat(row?.amount)||0):(parseFloat(row?.amount)||0);}
 function _fundStats(row,now=new Date()){
   const opening=+row.opening||0;
   const upTo=end=>{
@@ -9120,7 +9132,7 @@ function _fillMissedMonths(){
     const add=tx=>{if(!_syncMeta.del.tx[tx.id]&&!transactions.some(t=>t.id===tx.id)){transactions.unshift(tx);changed=true;}};
     getEffectiveFixedCats().forEach(cat=>{
       if(_syncMeta.del.tx[_fxTxId(m,cat)])return;
-      if(_fxRow(cat)?.linkedSource&&inMonth(m).some(t=>!t.fx&&t.cat===cat))return;
+      if((!FIXED_AUTO[cat]||_fxRow(cat)?.linkedSource)&&inMonth(m).some(t=>!t.fx&&(t.type==='expense'||t.type==='saving')&&t.cat===cat&&t.desc!=='התאמת ביצוע (אשף תקציב)'))return;
       const amount=_fundPostsTx(cat)?_planSource(cat,m)??_planFor('fixed',cat,m,_fxMonthly(cat)):0;
       if(amount>0)changed=_fxUpsert(m,cat,amount,false)||changed;
     });
@@ -9146,8 +9158,16 @@ function _fxApply(){
   getEffectiveFixedCats().forEach(cat=>{
     if(_syncMeta.del.tx[_fxTxId(mkey,cat)])return;
     const linked=!!_fxRow(cat)?.linkedSource;
-    const recorded=linked&&transactions.some(t=>!t.fx&&(t.type==='expense'||t.type==='saving')&&t.cat===cat&&(t.date||'').startsWith(mkey)&&t.desc!=='התאמת ביצוע (אשף תקציב)');
-    changed=_fxUpsert(mkey,cat,recorded||!_fundPostsTx(cat)?0:_fxMonthly(cat),!!FIXED_AUTO[cat]||linked)||changed;
+    const manual=transactions.filter(t=>!t.fx&&(t.type==='expense'||t.type==='saving')&&t.cat===cat&&(t.date||'').startsWith(mkey)&&t.desc!=='התאמת ביצוע (אשף תקציב)');
+    const auto=transactions.find(t=>String(t.id)===_fxTxId(mkey,cat));
+    const plan=_fundPostsTx(cat)?_fxMonthly(cat):0;
+    if(manual.length){
+      const left=FIXED_AUTO[cat]&&!linked?Math.max(0,plan-manual.reduce((s,t)=>s+(+t.amount||0),0)):0;
+      if(auto){if(auto.amount!==left){auto.amount=left;changed=true;}}
+      else if(left>0)changed=_fxUpsert(mkey,cat,left,true)||changed;
+      return;
+    }
+    changed=_fxUpsert(mkey,cat,plan,!!FIXED_AUTO[cat]||linked||auto?.amount===0)||changed;
   });
   return changed;
 }

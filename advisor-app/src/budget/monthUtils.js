@@ -36,7 +36,7 @@ const isLegacyInsurance = t => t.type === 'expense' && t.cat === 'בריאות' 
 export function getMonthTx(transactions, y, m) {
   const prefix = mk(y, m);
   const inMonth = (transactions || []).filter(t => t.date && t.date.startsWith(prefix));
-  const hasStandingInsurance = inMonth.some(t => t.fx && t.type === 'expense' && t.cat === 'ביטוחים');
+  const hasStandingInsurance = inMonth.some(t => t.fx && t.type === 'expense' && t.cat === 'ביטוחים' && parseFloat(t.amount) > 0);
   return inMonth
     .filter(t => !(hasStandingInsurance && isLegacyInsurance(t)))
     .map(t => (isLegacyInsurance(t) ? { ...t, cat: 'ביטוחים' } : t));
