@@ -10,7 +10,7 @@ import Logo from '../components/Logo.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import Button from '../components/Button.jsx';
 import Skeleton from '../components/Skeleton.jsx';
-import { MONTH_NAMES } from './monthUtils.js';
+import { MONTH_NAMES, getMonthTx } from './monthUtils.js';
 import styles from './Report.module.css';
 import { fmt } from '../format.js';
 
@@ -46,6 +46,8 @@ export default function SharedReport({ token }) {
   const summary = monthSummary(data, year, month);
   const insights = computeInsights(data, year, month);
   const budgets = planView(data, year, month).budgets || {};
+  const saved = getMonthTx(data?.transactions, year, month).filter(t => t.type === 'saving' && t.cat !== 'ליווי פיננסי').reduce((s, t) => s + (parseFloat(t.amount) || 0), 0);
+  const flow = summary.net - saved;
   const cats = Object.keys(budgets).filter(c => budgets[c]).sort();
 
   return (
@@ -70,7 +72,8 @@ export default function SharedReport({ token }) {
       <div className={styles.statsRow}>
         <div className={styles.stat}><div className={styles.statLabel}>הכנסות</div><div className={styles.statValue + ' ' + styles.income}>{fmt(summary.income)}</div></div>
         <div className={styles.stat}><div className={styles.statLabel}>הוצאות</div><div className={styles.statValue + ' ' + styles.expense}>{fmt(summary.expense)}</div></div>
-        <div className={styles.stat}><div className={styles.statLabel}>מאזן</div><div className={styles.statValue + ' ' + (summary.net < 0 ? styles.expense : styles.net)}>{fmt(summary.net)}</div></div>
+        {saved > 0 && <div className={styles.stat}><div className={styles.statLabel}>חיסכון והשקעות</div><div className={styles.statValue}>{fmt(saved)}</div></div>}
+        <div className={styles.stat}><div className={styles.statLabel}>מה נכנס לחשבון</div><div className={styles.statValue + ' ' + (flow < 0 ? styles.expense : styles.net)}>{fmt(flow)}</div></div>
       </div>
 
       {cats.length > 0 && (

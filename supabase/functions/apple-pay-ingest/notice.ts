@@ -3,7 +3,7 @@ export function expenseNotice(merchant: string, amount: number | null) {
   if (amount == null) return { title: 'שילמת ב-Apple Pay 💳', body: `${who} · הסכום לא הגיע מהארנק. לחץ כדי להשלים`, url: './' }
   return {
     title: 'נרשמה הוצאה 💳',
-    body: `${who} · ₪${Math.ceil(Math.round(amount * 100) / 100).toLocaleString('he-IL')}`,
+    body: `${who} · ₪${Math.round(amount).toLocaleString('he-IL')}`,
     url: './',
   }
 }

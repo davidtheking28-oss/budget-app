@@ -22,8 +22,9 @@ describe('advisor notices for client activity', () => {
     expect(a.key).not.toBe(b.key);
     expect(a.url).toBe('/budget-app/advisor/?view=client-view&client=c1&nav=documents');
   });
-  it('tells the user about a recorded payment, rounded up', () => {
-    expect(expenseNotice('Market In The City', 8.1)).toEqual({ title: 'נרשמה הוצאה 💳', body: 'Market In The City · ₪9', url: './' });
+  it('tells the user about a recorded payment, rounded to the nearest shekel', () => {
+    expect(expenseNotice('Market In The City', 8.1)).toEqual({ title: 'נרשמה הוצאה 💳', body: 'Market In The City · ₪8', url: './' });
+    expect(expenseNotice('Market In The City', 8.6).body).toBe('Market In The City · ₪9');
     expect(expenseNotice(' ', 12).body).toBe('Apple Pay · ₪12');
   });
   it('decodes the push key', () => {
