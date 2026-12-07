@@ -8481,8 +8481,8 @@ function _sumDetailHtml(tab,f){
   const {flow,flowNoSav}=_sumFlowOf(d);
   const lineHtml=(label,v)=>'<div class="sum-line"><span>'+label+'</span><span class="sum-fig '+(v<0?'neg':'pos')+'"><bdi dir="ltr">'+(v<0?'-':'')+fmt(Math.abs(v))+'</bdi></span></div>';
   const flowRows=tab==='compare'
-    ?lineHtml('בחשבון · תקציב',_sumFlowOf(f.plan).flow)+lineHtml('בחשבון · ביצוע',_sumFlowOf(f.actual).flow)+lineHtml('בלי חיסכון · תקציב',_sumFlowOf(f.plan).flowNoSav)+lineHtml('בלי חיסכון · ביצוע',_sumFlowOf(f.actual).flowNoSav)
-    :lineHtml('בחשבון',flow)+lineHtml('בלי חיסכון',flowNoSav);
+    ?lineHtml('מה נכנס לחשבון · תקציב',_sumFlowOf(f.plan).flow)+lineHtml('מה נכנס לחשבון · ביצוע',_sumFlowOf(f.actual).flow)+lineHtml('מה נכנס לחשבון בלי חיסכון · תקציב',_sumFlowOf(f.plan).flowNoSav)+lineHtml('מה נכנס לחשבון בלי חיסכון · ביצוע',_sumFlowOf(f.actual).flowNoSav)
+    :lineHtml('מה נכנס לחשבון',flow)+lineHtml('מה נכנס לחשבון בלי חיסכון',flowNoSav);
   const b=tab==='compare'?f.actual:d;
   const bFlow=_sumFlowOf(b).flow;
   const free=Math.max(0,bFlow);
