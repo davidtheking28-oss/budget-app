@@ -8498,7 +8498,7 @@ function _sumDetailHtml(tab,f){
     items=[{label:'הוצאות קבועות',value:b.fixed,color:SUM_PALETTE[0]},{label:b.varLabel,value:b.vari,color:SUM_PALETTE[1]},{label:'חיסכון והשקעות',value:b.sav,color:SUM_PALETTE[2]},{label:'נותר פנוי',value:free,color:SUM_PALETTE[5]}].filter(x=>x.value>0);
   }
   const total=items.reduce((s,x)=>s+x.value,0)||1;
-  const breakdown=items.length?'<div class="sum-box"><div class="sum-box-head"><span class="sum-box-title">לאן הולך הכסף'+(tab==='compare'?' · ביצוע':'')+'</span>'+_sumToggleHtml([['type','לפי סוג'],['category','לפי קטגוריה']],_sumBy,'setSumBy')+'</div>'
+  const breakdown=items.length?'<div class="sum-box"><div class="sum-box-head"><span class="sum-box-title">לאן הולך הכסף'+(tab==='compare'?' · בפועל':'')+'</span>'+_sumToggleHtml([['type','לפי סוג'],['category','לפי קטגוריה']],_sumBy,'setSumBy')+'</div>'
     +'<div class="sum-stack" aria-hidden="true">'+items.map(x=>'<span style="width:'+(x.value/total*100)+'%;background:'+x.color+'" title="'+esc(x.label)+'"></span>').join('')+'</div>'
     +'<div class="sum-legend-list">'+items.map(x=>'<div class="sum-lrow"><i class="sum-ldot" style="background:'+x.color+'"></i><span class="sum-llabel">'+esc(x.label)+'</span><bdi dir="ltr" class="sum-lval">'+fmt(x.value)+'</bdi><span class="sum-pct">'+Math.round(x.value/total*100)+'%</span></div>').join('')+'</div></div>':'';
   return '<div class="sum-box"><div class="sum-box-head"><span class="sum-box-title">תזרים</span>'+'</div>'+flowRows+'</div>'+breakdown;
@@ -8514,13 +8514,13 @@ function _sumChartHtml(groups,max){
     '<div class="sum-col"><div class="sum-bar '+b.cls+'" style="height:'+Math.max(b.val/max*100,b.val>0?2:0)+'%"><span class="sum-bv">'+fmt(b.val)+'</span></div></div>'
   ).join('')+'</div>').join('');
   const labels=groups.map(g=>'<div class="sum-xl-item">'+esc(g.label)+'</div>').join('');
-  return '<div class="sum-chart" role="img" aria-label="'+esc(groups.map(g=>g.label+': '+g.bars.map(b=>(g.bars.length>1?(b.cls.includes('plan')?'תקציב ':'ביצוע '):'')+fmt(b.val)).join(', ')).join('; '))+'"><div class="sum-plot" aria-hidden="true">'+grid+'<div class="sum-cols">'+cols+'</div></div><div class="sum-xl">'+labels+'</div></div>';
+  return '<div class="sum-chart" role="img" aria-label="'+esc(groups.map(g=>g.label+': '+g.bars.map(b=>(g.bars.length>1?(b.cls.includes('plan')?'תקציב ':'בפועל '):'')+fmt(b.val)).join(', ')).join('; '))+'"><div class="sum-plot" aria-hidden="true">'+grid+'<div class="sum-cols">'+cols+'</div></div><div class="sum-xl">'+labels+'</div></div>';
 }
 function renderBudget(){
   const tabsEl=document.getElementById('sumTabs'),cardEl=document.getElementById('sumCard');
   if(!tabsEl||!cardEl)return;
   const tab=['plan','actual','compare'].includes(_sumTab)?_sumTab:'compare';
-  const names={compare:'תקציב מול ביצוע',plan:'תקציב',actual:'ביצוע'};
+  const names={compare:'תקציב מול ביצוע',plan:'תקציב',actual:'בפועל'};
   const yearly=_sumPeriod==='year';
   const introEl=document.getElementById('sumIntro');if(introEl)introEl.textContent=yearly?'תקציב מול ביצוע לשנה הנבחרת':'תקציב מול ביצוע לחודש הנבחר';
   tabsEl.innerHTML='<div class="sum-period">'+_sumToggleHtml([['month','חודשי'],['year','שנתי']],_sumPeriod,'setSumPeriod')+'</div><div class="task-tabs sum-tabs" role="group" aria-label="תצוגת סיכום">'+Object.keys(names).map(k=>
