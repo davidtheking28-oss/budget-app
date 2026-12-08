@@ -6641,7 +6641,11 @@ async function _pollAdvisorItems(){
   if(onPage){renderTasksPage();_markAdvisorItemsSeen();}else _updateTasksBadge();
 }
 setInterval(()=>{if(!document.hidden)_pollAdvisorItems();},15000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)_pollAdvisorItems();});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)return;
+  if(_advisorLink?.requested_by_client&&!document.getElementById('docsLock'))_loadAdvisorLink();
+  else _pollAdvisorItems();
+});
 window.addEventListener('online',_pollAdvisorItems);
 window.addEventListener('focus',_pollAdvisorItems);
 function _heDateTime(iso){
