@@ -54,6 +54,8 @@ let rowSequence = 0;
 
 function trackRow(row) { return { ...row, _key: row._key ?? ++rowSequence, _before: { name: row.name, amount: row.amount, day: row.day } }; }
 
+const sumRounded = values => values.reduce((s, v) => s + Math.round(parseFloat(v) || 0), 0);
+
 function sumAmounts(list) {
   return list.reduce((s, x) => s + (parseFloat(x.amount) || 0), 0);
 }
@@ -185,9 +187,9 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
   const totalIncome = useMemo(() => sumAmounts(incomes), [incomes]);
   const salaryNames = new Set((data?.fixed_expenses || []).filter(row => row.fromSalary).map(row => row.id));
   const paidFixed = fixed.filter(row => !salaryNames.has(row._before?.name || row.name));
-  const totalFixed = sumAmounts(paidFixed);
+  const totalFixed = sumRounded(paidFixed.map(r => r.amount));
   const totalSavings = sumAmounts(paidFixed.filter(countsAsSavings));
-  const totalVar = useMemo(() => sumAmounts(variable), [variable]);
+  const totalVar = useMemo(() => sumRounded(variable.map(r => r.amount)), [variable]);
   // goal contributions aren't something the advisor enters in this wizard (goal editing
   // lives in the separate יעדים screen) — don't silently deduct them from cash flow here
   const left = totalIncome - (totalFixed + totalVar);
@@ -196,8 +198,8 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
     () => monthTx.filter(t => t.type === 'income').reduce((s, t) => s + (parseFloat(t.amount) || 0), 0),
     [monthTx]
   );
-  const totalFixedActual = useMemo(() => Object.values(fixedActualFinal).reduce((s, v) => s + v, 0), [fixedActualFinal]) + monthlyActual.markShift;
-  const totalVarActual = useMemo(() => Object.values(variableActual).reduce((s, v) => s + v, 0), [variableActual]) - monthlyActual.markShift;
+  const totalFixedActual = useMemo(() => sumRounded(Object.values(fixedActualFinal)), [fixedActualFinal]) + monthlyActual.markShift;
+  const totalVarActual = useMemo(() => sumRounded(Object.values(variableActual)), [variableActual]) - monthlyActual.markShift;
   const actualFlow = totalIncomeActual - (totalFixedActual + totalVarActual);
 
   // "left"/actualFlow already have the savings standing-order subtracted as an ordinary

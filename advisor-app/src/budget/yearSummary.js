@@ -5,6 +5,7 @@ import { monthKeyOf, incomeSourcesFor, budgetActuals } from './budgetMath.js';
 
 const SAVINGS_CATEGORY = 'הוראת קבע לחסכון';
 const sum = values => values.reduce((total, value) => total + (parseFloat(value) || 0), 0);
+const sumRounded = values => values.reduce((total, value) => total + Math.round(parseFloat(value) || 0), 0);
 const addInto = (target, source) => Object.entries(source).forEach(([label, value]) => { target[label] = (target[label] || 0) + value; });
 
 export function monthFigures(data, year, month, mode, today = new Date()) {
@@ -18,15 +19,15 @@ export function monthFigures(data, year, month, mode, today = new Date()) {
   return {
     plan: {
       income: sum(incomeSourcesFor(data?.settings, year, month).map(source => source.amount)) || actual.income,
-      fixed: sum(Object.values(fixed)),
-      variable: sum(Object.values(variable)),
+      fixed: sumRounded(Object.values(fixed)),
+      variable: sumRounded(Object.values(variable)),
       savings: sum(fixedNames.filter(isSavings).map(name => fixed[name])),
       categories: { ...Object.fromEntries(Object.entries(fixed).filter(([name]) => !isSavings(name))), ...variable }
     },
     actual: {
       income: actual.income,
-      fixed: sum(Object.values(actual.fixed)) + actual.markShift,
-      variable: sum(Object.values(actual.variable)) - actual.markShift,
+      fixed: sumRounded(Object.values(actual.fixed)) + actual.markShift,
+      variable: sumRounded(Object.values(actual.variable)) - actual.markShift,
       savings: actual.savings,
       categories: { ...actual.fixed, ...actual.variable }
     }
