@@ -5731,10 +5731,17 @@ async function _loadHousehold(){
     return;
   }
   let seen=localStorage.getItem('budget_shared_owner');
-  try{const cached=JSON.parse(localStorage.getItem('household_owner_cache'));if(!seen&&cached?.uid===uid)seen=cached.owner;}catch(e){}
-  if(seen&&seen!==member.data?.owner_id){
+  try{const cached=JSON.parse(localStorage.getItem('household_owner_cache'));if(!seen&&cached?.uid===uid)seen=cached.owner||'self';}catch(e){}
+  if(seen&&seen!==(member.data?.owner_id||'self')){
     const session=(await _sb.auth.getSession()).data?.session;
     if(session?.user?.id!==uid||_cloudUser?.id!==uid||localStorage.getItem('budget_local_owner')!==uid)return;
+    if(seen==='self'&&_hasUnsyncedBudget()){
+      _householdOwner=null;
+      _householdFor=uid;
+      await _doCloudSave();
+      _householdFor=null;
+      if(_hasUnsyncedBudget())return;
+    }
     _localAccountReady=false;
     clearTimeout(_cloudSaveTimer);
     localStorage.removeItem('household_owner_cache');
@@ -5742,7 +5749,7 @@ async function _loadHousehold(){
     location.reload();
     return;
   }
-  if(member.data)localStorage.setItem('budget_shared_owner',member.data.owner_id);
+  if(localStorage.getItem('budget_local_owner')===uid)localStorage.setItem('budget_shared_owner',member.data?.owner_id||'self');
   _householdOwner=member.data?member.data.owner_id:null;
   _cloudHousehold=member.data?{role:'member',...member.data}:owned.data?{role:'owner',...owned.data}:null;
   _householdFor=uid;
@@ -5759,19 +5766,25 @@ async function createHousehold(){
   _cloudHousehold={role:'owner',...data};
   renderCloudSection();
 }
+function _hasUnsyncedBudget(){return ['budget_sync_pending','budget_sync_pending_business'].some(k=>localStorage.getItem(k)==='1');}
 async function joinHousehold(){
   const code=(document.getElementById('householdCodeInput')?.value||'').trim().toUpperCase();
   if(!code||code.length<9){showToast('הזן קוד בן 9 תווים');return;}
   const btn=(typeof event!=='undefined'&&event)?event.target:null;
   const prevLabel=btn?btn.textContent:null;
+  if(!(await confirmSheet({icon:'👥',title:'הצטרפות לתקציב משפחתי',message:'מעכשיו יוצג התקציב המשותף. התקציב האישי שלך יישמר בחשבון ויחזור אם תעזוב.',confirmText:'הצטרף'})))return;
+  const restore=()=>{if(btn){btn.disabled=false;btn.textContent=prevLabel;}};
   if(btn){btn.disabled=true;btn.textContent='מצטרף...';}
+  _flushLocalSave();
+  await _doCloudSave();
+  if(!_getDataUserId()||_syncPending||_hasUnsyncedBudget()){restore();showToast('❌ יש שינויים שעוד לא נשמרו בענן. נסה שוב עם חיבור');return;}
   const {data,error}=await _sb.rpc('join_household',{p_code:code});
-  if(error||!data){showToast('❌ קוד לא תקין או שכבר נוצל');if(btn){btn.disabled=false;btn.textContent=prevLabel;}return;}
-  await _loadHousehold();
-  await _loadFromCloud();
-  _subscribeHousehold();
-  showToast('✅ הצטרפת לתקציב המשפחתי!');
-  renderCloudSection();
+  if(error||!data){showToast('❌ קוד לא תקין או שכבר נוצל');restore();return;}
+  _localAccountReady=false;
+  clearTimeout(_cloudSaveTimer);
+  localStorage.removeItem('household_owner_cache');
+  _forgetLocalBudget();
+  location.reload();
 }
 async function leaveHousehold(){
   if(!_cloudHousehold||!_sb)return;

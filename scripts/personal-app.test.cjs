@@ -2159,7 +2159,7 @@ test('a failed household lookup never falls back to the member own row',async()=
 test('a member whose sharing was cancelled drops the shared budget instead of copying it',async()=>{
   const make=values=>{
     let reloads=0;
-    const ctx=functions(['_loadHousehold','_forgetLocalBudget','_getDataUserId'],{localStorage:storage(values),_cloudUser:{id:'me'},_householdOwner:null,_householdFor:null,_cloudHousehold:null,_localAccountReady:true,_cloudSaveTimer:null,clearTimeout,location:{reload:()=>{reloads++;}},_sb:{from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:null,error:null})})})}),auth:{getSession:async()=>({data:{session:{user:{id:'me'}}}})}}});
+    const ctx=functions(['_loadHousehold','_forgetLocalBudget','_getDataUserId','_hasUnsyncedBudget'],{localStorage:storage(values),_cloudUser:{id:'me'},_householdOwner:null,_householdFor:null,_cloudHousehold:null,_localAccountReady:true,_cloudSaveTimer:null,clearTimeout,location:{reload:()=>{reloads++;}},_sb:{from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:null,error:null})})})}),auth:{getSession:async()=>({data:{session:{user:{id:'me'}}}})}}});
     return {ctx,reloads:()=>reloads};
   };
   for(const mark of [{budget_shared_owner:'partner'},{household_owner_cache:JSON.stringify({uid:'me',owner:'partner'})}]){
@@ -2173,6 +2173,26 @@ test('a member whose sharing was cancelled drops the shared budget instead of co
   await solo.ctx._loadHousehold();
   assert.equal(solo.reloads(),0);
   assert.equal(solo.ctx.localStorage.getItem('budget_tx'),'[1]');
+});
+
+test('joining a shared budget saves the personal one first and never carries it over',async()=>{
+  const run=async({pending})=>{
+    const calls=[];
+    const ctx=functions(['joinHousehold','_hasUnsyncedBudget','_forgetLocalBudget','_getDataUserId'],{localStorage:storage({budget_tx:'[1]'}),document:{getElementById:()=>({value:'ABCD12345'})},confirmSheet:async()=>true,showToast:()=>{},_flushLocalSave:()=>{},_doCloudSave:async()=>{calls.push('save');},_syncPending:pending,_cloudUser:{id:'me'},_householdFor:'me',_householdOwner:null,_localAccountReady:true,_cloudSaveTimer:null,clearTimeout,location:{reload:()=>calls.push('reload')},_sb:{rpc:async()=>{calls.push('join');return {data:true,error:null};}}});
+    await ctx.joinHousehold();
+    return {calls,tx:ctx.localStorage.getItem('budget_tx')};
+  };
+  assert.deepEqual(await run({pending:false}),{calls:['save','join','reload'],tx:null});
+  assert.deepEqual(await run({pending:true}),{calls:['save'],tx:'[1]'});
+});
+test('another device of a new member drops its personal copy once it is safely saved',async()=>{
+  let saved=0,reloads=0;
+  const ctx=functions(['_loadHousehold','_forgetLocalBudget','_getDataUserId','_hasUnsyncedBudget'],{localStorage:storage({budget_local_owner:'me',budget_shared_owner:'self',budget_tx:'[1]',budget_sync_pending:'1'}),_cloudUser:{id:'me'},_householdOwner:null,_householdFor:null,_cloudHousehold:null,_localAccountReady:true,_cloudSaveTimer:null,clearTimeout,location:{reload:()=>{reloads++;}},_sb:{from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:{owner_id:'partner'},error:null})})})}),auth:{getSession:async()=>({data:{session:{user:{id:'me'}}}})}}});
+  ctx._doCloudSave=async()=>{saved++;assert.equal(ctx._getDataUserId(),'me');if(saved>1)ctx.localStorage.setItem('budget_sync_pending','0');};
+  await ctx._loadHousehold();
+  assert.deepEqual([reloads,ctx.localStorage.getItem('budget_tx'),ctx._getDataUserId()],[0,'[1]',undefined]);
+  await ctx._loadHousehold();
+  assert.deepEqual([reloads,ctx.localStorage.getItem('budget_tx')],[1,null]);
 });
 
 test('two devices copying the same recurring row get the same id, which stays short',()=>{
