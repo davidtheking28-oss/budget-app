@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { recordPlan, planView, rollPlan, editPlanMonth, liveAmounts, withPlan, monthEdits, editPlanMonths, renamePlanHistory, earlierMonthChanges, valueAt as valueAtMonth } from './planHistory.js';
+import { recordPlan, planView, rollPlan, editPlanMonth, liveAmounts, withPlan, monthEdits, editPlanMonths, renamePlanHistory, earlierMonthChanges, valueAt as valueAtMonth, schedulePayments } from './planHistory.js';
 
 const today = new Date(2026, 10, 29);
 const data = (extra = {}) => ({ budgets: { food: 2000 }, fixed_expenses: [{ id: 'rent', amount: 3000 }], settings: {}, ...extra });
@@ -271,5 +271,22 @@ describe('a fund moved to the salary', () => {
     const history = recordPlan(data.settings.planHistory, liveAmounts(data), '2026-11');
     const view = planView({ ...data, settings: { planHistory: history } }, 2026, 9, new Date(2026, 10, 15));
     expect(view.fixed_expenses[0].fromSalary).toBe(false);
+  });
+});
+
+describe('schedulePayments', () => {
+  const start = data({ budgets: { coach: 800 }, fixed_expenses: [{ id: 'coach', amount: 800 }] });
+  const planned = (total, from = start) => ({ ...from, ...schedulePayments(from, 'coach', total, '2026-10', today) });
+  const amounts = (plan, month, now = today) => planView(plan, 2027, month, now).fixed_expenses.map(row => row.amount);
+  it('drops the row after the last payment, also once that month arrives', () => {
+    const plan = planned(4);
+    expect(amounts(plan, 0)).toEqual([800]);
+    expect(amounts(plan, 1)).toEqual([]);
+    expect(rollPlan(plan, new Date(2027, 1, 1))).toMatchObject({ fixed_expenses: [], budgets: {} });
+  });
+  it('moves or removes the end when the number changes', () => {
+    expect(amounts(planned(6, planned(4)), 1)).toEqual([800]);
+    expect(amounts(planned(4, planned(6)), 1)).toEqual([]);
+    expect(amounts(planned(0, planned(4)), 1)).toEqual([800]);
   });
 });

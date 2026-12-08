@@ -226,3 +226,9 @@ it('syncs all linked fixed sources with monthly equivalents and excludes finishe
   });
   expect(patch.budgets).toMatchObject({ 'משכנתא': 2000, 'עסקאות בתשלומים': 100, 'מנויים ושירותים': 53.3, 'חינוך, חוגים וקייטנות': 150, 'הוצאות שנתיות (חלק חודשי)': 83.33 });
 });
+
+it('does not bring back a mapped coaching row after its payments ended', () => {
+  const name = 'ליווי פיננסי';
+  const data = { budgets: {}, fixed_expenses: [], settings: { mappingFixedExpenses: { [name]: 800 }, paymentPlans: { [name]: { total: 1, start: '2020-01' } } } };
+  expect(linkedFixedBudgetPatch(data)).toBeNull();
+});

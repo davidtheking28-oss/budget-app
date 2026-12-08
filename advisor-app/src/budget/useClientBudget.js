@@ -3,8 +3,8 @@ import { FIXED_KEYS, BUSINESS_FIXED_KEYS, SIMULATION_KEYS } from '../mapping/map
 
 const BUSINESS_SYNC_KEYS = BUSINESS_FIXED_KEYS.filter(key => !SIMULATION_KEYS.includes(key));
 import { useEconomicMapping } from '../mapping/useEconomicMapping.js';
-import { currentInstallments, isLoanEnded, loansNow } from './monthUtils.js';
-import { rollPlan, withPlan } from './planHistory.js';
+import { currentInstallments, isLoanEnded, loansNow, mk } from './monthUtils.js';
+import { rollPlan, withPlan, paymentNumber } from './planHistory.js';
 import { createContext, useCallback, useContext, useEffect, useReducer, useRef } from 'react';
 import { supabase } from '../supabaseClient.js';
 import { toast } from '../toast.js';
@@ -129,6 +129,11 @@ export function linkedFixedBudgetPatch(data, mapping) {
   let changed = false;
   for (const category of new Set([...Object.keys(mapped), ...Object.keys(automatic), ...[...fixed.values()].filter(row => row.linkedSource === 'mapping').map(row => row.id)])) {
     const prior = fixed.get(category);
+    const plan = data?.settings?.paymentPlans?.[category];
+    if (plan && paymentNumber(plan.start, mk(new Date().getFullYear(), new Date().getMonth())) > plan.total) {
+      if (prior || budgets[category] !== undefined) { fixed.delete(category); delete budgets[category]; changed = true; }
+      continue;
+    }
     const [automaticSource, automaticAmount, hasSource] = automatic[category] || [];
     const fromMapping = Object.hasOwn(mapped, category);
     const source = fromMapping ? 'mapping' : automaticSource;

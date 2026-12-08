@@ -9,7 +9,7 @@ import { avgMonthFromPlan, avgMonthTotals, avgMonthFor, withAvgMonth } from './a
 import AvgMonthEditor from './AvgMonthEditor.jsx';
 import { mergeFixedRows } from './mergeFixed.js';
 import { linkedItems } from './linkedItems.js';
-import { monthEdits, editPlanMonths, renamePlanHistory, recordPlan, liveAmounts, earlierMonthChanges, withPlan } from './planHistory.js';
+import { monthEdits, editPlanMonths, renamePlanHistory, schedulePayments, paymentNumber, recordPlan, liveAmounts, earlierMonthChanges, withPlan } from './planHistory.js';
 import { reportError } from '../errorReporter';
 import { loanAt, scheduleLoanMonthly } from './loanMath.js';
 import { yearFigures } from './yearSummary.js';
@@ -107,7 +107,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
   });
   const [variable, setVariable] = useState(() => {
     const existing = data?.budgets || {};
-    return expenseCatsFor(mode, data).map(name => trackRow({ name, amount: existing[name] ?? '' }));
+    return expenseCatsFor(mode, data).filter(name => name !== GUIDANCE_CATEGORY || Number(existing[name]) > 0).map(name => trackRow({ name, amount: existing[name] ?? '' }));
   });
 
   const [openedKeys] = useState(() => new Set([...fixed, ...variable].map(row => row._key)));
@@ -605,6 +605,37 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
     );
   }
 
+  async function savePayments(event) {
+    event.preventDefault();
+    const form = event.currentTarget.elements;
+    const total = form.total.value === '' ? 0 : Number(form.total.value);
+    const start = form.start.value;
+    if (!Number.isInteger(total) || total < 0 || total > 120) { toast('מספר התשלומים צריך להיות בין 1 ל-120', 'error'); return; }
+    if (total && (!start || start > currentKey || paymentNumber(start, currentKey) > total)) { toast('התשלום של החודש הנוכחי צריך להיות בתוך הפריסה', 'error'); return; }
+    const ok = await save(cur => schedulePayments(cur, GUIDANCE_CATEGORY, total, start));
+    if (ok !== false) toast(total ? 'פריסת התשלומים נשמרה' : 'הליווי מוגדר ללא מועד סיום', 'success');
+  }
+
+  function paymentDetails(row) {
+    if (row.name !== GUIDANCE_CATEGORY || !(data?.fixed_expenses || []).some(item => item.id === row.name && item.amount > 0)) return null;
+    const plan = data?.settings?.paymentPlans?.[row.name];
+    const number = plan ? paymentNumber(plan.start, monthKey) : 0;
+    const status = !plan ? 'הגדרת תשלומים' : plan.total === 1 ? 'תשלום אחד' : number >= 1 && number <= plan.total ? `תשלום ${number} מתוך ${plan.total}` : `${plan.total} תשלומים`;
+    return (
+      <details className={styles.transactionDetails} data-budget-transactions>
+        <summary aria-label={status + ' · ' + row.name}>{status}</summary>
+        {monthKey === currentKey ? (
+          <form className={styles.transactionPanel} onSubmit={savePayments} noValidate>
+            <div className={styles.flowLine}><label htmlFor="payments-total">מספר תשלומים (1 = פעם אחת)</label><input id="payments-total" name="total" className={styles.tblInput + ' ' + styles.loanInput} type="number" inputMode="numeric" min="1" max="120" defaultValue={plan?.total ?? ''} /></div>
+            <div className={styles.flowLine}><label htmlFor="payments-start">חודש התשלום הראשון</label><input id="payments-start" name="start" className={styles.tblInput + ' ' + styles.loanInput} type="month" max={currentKey} defaultValue={plan?.start ?? currentKey} /></div>
+            <p className={styles.incomeHint}>אחרי התשלום האחרון השורה יורדת מהתקציב. להשאיר ריק אם אין מועד סיום.</p>
+            <Button type="submit">שמור תשלומים</Button>
+          </form>
+        ) : <div className={styles.transactionPanel}><p className={styles.incomeHint}>שינוי הפריסה אפשרי מהחודש הנוכחי.</p></div>}
+      </details>
+    );
+  }
+
   function sourceDetails(row) {
     const source = data?.fixed_expenses?.find(item => item.id === (row._before?.name || row.name))?.linkedSource;
     if (source === 'loans' && monthKey >= currentKey) return loanDetails(row);
@@ -698,7 +729,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
                 )}
                 {monthKey !== currentKey && data?.fixed_expenses?.find(item => item.id === (r._before?.name || r.name))?.linkedSource ? <span /> : <DeleteButton title={`מחק · ${r.name || 'שורה'}`} onClick={() => removeRow(setter, i)} />}
                 {belowRecorded && <p className={styles.actualError} id={errorId} role="alert">כבר נרשמו {fmtExact(recorded)}. כדי להקטין את הסכום בפועל יש לערוך או למחוק את העסקאות בתזרים.</p>}
-                {sourceDetails(r)}{transactionDetails(r.name.trim())}
+                {paymentDetails(r)}{sourceDetails(r)}{transactionDetails(r.name.trim())}
               </div>
             );
           })()))}

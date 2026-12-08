@@ -180,6 +180,30 @@ export function rollPlan(data, today = new Date()) {
   };
 }
 
+export function paymentNumber(start, key) {
+  const index = value => Number(value.slice(0, 4)) * 12 + Number(value.slice(5));
+  return index(key) - index(start) + 1;
+}
+
+export function schedulePayments(data, cat, total, start, today = new Date()) {
+  const current = mk(today.getFullYear(), today.getMonth());
+  const rolled = rollPlan(data, today);
+  const base = { ...data, ...rolled };
+  const live = liveAmounts(base);
+  const history = recordPlan(base.settings?.planHistory, live, current);
+  let end = null;
+  if (total) for (end = start; paymentNumber(start, end) <= total;) end = nextKey(end);
+  const planHistory = { ...history };
+  for (const kind of ['fixed', 'budgets']) {
+    const series = { ...(history[kind][cat] || { [START]: 0 }) };
+    for (const key of [...Object.keys(series), ...(end ? [end] : [])]) {
+      if (key > current) series[key] = end && key >= end ? 0 : live[kind][cat] || 0;
+    }
+    planHistory[kind] = { ...history[kind], [cat]: series };
+  }
+  return { ...rolled, settings: { ...base.settings, planHistory, planApplied: current, paymentPlans: { ...base.settings?.paymentPlans, [cat]: total ? { total, start } : null } } };
+}
+
 export function withPlan(base, patch, today = new Date()) {
   const current = mk(today.getFullYear(), today.getMonth());
   const rolled = rollPlan(base, today);
