@@ -33,6 +33,13 @@ export function recordPlan(history, live, key) {
   }
   const savings = { ...history?.savings, ...live.savings };
   if (Object.keys(savings).length) out.savings = savings;
+  const salary = { ...history?.salary };
+  for (const [cat, flag] of Object.entries(live.savings || {})) {
+    const was = history?.savings?.[cat];
+    const own = salary[cat] || (was === undefined ? null : { [START]: was === 'salary' });
+    if (own && !!valueAt(own, key) !== (flag === 'salary')) salary[cat] = { ...own, [key]: flag === 'salary' };
+  }
+  if (Object.keys(salary).length) out.salary = salary;
   return out;
 }
 
@@ -83,7 +90,12 @@ export function planView(data, year, month, today = new Date()) {
   const key = mk(year, month);
   if (key === current) { const rolled = rollPlan(data, today); return rolled ? { ...data, ...rolled } : data; }
   const history = data.settings?.planHistory;
-  if (key < current) return history ? { ...data, ...applySeries(data, history, series => valueAt(series, key)) } : data;
+  if (key < current) {
+    if (!history) return data;
+    const past = applySeries(data, history, series => valueAt(series, key));
+    past.fixed_expenses = past.fixed_expenses.map(row => history.salary?.[row.id] ? { ...row, fromSalary: !!valueAt(history.salary[row.id], key) } : row);
+    return { ...data, ...past };
+  }
   const planned = applySeries(data, history, series => Object.keys(series).some(k => k > current && k <= key) ? valueAt(series, key) : null);
   const fixed = planned.fixed_expenses.flatMap(row => {
     if (!SOURCE_AMOUNT[row.linkedSource]) return [row];
@@ -116,6 +128,7 @@ const addSeries = (a, b) => Object.fromEntries([...new Set([...Object.keys(a), .
 export function renamePlanHistory(history, renames) {
   return Object.fromEntries(Object.entries(history).map(([kind, entries]) => {
     if (kind === 'savings') return [kind, Object.fromEntries(Object.entries(entries).map(([cat, flag]) => [Object.hasOwn(renames, cat) ? renames[cat] : cat, flag]))];
+    if (kind === 'salary') return [kind, Object.fromEntries(Object.entries(entries).map(([cat, series]) => [Object.hasOwn(renames, cat) ? renames[cat] : cat, series]))];
     const out = {};
     for (const [cat, series] of Object.entries(entries)) {
       const name = Object.hasOwn(renames, cat) ? renames[cat] : cat;

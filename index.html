@@ -3488,7 +3488,9 @@ const FIXED_CATS_BUSINESS=['משכורת לחשבון הבית','שכירות','
 // every expense total (see _fxUpsert's transaction type and _fxRefreshTotal).
 function _savingCats(){return [...new Set(['הוראת קבע לחסכון',...fixedExpenses.filter(r=>r.savings).map(r=>r.id)])];}
 function _isSavingCat(c){return _savingCats().includes(c);}
-function _fundPostsTx(c){
+function _fundPostsTx(c,key){
+  const series=key&&key<_curMonthKey()&&userSettings.planHistory?.salary?.[c];
+  if(series)return !_planValueAt(series,key);
   const row=fixedExpenses.find(r=>r.id===c);
   return row?!row.fromSalary:userSettings.planHistory?.savings?.[c]!=='salary';
 }
@@ -4809,7 +4811,7 @@ function renderTxCategorized(byCat){
     const svRows=locked?_savingCatsFor(vk).map(id=>_fxRow(id)||{id,savings:true}).filter(r=>_fxFor(r.id,vk)>0):_funds();
     _savingCatsFor(vk).filter(id=>!svRows.some(r=>r.id===id)&&manualSv(id)>0).forEach(id=>svRows.push(_fxRow(id)||{id,savings:true}));
     svRows.forEach(row=>{
-      const cat=row.id,posts=_fundPostsTx(cat),plan=posts?_fxFor(cat,vk):0;
+      const cat=row.id,posts=_fundPostsTx(cat,vk),plan=posts?_fxFor(cat,vk):0;
       const amount=planView?plan:posts?actualOf(cat,'saving'):_fxFor(cat,vk)+manualSv(cat);
       const key='sv:'+cat;
       const rowHtml=_expRowHtml({key,cat,label:cat,iconCat:'הוראת קבע לחסכון',badge:posts?'':'מהמשכורת',amount,planAmount:!planView&&posts&&plan>0?plan:null,editable:!locked,
@@ -8497,7 +8499,7 @@ function _sumFigures(y=currentYear,m=currentMonth){
   const vk=mk(y,m),savingNames=_savingCatsFor(vk),view=_budgetsFor(vk);
   const planFixedCats=_fixedCatsFor(vk).filter(c=>!savingNames.includes(c)).map(c=>({label:c,value:Math.round(_fxFor(c,vk))})).filter(c=>c.value>0);
   const planVarCats=_varCatsFor(vk).filter(c=>view[c]).map(c=>({label:c,value:Math.round(view[c])}));
-  const planSav=savingNames.filter(_fundPostsTx).reduce((s,c)=>s+_fxFor(c,vk),0);
+  const planSav=savingNames.filter(c=>_fundPostsTx(c,vk)).reduce((s,c)=>s+_fxFor(c,vk),0);
   const add=l=>l.reduce((s,c)=>s+c.value,0);
   const planFixed=add(planFixedCats),planVar=add(planVarCats),actFixed=add(actFixedCats),actVar=add(actVarCats);
   const planInc=srcInc||monthlyIncomeFor(y,m);
@@ -8955,23 +8957,22 @@ function _fxRaw(cat){const r=_fxRow(cat);return r&&r.amount?r.amount:'';}
 function _fxMonthly(cat){const row=_fxRow(cat);return row?.linkedSource&&(row.linkedSource==='mapping'||!FIXED_AUTO[cat])?(parseFloat(row.amount)||0):FIXED_AUTO[cat]?(FIXED_AUTO[cat]()||parseFloat(row?.amount)||0):(parseFloat(row?.amount)||0);}
 function _fundStats(row,now=new Date()){
   const opening=+row.opening||0;
+  const current=_curMonthKey(),flags=userSettings.planHistory?.salary?.[row.id];
+  const salaryAt=key=>flags&&key<current?!!_planValueAt(flags,key):!!row.fromSalary;
   const upTo=end=>{
-    if(row.fromSalary){
-      if(!row.since)return opening;
-      const [y,m]=row.since.split('-').map(Number);
-      const months=(end.getFullYear()-y)*12+end.getMonth()-(m-1)+1;
-      const series=userSettings.planHistory?.fixed?.[row.id],current=_curMonthKey();
-      let total=opening;
-      for(let i=0;i<months;i++){
-        const key=mk(y+Math.floor((m-1+i)/12),(m-1+i)%12);
-        total+=series&&key<current?_planValueAt(series,key):+row.amount||0;
-      }
-      return total;
-    }
     const last=end?end.toISOString().slice(0,10):'9999';
-    return opening+transactions.filter(t=>t.type==='saving'&&t.cat===row.id&&(t.date||'')<=last).reduce((a,t)=>a+(+t.amount||0),0);
+    let total=opening+transactions.filter(t=>t.type==='saving'&&t.cat===row.id&&(t.date||'')<=last&&!salaryAt(String(t.date||'').slice(0,7))).reduce((a,t)=>a+(+t.amount||0),0);
+    if(!row.since)return total;
+    const to=end||now,[y,m]=row.since.split('-').map(Number);
+    const months=(to.getFullYear()-y)*12+to.getMonth()-(m-1)+1;
+    const series=userSettings.planHistory?.fixed?.[row.id];
+    for(let i=0;i<months;i++){
+      const key=mk(y+Math.floor((m-1+i)/12),(m-1+i)%12);
+      if(salaryAt(key))total+=series&&key<current?_planValueAt(series,key):+row.amount||0;
+    }
+    return total;
   };
-  const deposited=upTo(row.fromSalary?now:null);
+  const deposited=upTo(null);
   const value=row.value===undefined||row.value===null||row.value===''?null:+row.value;
   const gain=value!==null&&row.valueDate?value-upTo(new Date(row.valueDate+'T12:00:00')):null;
   return {deposited,value,gain};
@@ -8999,6 +9000,13 @@ function _planRecord(history,live,key){
   }
   const savings={...history?.savings,...live.savings};
   if(Object.keys(savings).length)out.savings=savings;
+  const salary={...history?.salary};
+  Object.entries(live.savings||{}).forEach(([cat,flag])=>{
+    const was=history?.savings?.[cat];
+    const own=salary[cat]||(was===undefined?null:{'0000-00':was==='salary'});
+    if(own&&!!_planValueAt(own,key)!==(flag==='salary'))salary[cat]={...own,[key]:flag==='salary'};
+  });
+  if(Object.keys(salary).length)out.salary=salary;
   return out;
 }
 function _planLive(){
@@ -9110,7 +9118,7 @@ function _syncPlan(){
 function _mergePlanHistory(base,local,cloud){
   if(!local||!cloud)return local||cloud;
   const out={};
-  for(const kind of ['fixed','budgets']){
+  for(const kind of ['fixed','budgets',...(local.salary||cloud.salary?['salary']:[])]){
     out[kind]={};
     for(const cat of new Set([...Object.keys(local[kind]||{}),...Object.keys(cloud[kind]||{})])){
       const was=base?.[kind]?.[cat]||{},mine=local[kind]?.[cat]||{},theirs=cloud[kind]?.[cat]||{};
@@ -9151,7 +9159,7 @@ function _fillMissedMonths(){
     getEffectiveFixedCats().forEach(cat=>{
       if(_syncMeta.del.tx[_fxTxId(m,cat)])return;
       if((!FIXED_AUTO[cat]||_fxRow(cat)?.linkedSource)&&inMonth(m).some(t=>!t.fx&&(t.type==='expense'||t.type==='saving')&&t.cat===cat&&t.desc!=='התאמת ביצוע (אשף תקציב)'))return;
-      const amount=_fundPostsTx(cat)?_planSource(cat,m)??_planFor('fixed',cat,m,_fxMonthly(cat)):0;
+      const amount=_fundPostsTx(cat,m)?_planSource(cat,m)??_planFor('fixed',cat,m,_fxMonthly(cat)):0;
       if(amount>0)changed=_fxUpsert(m,cat,amount,false)||changed;
     });
     const named=new Set(inMonth(m).map(t=>(t.desc||'')+'|'+t.cat));

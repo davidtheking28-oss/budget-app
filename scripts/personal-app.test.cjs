@@ -1728,7 +1728,7 @@ test('from-salary funds post nothing',()=>{
 });
 
 function fundContext(rows,tx=[]){
-  const ctx=functions(['_fundStats','_funds'],{fixedExpenses:rows,transactions:tx});
+  const ctx=functions(['_fundStats','_funds','_planValueAt'],{fixedExpenses:rows,transactions:tx,userSettings:{},_curMonthKey:()=>'2026-11',mk:(y,m)=>y+'-'+String(m+1).padStart(2,'0')});
   for(const name of ['_savingCats','_fundPostsTx'])vm.runInContext(html.match(new RegExp('function '+name+'\\([^]*?\\n?\\}'))[0],ctx);
   ctx._fxRow=c=>rows.find(r=>r.id===c);ctx._fxMonthly=c=>+(rows.find(r=>r.id===c)?.amount)||0;return ctx;
 }
@@ -1740,9 +1740,23 @@ test('a fund sums its opening balance and saving deposits',()=>{
 });
 
 test('a from-salary fund grows by its amount every month since it started',()=>{
-  const ctx=fundContext([]);Object.assign(ctx,{userSettings:{},_curMonthKey:()=>'2026-11',mk:(y,m)=>y+'-'+String(m+1).padStart(2,'0')});
+  const ctx=fundContext([]);
   const s=ctx._fundStats({id:'G',amount:300,fromSalary:true,since:'2026-09',opening:0,savings:true},new Date(2026,10,26));
   assert.equal(s.deposited,900);
+});
+
+test('moving a fund to the salary keeps earlier months as account deposits',()=>{
+  const ctx=fundContext([],fundTx);
+  ctx.userSettings={planHistory:{fixed:{X:{'0000-00':500}},salary:{X:{'0000-00':false,'2026-11':true}}}};
+  const s=ctx._fundStats({id:'X',amount:300,fromSalary:true,since:'2026-10',opening:1000,savings:true},new Date(2026,10,26));
+  assert.equal(s.deposited,1800);
+  assert.equal(ctx._fundPostsTx('X','2026-10'),true);
+});
+
+test('the plan history remembers the month a fund moved to the salary',()=>{
+  const ctx=functions(['_planValueAt','_planRecord']);
+  const next=ctx._planRecord({fixed:{},budgets:{},savings:{X:true}},{fixed:{},budgets:{},savings:{X:'salary'}},'2026-11');
+  assert.equal(JSON.stringify(next.salary),JSON.stringify({X:{'0000-00':false,'2026-11':true}}));
 });
 
 test('a fund value with a date gives the gain against deposits up to that date',()=>{

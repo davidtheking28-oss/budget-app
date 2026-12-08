@@ -264,3 +264,12 @@ describe('audit fixes', () => {
     expect(row).toMatchObject({ amount: 500, savings: true, fromSalary: true });
   });
 });
+
+describe('a fund moved to the salary', () => {
+  const data = { fixed_expenses: [{ id: 'X', amount: 500, savings: true, fromSalary: true }], budgets: {}, settings: { planHistory: { fixed: { X: { '0000-00': 500 } }, budgets: {}, savings: { X: true } } } };
+  it('stays an account saving in earlier months', () => {
+    const history = recordPlan(data.settings.planHistory, liveAmounts(data), '2026-11');
+    const view = planView({ ...data, settings: { planHistory: history } }, 2026, 9, new Date(2026, 10, 15));
+    expect(view.fixed_expenses[0].fromSalary).toBe(false);
+  });
+});
