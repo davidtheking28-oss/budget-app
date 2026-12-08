@@ -855,7 +855,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
                 </div>
               </div>
               <div className={styles.flowLine}><span>הכנסות מצטברות</span><span>{fmt(totalIncome * 12 * years)}</span></div>
-              <div className={styles.flowLine}><span>הוצאות מצטברות</span><span>{fmt((totalFixed + totalVar) * 12 * years)}</span></div>
+              <div className={styles.flowLine}><span>הוצאות מצטברות</span><span>{fmt((totalFixed - plannedSavings + totalVar) * 12 * years)}</span></div>
               <div className={styles.flowLine}><span>נותר בחשבון</span><span className={left < 0 ? styles.negative : styles.positive}>{fmt(left * 12 * years)}</span></div>
               <div className={styles.flowLine}><span>חיסכון שנצבר</span><span className={styles.positive}>{fmt(plannedSavings * 12 * years)}</span></div>
               <div className={styles.summaryNote}>הקרנה לפי התכנון החודשי הנוכחי, ללא ריבית ושינויים לאורך זמן.</div>
