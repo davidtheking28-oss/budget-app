@@ -4,6 +4,7 @@ import styles from './Business.module.css';
 
 export default function Modal({ title, onClose, children, wide = false }) {
   const ref = useRef(null);
+  const typedRef = useRef(false);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => {
@@ -25,8 +26,8 @@ export default function Modal({ title, onClose, children, wide = false }) {
     return () => { document.removeEventListener('keydown', onKey); previous?.focus?.(); };
   }, []);
   return createPortal(
-    <div className={styles.overlay} dir="rtl" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={styles.modal + (wide ? ' ' + styles.modalWide : '')} role="dialog" tabIndex={-1} aria-modal="true" aria-label={title} ref={ref}>
+    <div className={styles.overlay} dir="rtl" onMouseDown={e => { if (e.target === e.currentTarget && !typedRef.current) onClose(); }}>
+      <div className={styles.modal + (wide ? ' ' + styles.modalWide : '')} role="dialog" tabIndex={-1} aria-modal="true" aria-label={title} ref={ref} onChange={() => { typedRef.current = true; }}>
         <div className={styles.modalHead}>
           <h3 className={styles.cardTitle}>{title}</h3>
           <button type="button" className={styles.iconBtn} onClick={onClose} aria-label="סגור"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
