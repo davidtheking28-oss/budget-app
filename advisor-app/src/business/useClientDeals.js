@@ -3,10 +3,13 @@ import { loadDocumentRows, docsMissing, docsMonths, docsRequired } from './clien
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../supabaseClient.js';
 import { toast } from '../toast.js';
+import { screenCache } from '../screenCache.js';
 
 export function useClientDeals(advisorId) {
-  const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const key = 'deals|' + advisorId;
+  const [rows, setRows] = useState(screenCache.get(key) || []);
+  const [loading, setLoading] = useState(!screenCache.has(key));
+  const loadedKey = useRef(screenCache.has(key) ? key : null);
   const [error, setError] = useState(null);
 
   const requestRef = useRef(0);
@@ -14,7 +17,7 @@ export function useClientDeals(advisorId) {
   const reload = useCallback(async (background = false) => {
     if (!advisorId || (background && savingRef.current)) return;
     const request = ++requestRef.current;
-    if (!background) setLoading(true);
+    if (!background) setLoading(!screenCache.has(key));
     try {
     const { data: links, error: linkError } = await supabase
       .from('advisor_clients')
@@ -34,6 +37,7 @@ export function useClientDeals(advisorId) {
     if (dealError || meetingError) throw dealError || meetingError;
     const byLink = Object.fromEntries((deals || []).map(d => [d.link_id, d]));
     setError(null);
+    loadedKey.current = key;
     setRows((links || []).map(link => {
       const clientMeetings = (appointments || []).filter(row => row.client_id === link.client_id);
       const nextAppointment = clientMeetings.filter(row => row.status !== 'declined' && new Date(row.scheduled_at).getTime() > Date.now()).sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at))[0] || null;
@@ -42,8 +46,9 @@ export function useClientDeals(advisorId) {
     }));
     } catch (err) { if (request === requestRef.current && !background) setError(err); }
     finally { if (request === requestRef.current) setLoading(false); }
-  }, [advisorId]);
+  }, [advisorId, key]);
 
+  useEffect(() => { if (loadedKey.current === key) screenCache.set(key, rows); }, [key, rows]);
   useEffect(() => { const requests = requestRef; reload(); return () => { requests.current++; }; }, [reload]);
   useEffect(() => {
     const refresh = () => { if (!document.hidden) reload(true); };
@@ -92,6 +97,7 @@ export function useClientDeals(advisorId) {
   }
 
   async function saveContact(link, patch) {
+    requestRef.current++;
     const before = rows;
     setRows(prev => prev.map(r => r.id === link.id ? { ...r, ...patch } : r));
     const { error: err } = await supabase.from('advisor_clients').update(patch).eq('id', link.id).eq('advisor_id', advisorId);

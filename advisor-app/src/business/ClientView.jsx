@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useState } from 'react';
 import { supabase } from '../supabaseClient.js';
-import { lazyRetry } from '../lazyRetry.js';
+import { lazyScreen } from '../lazyRetry.js';
 import { createPortal } from 'react-dom';
 import { requestNavigation } from '../navigationGuard.js';
 import { useClientList } from '../clients/useClientList.js';
@@ -20,9 +20,9 @@ import ErrorState from '../components/ErrorState.jsx';
 import styles from './Business.module.css';
 import navigation from './ClientView.module.css';
 
-const Assets = lazyRetry(() => import('../budget/Assets.jsx'));
-const Mortgage = lazyRetry(() => import('../budget/Mortgage.jsx'));
-const EconomicMapping = lazyRetry(() => import('../mapping/EconomicMapping.jsx'));
+const Assets = lazyScreen(() => import('../budget/Assets.jsx'));
+const Mortgage = lazyScreen(() => import('../budget/Mortgage.jsx'));
+const EconomicMapping = lazyScreen(() => import('../mapping/EconomicMapping.jsx'));
 
 const TABS = [
   { key: 'mapping', label: 'מיפוי' },

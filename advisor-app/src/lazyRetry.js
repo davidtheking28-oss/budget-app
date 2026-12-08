@@ -1,4 +1,4 @@
-import { lazy } from 'react';
+import { createElement, lazy, useState } from 'react';
 
 const KEY = 'advisor_chunk_reload';
 const WINDOW_MS = 30000;
@@ -18,4 +18,15 @@ export function lazyRetry(load) {
       }
       throw err;
     }));
+}
+
+export function lazyScreen(load) {
+  let Loaded;
+  const keep = () => load().then((m) => { Loaded = m?.default; return m; });
+  const Lazy = lazyRetry(keep);
+  if (typeof window !== 'undefined') setTimeout(() => keep().catch(() => {}), 1500);
+  return function Screen(props) {
+    const [Component] = useState(() => Loaded || Lazy);
+    return createElement(Component, props);
+  };
 }

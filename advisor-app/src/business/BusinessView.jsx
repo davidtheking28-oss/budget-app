@@ -1,21 +1,21 @@
 import { Suspense } from 'react';
-import { lazyRetry } from '../lazyRetry.js';
+import { lazyScreen } from '../lazyRetry.js';
 import Skeleton from '../components/Skeleton.jsx';
 
-const BizTasks = lazyRetry(() => import('./BizTasks.jsx'));
-const Planner = lazyRetry(() => import('./Planner.jsx'));
-const Projects = lazyRetry(() => import('./Projects.jsx'));
-const Systems = lazyRetry(() => import('./Systems.jsx'));
-const MarketingPlan = lazyRetry(() => import('./MarketingPlan.jsx'));
-const VideoIdeas = lazyRetry(() => import('./VideoIdeas.jsx'));
-const ContentPlan = lazyRetry(() => import('./ContentPlan.jsx'));
-const MetricsView = lazyRetry(() => import('./MetricsView.jsx'));
-const Finance = lazyRetry(() => import('./Finance.jsx'));
-const ClientTasks = lazyRetry(() => import('./ClientTasks.jsx'));
-const ClientService = lazyRetry(() => import('./ClientService.jsx'));
-const ClientView = lazyRetry(() => import('./ClientView.jsx'));
-const ClientApprovals = lazyRetry(() => import('./ClientApprovals.jsx'));
-const SiteSettings = lazyRetry(() => import('./SiteSettings.jsx'));
+const BizTasks = lazyScreen(() => import('./BizTasks.jsx'));
+const Planner = lazyScreen(() => import('./Planner.jsx'));
+const Projects = lazyScreen(() => import('./Projects.jsx'));
+const Systems = lazyScreen(() => import('./Systems.jsx'));
+const MarketingPlan = lazyScreen(() => import('./MarketingPlan.jsx'));
+const VideoIdeas = lazyScreen(() => import('./VideoIdeas.jsx'));
+const ContentPlan = lazyScreen(() => import('./ContentPlan.jsx'));
+const MetricsView = lazyScreen(() => import('./MetricsView.jsx'));
+const Finance = lazyScreen(() => import('./Finance.jsx'));
+const ClientTasks = lazyScreen(() => import('./ClientTasks.jsx'));
+const ClientService = lazyScreen(() => import('./ClientService.jsx'));
+const ClientView = lazyScreen(() => import('./ClientView.jsx'));
+const ClientApprovals = lazyScreen(() => import('./ClientApprovals.jsx'));
+const SiteSettings = lazyScreen(() => import('./SiteSettings.jsx'));
 
 function BusinessPage({ view, advisorId, onNavigate, onSelectClient, viewClientId, viewTab, onViewClient, onViewTab }) {
   if (view === 'tasks') return <BizTasks advisorId={advisorId} />;

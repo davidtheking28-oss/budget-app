@@ -2,22 +2,25 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../supabaseClient.js';
 import { monthSummary } from '../budget/budgetMath.js';
 import { toast } from '../toast.js';
+import { screenCache } from '../screenCache.js';
 import { localISODate } from '../budget/monthUtils.js';
 import { computeHealthScore } from '../budget/insights.js';
 import { loadDocumentRows, docsMissing, docsMonths, docsRequired } from '../business/clientDocuments.js';
 
 export function useClientList(advisorId) {
-  const [clients, setClients] = useState([]);
-  const [tasks, setTasks] = useState([]);
+  const key = 'clients|' + advisorId;
+  const [clients, setClients] = useState(screenCache.get(key)?.clients || []);
+  const [tasks, setTasks] = useState(screenCache.get(key)?.tasks || []);
   const [taskErrorState, setTaskError] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!screenCache.has(key));
+  const loadedKey = useRef(screenCache.has(key) ? key : null);
   const [error, setError] = useState(null);
   const requestIdRef = useRef(0);
 
   const load = useCallback(async () => {
     if (!advisorId) return;
     const requestId = ++requestIdRef.current;
-    setLoading(true);
+    setLoading(!screenCache.has(key));
 
     const { data: roster, error } = await supabase
       .from('advisor_clients')
@@ -29,7 +32,7 @@ export function useClientList(advisorId) {
     if (requestId !== requestIdRef.current) return;
     if (error) { setError(error); setLoading(false); return; }
     setError(null);
-    if (!roster || !roster.length) { setClients([]); setTasks([]); setLoading(false); return; }
+    if (!roster || !roster.length) { loadedKey.current = key; setClients([]); setTasks([]); setLoading(false); return; }
 
     const clientIds = roster.map(c => c.client_id);
     const now = new Date();
@@ -106,15 +109,18 @@ export function useClientList(advisorId) {
     });
 
     if (requestId !== requestIdRef.current) return;
+    loadedKey.current = key;
     setTasks(taskRows || []);
     setTaskError(taskError);
     setClients(merged);
     setLoading(false);
-  }, [advisorId]);
+  }, [advisorId, key]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (loadedKey.current === key) screenCache.set(key, { clients, tasks }); }, [key, clients, tasks]);
 
   async function completeTask(task) {
+    requestIdRef.current++;
     setTasks(prev => prev.map(t => t.id === task.id ? { ...t, done: true } : t));
     const { error } = await supabase.from('advisor_tasks').update({ done: true, done_at: new Date().toISOString(), done_by: 'advisor' }).eq('id', task.id).eq('advisor_id', advisorId).eq('client_id', task.client_id);
     if (error) { setTasks(prev => prev.map(t => t.id === task.id ? { ...t, done: false } : t)); toast('לא ניתן להשלים את המשימה כרגע', 'error'); return false; }
