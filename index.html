@@ -3689,6 +3689,7 @@ function _stampChanges(){
     arr.forEach(it=>{
       if(!it||it.id==null)return;
       const id=String(it.id);seen.add(id);
+      if(k==='tx'&&!it.u&&!it.by&&!it.fx&&!m.has(id)&&!id.includes('|')&&typeof _cloudHousehold!=='undefined'&&(_cloudHousehold||_householdOwner))it.by=_cloudUser?.id;
       const sig=_itemSig(it);
       if(m.get(id)!==sig){it.u=now;m.set(id,_itemSig(it));}
       delete _syncMeta.del[k][id];
@@ -4313,13 +4314,19 @@ function txFixedLabel(t){
 function _txNeedsLabel(t){
   return t.needsAmount?'<span class="tx-tag tag-needs">חסר סכום</span>':t.needsCat?'<span class="tx-tag tag-needs">לסיווג</span>':'';
 }
+function _txByLabel(t){
+  const h=typeof _cloudHousehold!=='undefined'?_cloudHousehold:null;
+  if(!t.by||!h)return '';
+  const name=t.by===_cloudUser?.id?'אני':h.role==='member'&&t.by===h.owner_id?userSettings.name||h.owner_email?.split('@')[0]||'שותף/ה':h.role==='owner'&&t.by===h.member_id?h.member_email?.split('@')[0]||'שותף/ה':'';
+  return name?'<span class="tx-tag">נרשם: '+esc(name)+'</span>':'';
+}
 function txHtml(t){
   const icon = catIconSvg(t.cat);
   return '<div class="tx-item" data-txid="'+esc(t.id)+'" tabindex="0" role="button" onclick="editTx('+_jsId(t.id)+')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();editTx('+_jsId(t.id)+');}">'
     +'<div class="tx-icon '+(t.type==='income'?'income-icon':('expense-icon'+(CAT_COLOR[t.cat]?' cat-'+CAT_COLOR[t.cat]:'')))+'">'+icon+'</div>'
     +'<div class="tx-info">'
       +'<div class="tx-desc"><span class="tx-desc-name">'+esc(t.desc)+'</span></div>'
-      +'<div class="tx-meta">'+_txNeedsLabel(t)+txFixedLabel(t)+(t.note?'<span style="color:var(--text3);font-size:0.7rem">'+esc(t.note)+'</span>':'')+'</div>'
+      +'<div class="tx-meta">'+_txNeedsLabel(t)+txFixedLabel(t)+_txByLabel(t)+(t.note?'<span style="color:var(--text3);font-size:0.7rem">'+esc(t.note)+'</span>':'')+'</div>'
     +'</div>'
     +'<div class="tx-amount '+(t.type==='income'?'income-amt':'expense-amt')+'">'+fmt(t.amount)+'</div>'
     +'<button class="tx-del-btn" onclick="event.stopPropagation();deleteTx('+_jsId(t.id)+')" aria-label="מחק עסקה"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>'
@@ -4335,7 +4342,7 @@ function txSwipeHtml(t){
         +'<div class="tx-icon '+(t.type==='income'?'income-icon':('expense-icon'+(CAT_COLOR[t.cat]?' cat-'+CAT_COLOR[t.cat]:'')))+'">'+icon+'</div>'
         +'<div class="tx-info">'
           +'<div class="tx-desc"><span class="tx-desc-name">'+esc(t.desc)+'</span></div>'
-          +'<div class="tx-meta">'+_txNeedsLabel(t)+txFixedLabel(t)+(t.note?'<span style="color:var(--text3);font-size:0.7rem">'+esc(t.note)+'</span>':'')+'</div>'
+          +'<div class="tx-meta">'+_txNeedsLabel(t)+txFixedLabel(t)+_txByLabel(t)+(t.note?'<span style="color:var(--text3);font-size:0.7rem">'+esc(t.note)+'</span>':'')+'</div>'
         +'</div>'
         +'<div class="tx-amount '+(t.type==='income'?'income-amt':'expense-amt')+'">'+fmt(t.amount)+'</div>'
       +'</div>'
@@ -4724,7 +4731,7 @@ function toggleExpGroup(key){
 function _expTxCardHtml(t){
   return '<div class="budget-tx-card" data-txid="'+esc(t.id)+'">'
     +'<button type="button" class="budget-tx-top" onclick="event.stopPropagation();editTx('+_jsId(t.id)+')">'
-      +'<div class="budget-tx-desc-wrap"><div class="budget-tx-desc">'+esc(t.desc)+'</div><div class="budget-tx-date">'+heDate(t.date)+(t.needsCat||t.needsAmount?' '+_txNeedsLabel(t):'')+'</div></div>'
+      +'<div class="budget-tx-desc-wrap"><div class="budget-tx-desc">'+esc(t.desc)+'</div><div class="budget-tx-date">'+heDate(t.date)+(t.needsCat||t.needsAmount?' '+_txNeedsLabel(t):'')+' '+_txByLabel(t)+'</div></div>'
       +'<div class="budget-tx-amt">-'+fmt(t.amount)+'</div>'
     +'</button>'
     +'<div class="budget-tx-bottom">'
@@ -5079,6 +5086,7 @@ let _sb = null;
 let _cloudUser = null;
 let _cloudSaveTimer = null;
 let _householdOwner = null;
+let _partnerName = '';
 let _cloudHousehold = null;
 let _householdFor = null;
 let _realtimeChannel = null;
@@ -5712,7 +5720,7 @@ async function _loadHousehold(){
   if(!_cloudUser||!_sb)return;
   const uid=_cloudUser.id;
   // האם אני חבר בhousehold של מישהו?
-  const member=await _sb.from('households').select('owner_id,invite_code,member_email').eq('member_id',uid).maybeSingle();
+  const member=await _sb.from('households').select('owner_id,owner_email,invite_code,member_email').eq('member_id',uid).maybeSingle();
   // האם אני בעלים של household?
   const owned=member.error||member.data?null:await _sb.from('households').select('*').eq('owner_id',uid).maybeSingle();
   if(_cloudUser?.id!==uid)return;
@@ -7201,24 +7209,22 @@ function updateSettingAvatar(){
   else av.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"/></svg>';
 }
 function updatePartnerFromHousehold(){
-  const prevPartner=userSettings.partnerName||'';
   if(_cloudHousehold&&_cloudHousehold.role==='owner'&&_cloudHousehold.member_email)
-    userSettings.partnerName=_cloudHousehold.member_email.split('@')[0];
+    _partnerName=_cloudHousehold.member_email.split('@')[0];
   else if(_cloudHousehold&&_cloudHousehold.role==='member')
-    userSettings.partnerName='שותף/ה';
+    _partnerName='שותף/ה';
   else
-    userSettings.partnerName='';
-  if(userSettings.partnerName!==prevPartner)saveSettingsData();
+    _partnerName='';
   updateHeaderTitle();
-  const hasP=!!userSettings.partnerName;
+  const hasP=!!_partnerName;
   const row=document.getElementById('partnerRow');
   const btn=document.getElementById('addPartnerBtn');
   if(row)row.style.display=hasP?'':'none';
   if(btn)btn.style.display=hasP?'none':'';
   const lbl=document.getElementById('settingPartnerLabel');
-  if(lbl)lbl.textContent=userSettings.partnerName||'—';
+  if(lbl)lbl.textContent=_partnerName||'—';
   const av=document.getElementById('settingPartnerAvatar');
-  if(av)av.textContent=userSettings.partnerName?userSettings.partnerName[0].toUpperCase():'?';
+  if(av)av.textContent=_partnerName?_partnerName[0].toUpperCase():'?';
 }
 function saveSettings(){
   const _sn=document.getElementById('settingName');if(_sn)userSettings.name=_sn.value.trim();
@@ -7230,7 +7236,7 @@ function saveSettings(){
 function updateHeaderTitle(){
   const el = document.querySelector('.header-title h1');
   if(!el) return;
-  const n = userSettings.name, p = userSettings.partnerName;
+  const n = userSettings.name, p = _partnerName;
   if(n && p)      el.textContent = n + ' & ' + p;
   else if(n)      el.textContent = 'תקציב של ' + n;
   else            el.textContent = 'שקל שקל';

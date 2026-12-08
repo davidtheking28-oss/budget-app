@@ -527,15 +527,22 @@ test('tab swipe leaves transaction gestures alone and cancels interrupted gestur
 
 test('opening the app does not restamp unchanged settings with an empty name',()=>{
   let saves=0;
-  const ctx=functions(['updatePartnerFromHousehold'],{userSettings:{name:'',partnerName:''},_cloudHousehold:null,saveSettingsData:()=>{saves++;},updateHeaderTitle:()=>{},document:{getElementById:()=>null}});
+  const ctx=functions(['updatePartnerFromHousehold'],{userSettings:{name:'',partnerName:''},_partnerName:'',_cloudHousehold:null,saveSettingsData:()=>{saves++;},updateHeaderTitle:()=>{},document:{getElementById:()=>null}});
   ctx.updatePartnerFromHousehold();
   assert.equal(saves,0);
   ctx._cloudHousehold={role:'owner',member_email:'dana@example.com'};
   ctx.updatePartnerFromHousehold();
-  assert.equal(saves,1);
-  assert.equal(ctx.userSettings.partnerName,'dana');
-  ctx.updatePartnerFromHousehold();
-  assert.equal(saves,1);
+  assert.equal(saves,0);
+  assert.equal(ctx._partnerName,'dana');
+  assert.equal(ctx.userSettings.partnerName,'');
+});
+test('a new shared expense remembers who recorded it and old ones stay unmarked',()=>{
+  const old={id:1,u:5},fresh={id:2},auto={id:'fx|2026-12|rent',fx:true};
+  const ctx=functions(['_stampChanges'],{_collections:()=>[['tx',[old,fresh,auto]]],_syncShadow:{},_syncMeta:{bu:{},del:{tx:{},budgets:{}}},_itemSig:t=>String(t.id),budgets:{},_cloudHousehold:{role:'owner'},_householdOwner:null,_cloudUser:{id:'me'}});
+  ctx._stampChanges();
+  assert.equal(fresh.by,'me');
+  assert.equal(old.by,undefined);
+  assert.equal(auto.by,undefined);
 });
 test('cloud name fills an empty local name even when local settings look newer',async()=>{
   const cloudRow={updated_at:'2026-10-15T07:00:00.000Z',sync_meta:{},settings:{name:'David',partnerName:'',incomeSources:[]}};
