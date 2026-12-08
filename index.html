@@ -5788,7 +5788,7 @@ function _forgetLocalBudget(){
 let _advisorLink = null;
 async function _loadAdvisorLink(){
   if(!_cloudUser||!_sb)return;
-  const {data,error}=await _sb.from('advisor_clients').select('id,advisor_id,client_id,client_email,status,created_at,requested_by_client').eq('client_id',_cloudUser.id).order('created_at',{ascending:false}).limit(5);
+  const {data,error}=await _sb.from('advisor_clients').select('id,advisor_id,client_id,client_email,status,created_at,requested_by_client,docs_waived').eq('client_id',_cloudUser.id).order('created_at',{ascending:false}).limit(5);
   if(error){return;}
   _advisorLink=data?.find(l=>l.status==='active')||data?.[0]||null;
   _applyApprovalLock();
@@ -5812,7 +5812,7 @@ function _maybeWelcomeVideo(){
 const DOCS_CUTOFF='2026-11-16';
 const DOCS_KINDS=[['bank','עו"ש'],['credit','אשראי']];
 const DOCS_MONTHS_HE=['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
-function _docsRequired(l){return !!(l&&l.status==='active'&&l.requested_by_client&&String(l.created_at||'')>=DOCS_CUTOFF);}
+function _docsRequired(l){return !!(l&&l.status==='active'&&l.requested_by_client&&!l.docs_waived&&String(l.created_at||'')>=DOCS_CUTOFF);}
 function _docsMonths(startIso){
   const s=new Date(startIso);
   const y=s.getFullYear(),m=s.getMonth();

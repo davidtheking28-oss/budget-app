@@ -11,7 +11,7 @@ const IMAGE = /\.(png|jpe?g|webp|gif)$/i;
 
 const countLabel = n => n === 1 ? 'קובץ אחד' : `${n} קבצים`;
 
-export default function ClientDocuments({ clientId, client }) {
+export default function ClientDocuments({ advisorId, clientId, client, onChanged }) {
   const [rows, setRows] = useState(null);
   const [previews, setPreviews] = useState({});
   const [error, setError] = useState(false);
@@ -43,6 +43,13 @@ export default function ClientDocuments({ clientId, client }) {
     return () => { cancelled = true; };
   }, [clientId, attempt, refreshed]);
 
+  async function setWaived(docs_waived) {
+    const { error: err } = await supabase.from('advisor_clients').update({ docs_waived }).eq('id', client.id).eq('advisor_id', advisorId);
+    if (err) { toast('לא הצלחנו לשמור, נסה שוב', 'error'); return; }
+    toast(docs_waived ? 'דרישת המסמכים בוטלה' : 'דרישת המסמכים חזרה', 'success');
+    onChanged();
+  }
+
   async function openFile(file) {
     const viewable = IMAGE.test(file.file_name) || /\.pdf$/i.test(file.file_name);
     const tab = viewable ? window.open('', '_blank') : null;
@@ -58,11 +65,14 @@ export default function ClientDocuments({ clientId, client }) {
   if (!rows) return <Skeleton height="220px" radius="18px" />;
 
   const required = docsRequired(client) ? docsMonths(client.created_at) : [];
+  const waiveButton = docsRequired({ ...client, docs_waived: false }) && (
+    <button type="button" className={styles.btnGhost} onClick={() => setWaived(!client.docs_waived)}>{client.docs_waived ? 'החזרת דרישת המסמכים' : 'ביטול דרישת המסמכים'}</button>
+  );
 
   if (!required.length && !rows.length) {
     return (
       <section className={styles.card}>
-        <div className={styles.emptyState}><span>הלקוח הזה לא נדרש להעלות מסמכי פתיחה.</span></div>
+        <div className={styles.emptyState}><span>{client?.docs_waived ? 'ביטלת את דרישת המסמכים ללקוח הזה.' : 'הלקוח הזה לא נדרש להעלות מסמכי פתיחה.'}</span>{waiveButton}</div>
       </section>
     );
   }
@@ -82,6 +92,7 @@ export default function ClientDocuments({ clientId, client }) {
       <div className={docs.summary}>
         <span className={docs.total}>{rows.length ? `הועלו ${countLabel(rows.length)}` : 'עדיין לא הועלו קבצים'}</span>
         {required.length > 0 && <span className={missing.length ? docs.missingText : docs.complete}>{missing.length ? `חסר: ${missingText}` : 'כל המסמכים הנדרשים הועלו'}</span>}
+        {waiveButton}
       </div>
       {doubled > 0 && <p className={docs.warning} role="status">{doubled === 1 ? 'קובץ אחד הועלה' : `${doubled} קבצים הועלו`} ביותר ממקום אחד (מסומנים בטבלה). כדאי לבדוק עם הלקוח מה עו"ש ומה אשראי.</p>}
       <div className={docs.head} aria-hidden="true">

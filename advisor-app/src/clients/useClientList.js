@@ -21,7 +21,7 @@ export function useClientList(advisorId) {
 
     const { data: roster, error } = await supabase
       .from('advisor_clients')
-      .select('id, client_id, client_email, name, created_at, requested_by_client')
+      .select('id, client_id, client_email, name, created_at, requested_by_client, docs_waived')
       .eq('advisor_id', advisorId)
       .eq('status', 'active')
       .order('created_at', { ascending: false });

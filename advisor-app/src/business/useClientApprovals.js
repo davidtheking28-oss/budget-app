@@ -15,7 +15,7 @@ export function useClientApprovals(advisorId) {
     setError(null);
     try {
       const [{ data: baseRows, error: linkError }, { data: archiveRows, error: archiveError }, { data: noteRows, error: noteError }] = await Promise.all([
-        supabase.from('advisor_clients').select('id, client_id, client_email, name, phone, invited_email, status, requested_by_client, created_at').eq('advisor_id', advisorId).order('created_at', { ascending: false }),
+        supabase.from('advisor_clients').select('id, client_id, client_email, name, phone, invited_email, status, requested_by_client, docs_waived, created_at').eq('advisor_id', advisorId).order('created_at', { ascending: false }),
         supabase.from('advisor_client_archive').select('id, client_email, state, created_at').eq('advisor_id', advisorId).order('created_at', { ascending: false }),
         supabase.from('advisor_client_notes').select('id, background')
       ]);

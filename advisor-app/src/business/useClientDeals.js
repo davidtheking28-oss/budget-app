@@ -18,7 +18,7 @@ export function useClientDeals(advisorId) {
     try {
     const { data: links, error: linkError } = await supabase
       .from('advisor_clients')
-      .select('id, client_id, client_email, name, phone, created_at, requested_by_client')
+      .select('id, client_id, client_email, name, phone, created_at, requested_by_client, docs_waived')
       .eq('advisor_id', advisorId)
       .in('status', ['active', 'manual'])
       .order('created_at', { ascending: false });
