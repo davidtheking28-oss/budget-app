@@ -25,10 +25,6 @@
   background: var(--primary-hover);
 }
 
-.primary:active:not(:disabled) {
-  transform: scale(0.96);
-}
-
 .ghost {
   background: none;
   border: 1px solid var(--border);
@@ -38,10 +34,6 @@
 .ghost:hover:not(:disabled) {
   border-color: rgba(var(--accent-rgb), 0.5);
   color: var(--text);
-}
-
-.ghost:active:not(:disabled) {
-  transform: scale(0.96);
 }
 
 @media (max-width: 860px) {

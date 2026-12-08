@@ -112,6 +112,7 @@
 .loanTr { cursor: pointer; }
 
 .loanTr:hover td { background: var(--hover); }
+.loanTr:active td { background: var(--hover); filter: brightness(0.92); }
 
 .loanMonthly { color: var(--text); font-weight: 700; }
 

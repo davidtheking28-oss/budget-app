@@ -8619,10 +8619,11 @@ function renderBudget(){
   const now=new Date();
   const f=yearly?_sumFiguresYear(currentYear,currentYear===now.getFullYear()?now.getMonth():11):_sumFigures();
   let title=names[tab]+(yearly?' · '+currentYear:''),sub,fig,figCls,groups;
+  const noPlan=tab==='compare'&&f.planExp<=0;
   if(tab==='compare'){
     const gap=f.planExp-f.actExp;
-    sub=gap>=0?'נשארו בתקציב ההוצאות':'חריגה מתקציב ההוצאות';
-    fig=fmt(Math.abs(gap));figCls=gap>=0?'pos':'neg';
+    sub=noPlan?'עוד לא הוגדר תקציב הוצאות':gap>=0?'נשארו בתקציב ההוצאות':'חריגה מתקציב ההוצאות';
+    fig=noPlan?'':fmt(Math.abs(gap));figCls=gap>=0?'pos':'neg';
     groups=[{label:'הכנסות',bars:[{val:f.planInc,cls:'inc plan'},{val:f.actInc,cls:'inc'}]},{label:'הוצאות',bars:[{val:f.planExp,cls:'exp plan'},{val:f.actExp,cls:'exp'}]}];
   } else {
     const inc=tab==='plan'?f.planInc:f.actInc,exp=tab==='plan'?f.planExp:f.actExp,net=_sumFlowOf(tab==='plan'?f.plan:f.actual).flow;
@@ -8634,7 +8635,7 @@ function renderBudget(){
   const empty=maxVal<=0?'<div class="budget-tx-empty">'+(yearly?'אין עדיין נתונים לשנה זו':'אין עדיין נתונים לחודש זה')+'</div>':'';
   cardEl.innerHTML='<div class="sum-card"><div class="sum-title">'+title+'</div>'
     +'<div class="sum-fig-row"><span class="sum-sub">'+sub+'</span><span class="sum-fig '+figCls+'"><bdi dir="ltr">'+fig+'</bdi></span></div>'
-    +_sumChartHtml(groups,_sumNiceMax(maxVal))+empty+'</div>'+_sumDetailHtml(tab,f);
+    +_sumChartHtml(groups,_sumNiceMax(maxVal))+empty+(noPlan&&!yearly?'<button type="button" class="btn btn-outline btn-full" onclick="openVariableBudgets()">הגדר תקציב +</button>':'')+'</div>'+_sumDetailHtml(tab,f);
 }
 function openVariableBudgets(){
   showPage('transactions',document.getElementById('nav-transactions'));
