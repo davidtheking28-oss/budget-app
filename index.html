@@ -5730,6 +5730,19 @@ async function _loadHousehold(){
     if(cached?.uid===uid){_householdOwner=cached.owner;_householdFor=uid;}
     return;
   }
+  let seen=localStorage.getItem('budget_shared_owner');
+  try{const cached=JSON.parse(localStorage.getItem('household_owner_cache'));if(!seen&&cached?.uid===uid)seen=cached.owner;}catch(e){}
+  if(seen&&seen!==member.data?.owner_id){
+    const session=(await _sb.auth.getSession()).data?.session;
+    if(session?.user?.id!==uid||_cloudUser?.id!==uid||localStorage.getItem('budget_local_owner')!==uid)return;
+    _localAccountReady=false;
+    clearTimeout(_cloudSaveTimer);
+    localStorage.removeItem('household_owner_cache');
+    _forgetLocalBudget();
+    location.reload();
+    return;
+  }
+  if(member.data)localStorage.setItem('budget_shared_owner',member.data.owner_id);
   _householdOwner=member.data?member.data.owner_id:null;
   _cloudHousehold=member.data?{role:'member',...member.data}:owned.data?{role:'owner',...owned.data}:null;
   _householdFor=uid;
@@ -5792,6 +5805,7 @@ async function leaveHousehold(){
 function _forgetLocalBudget(){
   _householdFor=null;
   const names=['budget_tx','budget_goals','budget_subs','budget_limits','budget_loans','budget_payments','budget_fixed','budget_insurances','budget_settings','budget_settings_ts','budget_settings_base','budget_sync_meta','budget_sync_pending'];
+  localStorage.removeItem('budget_shared_owner');
   [...names,...names.map(name=>name+'_business'),'budget_autobackup','budget_autobackup_prev','budget_autobackup_ts'].forEach(key=>localStorage.removeItem(key));
 }
 // ── Advisor link (client side) ──────────────────────────────────

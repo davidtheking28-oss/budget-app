@@ -2156,6 +2156,25 @@ test('a failed household lookup never falls back to the member own row',async()=
   const cached=make({household_owner_cache:JSON.stringify({uid:'me',owner:'partner'})});await cached._loadHousehold();assert.equal(cached._getDataUserId(),'partner');
 });
 
+test('a member whose sharing was cancelled drops the shared budget instead of copying it',async()=>{
+  const make=values=>{
+    let reloads=0;
+    const ctx=functions(['_loadHousehold','_forgetLocalBudget','_getDataUserId'],{localStorage:storage(values),_cloudUser:{id:'me'},_householdOwner:null,_householdFor:null,_cloudHousehold:null,_localAccountReady:true,_cloudSaveTimer:null,clearTimeout,location:{reload:()=>{reloads++;}},_sb:{from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:null,error:null})})})}),auth:{getSession:async()=>({data:{session:{user:{id:'me'}}}})}}});
+    return {ctx,reloads:()=>reloads};
+  };
+  for(const mark of [{budget_shared_owner:'partner'},{household_owner_cache:JSON.stringify({uid:'me',owner:'partner'})}]){
+    const gone=make({budget_local_owner:'me',budget_tx:'[1]',...mark});
+    await gone.ctx._loadHousehold();
+    assert.equal(gone.reloads(),1);
+    assert.equal(gone.ctx.localStorage.getItem('budget_tx'),null);
+    assert.equal(gone.ctx._getDataUserId(),undefined);
+  }
+  const solo=make({budget_local_owner:'me',budget_tx:'[1]'});
+  await solo.ctx._loadHousehold();
+  assert.equal(solo.reloads(),0);
+  assert.equal(solo.ctx.localStorage.getItem('budget_tx'),'[1]');
+});
+
 test('two devices copying the same recurring row get the same id, which stays short',()=>{
   const ctx=functions(['_recurId','_sanitizeIds']);
   let t={id:1759000000000.123};
