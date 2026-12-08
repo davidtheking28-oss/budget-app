@@ -46,7 +46,7 @@ export default function ClientDocuments({ advisorId, clientId, client, onChanged
   async function setWaived(docs_waived) {
     const { error: err } = await supabase.from('advisor_clients').update({ docs_waived }).eq('id', client.id).eq('advisor_id', advisorId);
     if (err) { toast('לא הצלחנו לשמור, נסה שוב', 'error'); return; }
-    toast(docs_waived ? 'דרישת המסמכים בוטלה' : 'דרישת המסמכים חזרה', 'success');
+    toast(docs_waived ? 'סומן שקיבלת את המסמכים' : 'הסימון בוטל, המשימה חזרה ללקוח', 'success');
     onChanged();
   }
 
@@ -66,13 +66,13 @@ export default function ClientDocuments({ advisorId, clientId, client, onChanged
 
   const required = docsRequired(client) ? docsMonths(client.created_at) : [];
   const waiveButton = docsRequired({ ...client, docs_waived: false }) && (
-    <button type="button" className={styles.btnGhost} onClick={() => setWaived(!client.docs_waived)}>{client.docs_waived ? 'החזרת דרישת המסמכים' : 'ביטול דרישת המסמכים'}</button>
+    <button type="button" className={styles.btnGhost} onClick={() => setWaived(!client.docs_waived)}>{client.docs_waived ? 'ביטול הסימון שקיבלתי' : 'קיבלתי את המסמכים'}</button>
   );
 
   if (!required.length && !rows.length) {
     return (
       <section className={styles.card}>
-        <div className={styles.emptyState}><span>{client?.docs_waived ? 'ביטלת את דרישת המסמכים ללקוח הזה.' : 'הלקוח הזה לא נדרש להעלות מסמכי פתיחה.'}</span>{waiveButton}</div>
+        <div className={styles.emptyState}><span>{client?.docs_waived ? 'סימנת שקיבלת את המסמכים מהלקוח.' : 'הלקוח הזה לא נדרש להעלות מסמכי פתיחה.'}</span>{waiveButton}</div>
       </section>
     );
   }
@@ -91,6 +91,7 @@ export default function ClientDocuments({ advisorId, clientId, client, onChanged
     <section className={docs.panel}>
       <div className={docs.summary}>
         <span className={docs.total}>{rows.length ? `הועלו ${countLabel(rows.length)}` : 'עדיין לא הועלו קבצים'}</span>
+        {client?.docs_waived && <span className={docs.complete}>סימנת שקיבלת את המסמכים</span>}
         {required.length > 0 && <span className={missing.length ? docs.missingText : docs.complete}>{missing.length ? `חסר: ${missingText}` : 'כל המסמכים הנדרשים הועלו'}</span>}
         {waiveButton}
       </div>

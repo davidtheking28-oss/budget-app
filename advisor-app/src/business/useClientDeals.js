@@ -37,7 +37,7 @@ export function useClientDeals(advisorId) {
     setRows((links || []).map(link => {
       const clientMeetings = (appointments || []).filter(row => row.client_id === link.client_id);
       const nextAppointment = clientMeetings.filter(row => row.status !== 'declined' && new Date(row.scheduled_at).getTime() > Date.now()).sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at))[0] || null;
-      const uploaded = !!documents && docsRequired(link) && !docsMissing(documents.filter(row => row.client_id === link.client_id), docsMonths(link.created_at)).length;
+      const uploaded = !!link.docs_waived || (!!documents && docsRequired(link) && !docsMissing(documents.filter(row => row.client_id === link.client_id), docsMonths(link.created_at)).length);
       return { ...link, nextAppointment: nextAppointment ? { ...nextAppointment, status: meetingPresentationStatus(nextAppointment) } : null, deal: { ...(byLink[link.id] || {}), journey: markUploadedDocuments(syncJourneyMeetings(byLink[link.id]?.journey, clientMeetings), uploaded) } };
     }));
     } catch (err) { if (request === requestRef.current && !background) setError(err); }
