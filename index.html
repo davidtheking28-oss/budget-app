@@ -8766,7 +8766,7 @@ function deletePayment(id){
   const idx=payments.findIndex(p=>p.id===id);if(idx<0)return;
   const backup=payments[idx];
   payments.splice(idx,1);saveData();renderPayments();refreshAll();
-  showUndoToast('🗑️ התשלום נמחק',()=>{payments.splice(idx,0,backup);saveData();renderPayments();refreshAll();},()=>{});
+  showUndoToast('🗑️ התשלום נמחק',()=>{payments.splice(idx,0,backup);_fxRevive('עסקאות בתשלומים');saveData();renderPayments();refreshAll();},()=>{});
 }
 async function _expEditPayment(id){
   const p=payments.find(x=>x.id===id);if(!p)return;
@@ -8781,7 +8781,7 @@ async function _expEditPayment(id){
   const tot=parseInt(total,10)||0;
   const r=remaining===''?tot:Math.max(0,Math.min(tot,parseFloat(remaining)||0));
   p.name=name.trim();p.txTotal=parseFloat(txTotal)||0;p.amount=_payMonthly(txTotal,tot);p.total=tot;p.current=tot-r;p.currentAnchor=_curMonthKey();
-  saveData();refreshAll();renderPayments();
+  _fxRevive('עסקאות בתשלומים');saveData();refreshAll();renderPayments();
 }
 async function _expEditInsurance(id){
   const i=insurances.find(x=>x.id===id);if(!i)return;
@@ -8825,7 +8825,7 @@ async function _expAddPayment(){
   const since=localISO(new Date(Date.now()-60*864e5)),full=parseFloat(txTotal)||0;
   const bought=n>1&&full>0&&transactions.find(t=>t.type==='expense'&&!t.fx&&Math.abs((+t.amount||0)-full)<1&&(t.date||'')>=since);
   if(bought&&await confirmSheet({icon:'💳',title:'הקנייה כבר רשומה',message:'נמצאה הוצאה של '+fmt(bought.amount)+' ('+(bought.desc||bought.cat)+', '+heDate(bought.date)+'). התשלומים החודשיים כבר נספרים, אז הקנייה המלאה תיספר פעמיים. למחוק אותה?',confirmText:'למחוק את הקנייה',cancelText:'להשאיר'}))transactions=transactions.filter(t=>t!==bought);
-  saveData();refreshAll();renderPayments();
+  _fxRevive('עסקאות בתשלומים');saveData();refreshAll();renderPayments();
   showToast('✓ תשלום נוסף');
 }
 function updatePayment(id,field,val){
@@ -8846,6 +8846,7 @@ function updatePayment(id,field,val){
     card.querySelector('[data-cell="meta"]').textContent=_payMeta(p);
     card.classList.toggle('pay-card-done',(parseFloat(p.total)||0)>0&&c.left<=0);
   }
+  _fxRevive('עסקאות בתשלומים');
   _payRefreshTotal();
   saveDataDebounced();
 }
@@ -9188,6 +9189,7 @@ function _fxApply(){
   });
   return changed;
 }
+function _fxRevive(cat){delete _syncMeta.del.tx[_fxTxId(_curMonthKey(),cat)];}
 function _fxPushMonth(cat){
   const mkey=_curMonthKey();
   delete _syncMeta.del.tx[_fxTxId(mkey,cat)];
@@ -9440,7 +9442,7 @@ function saveEditSub(){
   s.cycle=document.getElementById('editSubCycle').value;
   s.category=document.getElementById('editSubCategory').value;
   s.nextDate=nextDate;
-  saveData();closeSheet('editSubSheet');showToast('✓ המנוי עודכן');refreshAll();
+  _fxRevive('מנויים ושירותים');saveData();closeSheet('editSubSheet');showToast('✓ המנוי עודכן');refreshAll();
 }
 function addSubscription(){
   const name=document.getElementById('subName').value.trim();
@@ -9454,6 +9456,7 @@ function addSubscription(){
   const match=subLookup(name);
   const emoji=match?match.emoji:'🔄';
   subscriptions.push({id:Date.now(),name,emoji,category,amount,cycle,nextDate,active:true});
+  _fxRevive('מנויים ושירותים');
   saveData();
   document.getElementById('subName').value='';document.getElementById('subAmount').value='';
   const prev=document.getElementById('subLogoPreview');if(prev)prev.innerHTML='';
@@ -9470,7 +9473,7 @@ function deleteSub(id,btn){
     subscriptions=subscriptions.filter(sub=>sub.id!==id);
     saveData();refreshAll();renderUpcoming();
     showUndoToast('🗑️ מנוי נמחק',()=>{
-      subscriptions.splice(idx,0,backup);
+      subscriptions.splice(idx,0,backup);_fxRevive('מנויים ושירותים');
       transactions.forEach(t=>{if(unrecurredIds.includes(t.id))t.recurring=true;});
       saveData();refreshAll();renderUpcoming();
     },()=>{});
@@ -9494,8 +9497,8 @@ function deleteSub(id,btn){
 }
 function toggleSub(id){
   const s=subscriptions.find(s=>s.id===id);if(!s)return;
-  s.active=!s.active;saveData();renderSubscriptions();renderUpcoming();
-  showUndoToast(s.active?'✓ המנוי הופעל מחדש':'⏸️ המנוי הושהה',()=>{s.active=!s.active;saveData();renderSubscriptions();renderUpcoming();},()=>{});
+  s.active=!s.active;_fxRevive('מנויים ושירותים');saveData();refreshAll();renderSubscriptions();renderUpcoming();
+  showUndoToast(s.active?'✓ המנוי הופעל מחדש':'⏸️ המנוי הושהה',()=>{s.active=!s.active;_fxRevive('מנויים ושירותים');saveData();refreshAll();renderSubscriptions();renderUpcoming();},()=>{});
 }
 const BRAND_ICONS={
   // Streaming & Entertainment
@@ -9787,6 +9790,7 @@ function saveLoan(){
   }else{
     loans.push({id:Date.now(),...patch,..._loanMoneyPatch(null,monthly,remaining)});
   }
+  _fxRevive('החזר הלוואות + חיוב קבוע');
   saveData();
   _clearLoanForm();
   _editingLoanId=null;
@@ -9804,7 +9808,7 @@ function deleteLoan(id){
   loans=loans.filter(l=>l.id!==id);
   saveData();
   refreshAll();
-  showUndoToast('🗑️ ההלוואה הוסרה',()=>{loans.splice(idx,0,backup);saveData();refreshAll();},()=>{});
+  showUndoToast('🗑️ ההלוואה הוסרה',()=>{loans.splice(idx,0,backup);_fxRevive('החזר הלוואות + חיוב קבוע');saveData();refreshAll();},()=>{});
 }
 function renderOverdraftCard(){
   const el=document.getElementById('overdraftCard');
