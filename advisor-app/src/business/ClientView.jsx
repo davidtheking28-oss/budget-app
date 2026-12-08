@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useState } from 'react';
+import { supabase } from '../supabaseClient.js';
 import { lazyRetry } from '../lazyRetry.js';
 import { createPortal } from 'react-dom';
 import { requestNavigation } from '../navigationGuard.js';
@@ -82,6 +83,19 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
     window.history.replaceState(null, '', window.location.pathname + '?' + params.toString());
   }, [ym, mode, period, chip]);
 
+
+  const partnerFor = clients.find(c => c.client_id === clientId)?.client_id;
+  const [partner, setPartner] = useState(null);
+  useEffect(() => {
+    setPartner(null);
+    if (!partnerFor) return;
+    let current = true;
+    supabase.from('households').select('owner_id, owner_email, member_id, member_email').or(`owner_id.eq.${partnerFor},member_id.eq.${partnerFor}`).then(({ data }) => {
+      const home = data?.find(h => h.member_id === partnerFor) || data?.find(h => h.member_id);
+      if (current && home) setPartner(home.member_id === partnerFor ? home.owner_email : home.member_email);
+    });
+    return () => { current = false; };
+  }, [partnerFor]);
 
   if (error) return <ErrorState onRetry={reload} />;
   if (loading) return <Skeleton height="220px" radius="18px" />;
@@ -172,7 +186,7 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
       <div className={styles.viewHead + ' ' + navigation.context}>
         <h1 className={styles.viewTitle}>תצוגת לקוח</h1>
         <CategorySelect label="בחירת לקוח" value={clientId || ''} options={[{ key: '', label: 'בחירת לקוח' }, ...clients.map(c => ({ key: c.client_id, label: c.name || c.client_email }))]} onChange={changeClient} />
-        {client && <span className={navigation.contextHint}>המסכים כפי שהם מופיעים אצל הלקוח</span>}
+        {client && <span className={navigation.contextHint}>{partner ? `תקציב משותף עם ${partner}` : 'המסכים כפי שהם מופיעים אצל הלקוח'}</span>}
       </div>
       <div className={navigation.navigation}>
         <div className={navigation.tabs} role="group" aria-label="אזור בכרטיס הלקוח">

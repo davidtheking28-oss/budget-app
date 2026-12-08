@@ -8,6 +8,7 @@ import { rollPlan, withPlan } from './planHistory.js';
 import { createContext, useCallback, useContext, useEffect, useReducer, useRef } from 'react';
 import { supabase } from '../supabaseClient.js';
 import { toast } from '../toast.js';
+import { budgetOwnerId } from './budgetOwner.js';
 
 const EMPTY = { transactions: [], budgets: {}, goals: [], subscriptions: [], loans: [], payments: [], fixed_expenses: [], insurances: [], assets: [], grooming: [], events: [], education: [], annualExpenses: [], mortgage_scenario: null };
 
@@ -258,16 +259,17 @@ function fetchEntry(clientUserId, mode) {
   const pending = inflight.get(key);
   if (pending) return pending;
   const gen = generation.get(key) || 0;
-  const promise = supabase
-    .from('budget_data')
-    .select('*')
-    .eq('user_id', clientUserId)
-    .maybeSingle()
+  let target;
+  const promise = budgetOwnerId(supabase, clientUserId)
+    .then(owner => {
+      target = owner.id;
+      return owner.error ? { data: null, error: owner.error } : supabase.from('budget_data').select('*').eq('user_id', target).maybeSingle();
+    })
     .then(({ data: row, error }) => {
       if (inflight.get(key) === promise) inflight.delete(key);
       if ((generation.get(key) || 0) !== gen) return;
       if (error) { setEntry(key, { data: null, error, ts: Date.now() }); return; }
-      setEntry(key, { data: unwrap(row, clientUserId, mode), row, error: null, ts: Date.now() });
+      setEntry(key, { data: unwrap(row, target, mode), row, target, error: null, ts: Date.now() });
     });
   inflight.set(key, promise);
   return promise;
@@ -289,17 +291,18 @@ function evictClient(clientUserId) {
 function retainChannel(clientUserId) {
   let entry = channels.get(clientUserId);
   if (!entry) {
+    // one row backs both modes, so a change must refresh whichever of them is cached
+    const refresh = () => {
+      for (const m of MODES) {
+        const k = keyOf(clientUserId, m);
+        if (!cache.has(k) && !listeners.has(k)) continue;
+        invalidate(k);
+        fetchEntry(clientUserId, m);
+      }
+    };
     const channel = supabase
       .channel(`budget_data:${clientUserId}`)
-      // one row backs both modes, so a change must refresh whichever of them is cached
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'budget_data', filter: `user_id=eq.${clientUserId}` }, () => {
-        for (const m of MODES) {
-          const k = keyOf(clientUserId, m);
-          if (!cache.has(k) && !listeners.has(k)) continue;
-          invalidate(k);
-          fetchEntry(clientUserId, m);
-        }
-      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'budget_data', filter: `user_id=eq.${clientUserId}` }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'advisor_clients', filter: `client_id=eq.${clientUserId}` }, (payload) => {
         const status = payload.new?.status;
         if (payload.eventType === 'DELETE' || (status && status !== 'active')) evictClient(clientUserId);
@@ -307,6 +310,14 @@ function retainChannel(clientUserId) {
       .subscribe();
     entry = { channel, count: 0 };
     channels.set(clientUserId, entry);
+    const created = entry;
+    budgetOwnerId(supabase, clientUserId).then(({ id }) => {
+      if (id === clientUserId || channels.get(clientUserId) !== created) return;
+      created.shared = supabase
+        .channel(`budget_data:${clientUserId}:shared`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'budget_data', filter: `user_id=eq.${id}` }, refresh)
+        .subscribe();
+    });
   }
   entry.count++;
   return () => {
@@ -314,6 +325,7 @@ function retainChannel(clientUserId) {
     if (entry.count === 0 && channels.get(clientUserId) === entry) {
       channels.delete(clientUserId);
       supabase.removeChannel(entry.channel);
+      if (entry.shared) supabase.removeChannel(entry.shared);
     }
   };
 }
@@ -331,15 +343,21 @@ async function doSave(k, clientUserId, mode, advisorId, patchOrFn) {
   let patch = stampSync(prev, first);
   const next = { ...prev, ...patch };
   invalidate(k);
-  setEntry(k, { data: next, row: baseRow, error: null, ts: Date.now() });
+  setEntry(k, { data: next, row: baseRow, target: previousEntry?.target, error: null, ts: Date.now() });
   let error = null;
   let savedBundle;
   let savedRow;
+  let target = clientUserId;
+  let moved = false;
   try {
-    for (let attempt = 0; attempt < 4; attempt++) {
+    const owner = await budgetOwnerId(supabase, clientUserId);
+    target = owner.id;
+    moved = !!previousEntry?.target && previousEntry.target !== target;
+    error = owner.error || (moved ? { message: 'shared budget changed' } : null);
+    for (let attempt = 0; !owner.error && !moved && attempt < 4; attempt++) {
       let freshRow = attempt === 0 && baseRow?.updated_at ? baseRow : null;
       if (!freshRow) {
-        const result = await supabase.from('budget_data').select('*').eq('user_id', clientUserId).maybeSingle();
+        const result = await supabase.from('budget_data').select('*').eq('user_id', target).maybeSingle();
         if (result.error) { error = result.error; break; }
         freshRow = result.data;
       }
@@ -359,7 +377,7 @@ async function doSave(k, clientUserId, mode, advisorId, patchOrFn) {
       const linked = linkedFixedBudgetPatch({ ...freshBundle, ...merged, businessMode: mode === 'business' });
       const mergedPatch = linked ? stampSync(freshBundle, { ...merged, ...linked }) : merged;
       const row = {
-        user_id: clientUserId, updated_by: advisorId,
+        user_id: target, updated_by: advisorId,
         updated_at: new Date(Math.max(Date.now(), (Date.parse(freshRow?.updated_at) || 0) + 1)).toISOString(),
       };
       if (mode === 'business') row.business = { ...freshBundle, ...mergedPatch };
@@ -378,11 +396,12 @@ async function doSave(k, clientUserId, mode, advisorId, patchOrFn) {
     // Roll back but leave `error` null: the cache is shared across tabs, and a failed
     // write must not replace every screen's valid data with a full-page error. The
     // toast carries the failure; `error` stays reserved for a failed read.
-    if (cache.get(k)?.data === next) setEntry(k, { data: prev, row: baseRow, error: null, ts: Date.now() });
+    if (cache.get(k)?.data === next) setEntry(k, { data: prev, row: baseRow, target: previousEntry?.target, error: null, ts: Date.now() });
+    if (moved) { invalidate(k); fetchEntry(clientUserId, mode); }
     toast('שגיאה בשמירה, נסה שוב', 'error');
     return false;
   }
-  if (cache.get(k)?.data === next) setEntry(k, { data: savedBundle, row: savedRow, error: null, ts: Date.now() });
+  if (cache.get(k)?.data === next) setEntry(k, { data: savedBundle, row: savedRow, target, error: null, ts: Date.now() });
   return true;
 }
 

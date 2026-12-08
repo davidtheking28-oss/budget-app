@@ -1049,7 +1049,7 @@ test('automatic budget refresh stays idle while hidden, offline or signed out',a
 test('budget subscription refreshes on reconnection and external advisor updates',()=>{
   let changed,status,reads=0,toasts=0;const filters=[];
   const channel={on:(_event,filter,callback)=>{filters.push(filter);changed=callback;return channel;},subscribe:callback=>{status=callback;return channel;}};
-  const ctx=functions(['_subscribeHousehold'],{_sb:{channel:()=>channel},_getDataUserId:()=>'client',_realtimeChannel:null,_cloudUser:{id:'client'},_advisorLink:{status:'active',advisor_id:'advisor'},_refreshCloudBudget:()=>{reads++;},showToast:()=>{toasts++;}});
+  const ctx=functions(['_subscribeHousehold'],{_sb:{channel:()=>channel},_getDataUserId:()=>'client',_realtimeChannel:null,_cloudUser:{id:'client'},_cloudHousehold:null,_refreshCloudBudget:()=>{reads++;},showToast:()=>{toasts++;}});
   ctx._subscribeHousehold();
   assert.equal(filters[0].filter,'user_id=eq.client');
   status('SUBSCRIBED');assert.equal(reads,1);

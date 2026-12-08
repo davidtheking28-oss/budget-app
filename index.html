@@ -5690,7 +5690,8 @@ function renderCloudSection(){
         +'<span style="font-size:1.1rem">✅</span>'
         +'<div><div style="font-size:0.82rem;font-weight:700;color:var(--green)">מחובר בן/בת זוג</div>'
         +'<div style="font-size:0.7rem;color:var(--text3)">'+esc(_cloudHousehold.member_email||'')+'</div></div></div>'
-        +'<div style="font-size:0.72rem;color:var(--text3);text-align:center;margin-bottom:8px">🔄 מסונכרן בזמן אמת</div>';
+        +'<div style="font-size:0.72rem;color:var(--text3);text-align:center;margin-bottom:8px">🔄 מסונכרן בזמן אמת</div>'
+        +'<div style="font-size:0.72rem;color:var(--text3);text-align:center;margin-bottom:8px">גם היועץ הפיננסי של בן/בת הזוג רואה את התקציב המשותף</div>';
     } else {
       html+='<div style="background:var(--surface2);border-radius:10px;padding:10px 12px;margin-bottom:8px;text-align:center">'
         +'<div style="font-size:1.4rem;margin-bottom:4px">🔑</div>'
@@ -5708,6 +5709,7 @@ function renderCloudSection(){
       +'<span style="font-size:1.1rem">✅</span>'
       +'<div><div style="font-size:0.82rem;font-weight:700;color:var(--green)">מחובר לתקציב משפחתי</div>'
       +'<div style="font-size:0.7rem;color:var(--text3)">🔄 מסונכרן בזמן אמת</div></div></div>'
+      +'<div style="font-size:0.72rem;color:var(--text3);text-align:center;margin-bottom:8px">גם היועץ הפיננסי של בן/בת הזוג רואה את התקציב המשותף</div>'
       +'<button class="btn btn-outline btn-sm" onclick="leaveHousehold()" style="width:100%;color:var(--red)">עזוב תקציב משפחתי</button></div>';
   }
 
@@ -6803,8 +6805,8 @@ function _subscribeHousehold(){
     .on('postgres_changes',{event:'*',schema:'public',table:'budget_data',filter:`user_id=eq.${_getDataUserId()}`},(payload)=>{
       if(payload.new?.updated_by&&payload.new.updated_by!==_cloudUser?.id){
         _refreshCloudBudget();
-        const byAdvisor=_advisorLink&&_advisorLink.status==='active'&&payload.new.updated_by===_advisorLink.advisor_id;
-        showToast(byAdvisor?'🔄 עודכן על ידי היועץ הפיננסי שלך':'🔄 עודכן על ידי בן/בת הזוג');
+        const partner=_cloudHousehold?.role==='owner'?_cloudHousehold.member_id:_cloudHousehold?.owner_id;
+        showToast(payload.new.updated_by===partner?'🔄 עודכן על ידי בן/בת הזוג':'🔄 עודכן על ידי היועץ הפיננסי');
       }
     })
     .subscribe(status=>{if(status==='SUBSCRIBED')_refreshCloudBudget();});

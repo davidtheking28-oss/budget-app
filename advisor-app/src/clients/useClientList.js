@@ -33,9 +33,13 @@ export function useClientList(advisorId) {
 
     const clientIds = roster.map(c => c.client_id);
     const now = new Date();
+    const { data: joined, error: joinedError } = await supabase.from('households').select('owner_id, member_id').in('member_id', clientIds);
+    if (requestId !== requestIdRef.current) return;
+    if (joinedError) { setError(joinedError); setLoading(false); return; }
+    const sharedOwner = Object.fromEntries((joined || []).map(h => [h.member_id, h.owner_id]));
 
     const [{ data: budgetRows }, { data: taskRows, error: taskError }, { data: meetingRows }, { data: uploadErrorRows }, documentRows] = await Promise.all([
-      supabase.from('budget_data').select('user_id, transactions, budgets, settings, updated_at').in('user_id', clientIds),
+      supabase.from('budget_data').select('user_id, transactions, budgets, settings, updated_at').in('user_id', clientIds.map(id => sharedOwner[id] || id)),
       supabase.from('advisor_tasks').select('*').eq('advisor_id', advisorId).in('client_id', clientIds),
       supabase.from('advisor_meetings').select('client_id, scheduled_at, status').eq('advisor_id', advisorId).in('client_id', clientIds),
       supabase.from('economic_mappings').select('client_id, last_upload_error').eq('advisor_id', advisorId).not('last_upload_error', 'is', null).in('client_id', clientIds),
@@ -79,7 +83,7 @@ export function useClientList(advisorId) {
     (documentRows || []).forEach(r => { (documentsByUser[r.client_id] ||= []).push(r); });
 
     const merged = roster.map(c => {
-      const budgetRow = budgetByUser[c.client_id];
+      const budgetRow = budgetByUser[sharedOwner[c.client_id] || c.client_id];
       const summary = budgetRow ? monthSummary(budgetRow, now.getFullYear(), now.getMonth()) : null;
       return {
         ...c,
