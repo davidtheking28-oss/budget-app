@@ -10,8 +10,9 @@ import ErrorState from '../components/ErrorState.jsx';
 import { localISODate } from '../budget/monthUtils.js';
 import styles from './Business.module.css';
 import workspace from './ClientWorkspace.module.css';
-import { MEETINGS, readJourney, journeyProgress, currentStage, nextMeeting, journeyAttention, meetingStatusLabel } from './journeyMath.js';
+import { MEETINGS, readJourney, journeyProgress, currentStage, nextMeeting, journeyAttention, meetingStatusLabel, meetingPosition, markHeld, undoHeld } from './journeyMath.js';
 import { scheduleJourneyMeeting } from './journeyMeetings.js';
+import { supabase } from '../supabaseClient.js';
 import { toast } from '../toast.js';
 import { listMotion } from '../motion.js';
 
@@ -59,6 +60,7 @@ export default function ClientsTable({ advisorId, clients, onOpen, onRemove }) {
   const [meetingDraft, setMeetingDraft] = useState(null);
   const [savingMeeting, setSavingMeeting] = useState(false);
   const [meetingError, setMeetingError] = useState(false);
+  const [marking, setMarking] = useState(null);
   const tableRef = useRef(null);
 
   if (error) return <ErrorState onRetry={reload} />;
@@ -93,15 +95,42 @@ export default function ClientsTable({ advisorId, clients, onOpen, onRemove }) {
     try {
       const journey = meetingDraft.journey || readJourney(r.deal?.journey);
       const key = MEETINGS.find(m => m.title === nextMeeting(journey).title).key;
-      const next = await scheduleJourneyMeeting(advisorId, r.client_id, journey, key, meetingDraft.date);
+      const next = await scheduleJourneyMeeting(advisorId, r.client_id, journey, key, meetingDraft.date, meetingDraft.time);
       if (!next) { setMeetingError(true); return; }
       setMeetingDraft(prev => ({ ...prev, journey: next }));
-      if (await saveDeal(r, { journey: next })) { setMeetingDraft(null); toast('הפגישה נרשמה', 'success'); }
+      if (await saveDeal(r, { journey: next })) { setMeetingDraft(null); toast('הפגישה נרשמה', 'success'); await reload(true); }
       else setMeetingError(true);
     } catch {
       setMeetingError(true);
     } finally {
       setSavingMeeting(false);
+    }
+  }
+
+  async function answerPast(r, held) {
+    const row = r.pastMeeting;
+    setMarking(r.id);
+    try {
+      const { error: err } = await supabase.from('advisor_meetings').update({ status: held ? 'confirmed' : 'declined' }).eq('id', row.id).eq('advisor_id', advisorId);
+      if (err) { toast('שגיאה בעדכון הפגישה', 'error'); return; }
+      if (held) {
+        const journey = readJourney(r.deal?.journey);
+        const counted = Object.values(journey.meetings).some(m => m.done && m.meetingId === row.id);
+        if (!counted && !(await saveDeal(r, { journey: markHeld(journey, row) }))) return;
+      }
+      await reload(true);
+      toast(held ? 'הפגישה סומנה כהתקיימה' : 'הפגישה סומנה כלא התקיימה', 'success');
+    } finally {
+      setMarking(null);
+    }
+  }
+
+  async function changeHeld(r, change) {
+    setMarking(r.id);
+    try {
+      if (await saveDeal(r, { journey: change(r.deal?.journey) })) await reload(true);
+    } finally {
+      setMarking(null);
     }
   }
 
@@ -162,6 +191,8 @@ export default function ClientsTable({ advisorId, clients, onOpen, onRemove }) {
                   const attention = attentionOf(r);
                   const nextAction = attention[0] || upcoming?.title || currentStage(r.deal?.journey);
                   const progress = journeyProgress(r.deal?.journey);
+                  const position = meetingPosition(r.deal?.journey);
+                  const past = r.pastMeeting;
                   const appointment = r.nextAppointment;
                   const meetingDate = appointment ? localISODate(new Date(appointment.scheduled_at)) : upcoming?.date;
                   const meetingState = appointment ? (appointment.status === 'pending' && !appointment.for_client ? 'scheduled' : appointment.status) : upcoming?.status;
@@ -174,16 +205,17 @@ export default function ClientsTable({ advisorId, clients, onOpen, onRemove }) {
                             <span className={workspace.identity}><strong><bdi>{r.name || r.client_email || 'ללא שם'}</bdi></strong>{(r.name || !r.client_email) && <span dir="ltr" title={r.client_email}>{r.client_email || 'לקוח ידני'}</span>}{signs.signedClientIds.has(r.client_id) && <b className={workspace.signedMark + (signs.unseenClientIds.has(r.client_id) ? ' ' + workspace.signedMarkNew : '')}>{signs.unseenClientIds.has(r.client_id) ? 'חתם · חדש' : 'חתם'}</b>}</span>
                           </button>
                         </td>
-                        <td><select className={styles.pillSelect + (svc.tone ? ' ' + styles[svc.tone] : '')} aria-label={'סטטוס לקוח: ' + label(r)} value={svc.key} onChange={e => saveDeal(r, { service_status: e.target.value })}>{SERVICE_STATUSES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}</select><div className={workspace.stage}>{currentStage(r.deal?.journey)}</div><div className={workspace.progressRow}><div className={styles.progress} title={`${progress.done} מתוך ${progress.total} שלבים`} role="progressbar" aria-label={'התקדמות הליווי: ' + label(r)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress.rate * 100)}><div className={styles.progressFill} style={{ width: progress.rate * 100 + '%' }} /></div><span>{percentLabel(progress.rate)}</span></div></td>
+                        <td><select className={styles.pillSelect + (svc.tone ? ' ' + styles[svc.tone] : '')} aria-label={'סטטוס לקוח: ' + label(r)} value={svc.key} onChange={e => saveDeal(r, { service_status: e.target.value })}>{SERVICE_STATUSES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}</select><div className={workspace.stage}>{position.number ? `פגישה ${position.number} מתוך ${position.total}` : currentStage(r.deal?.journey)}</div><div className={workspace.heldRow}>{position.number && !past && <button type="button" className={workspace.heldButton} disabled={marking === r.id} aria-label={`סימון פגישה ${position.number} כהתקיימה: ${label(r)}`} onClick={() => changeHeld(r, journey => markHeld(journey, null))}>התקיימה ✓</button>}{position.number !== 1 && <button type="button" className={workspace.heldButton} disabled={marking === r.id} aria-label={'ביטול סימון הפגישה האחרונה: ' + label(r)} onClick={() => changeHeld(r, undoHeld)}>ביטול סימון</button>}</div><div className={workspace.progressRow}><div className={styles.progress} title={`${progress.done} מתוך ${progress.total} שלבים`} role="progressbar" aria-label={'התקדמות הליווי: ' + label(r)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress.rate * 100)}><div className={styles.progressFill} style={{ width: progress.rate * 100 + '%' }} /></div><span>{percentLabel(progress.rate)}</span></div></td>
                         <td><button type="button" className={workspace.nextStep} onClick={() => setJourneyId(r.id)} aria-label={'פתח מסע שירות: ' + label(r)}>{nextAction}<span aria-hidden="true">←</span></button>{attention.length > 1 && <details className={styles.attentionDetails}><summary>ועוד {attention.length - 1} לטיפול</summary><ul>{attention.slice(1).map(item => <li key={item}>{item}</li>)}</ul></details>}</td>
                         <td className={workspace.meetingDate}>
                           {meetingDraft?.id === r.id && !appointment ? (
                             <div className={workspace.meetingEditor}>
                               <input className={styles.input} type="date" aria-label={'מועד הפגישה הבאה: ' + label(r)} disabled={savingMeeting} value={meetingDraft.date} onChange={e => setMeetingDraft({ ...meetingDraft, date: e.target.value })} />
-                              <div className={styles.toolbar}><button type="button" className={styles.btn} disabled={savingMeeting} onClick={() => registerMeeting(r)}>{savingMeeting ? 'שומר…' : 'שמירה'}</button><button type="button" className={styles.btnGhost} disabled={savingMeeting} onClick={() => { setMeetingDraft(null); setMeetingError(false); }}>ביטול</button></div>
+                              <input className={styles.input} type="time" aria-label={'שעת הפגישה: ' + label(r)} disabled={savingMeeting} value={meetingDraft.time} onChange={e => setMeetingDraft({ ...meetingDraft, time: e.target.value })} />
+                              <div className={styles.toolbar}><button type="button" className={styles.btn} disabled={savingMeeting || !meetingDraft.date || !meetingDraft.time} onClick={() => registerMeeting(r)}>{savingMeeting ? 'שומר…' : 'שמירה'}</button><button type="button" className={styles.btnGhost} disabled={savingMeeting} onClick={() => { setMeetingDraft(null); setMeetingError(false); }}>ביטול</button></div>
                               {meetingError && <span className={styles.fieldError} role="alert">לא הושלמה שמירת הפגישה. אפשר לנסות שוב.</span>}
                             </div>
-                          ) : meetingDate ? <><span>{formatDay(meetingDate)}</span><div className={styles.rowMeta}>{meetingStatusLabel(meetingState)}</div></> : upcoming ? <button type="button" className={styles.btnGhost} aria-label={'תיאום פגישה: ' + label(r)} onClick={() => setMeetingDraft({ id: r.id, date: '' })}>תיאום פגישה</button> : <span className={styles.rowMeta}>הפגישות הושלמו</span>}
+                          ) : past ? <><span>{formatDay(localISODate(new Date(past.scheduled_at)))}</span><div className={styles.rowMeta}>התקיימה?</div><div className={workspace.heldRow}><button type="button" className={workspace.heldButton} disabled={marking === r.id} aria-label={'הפגישה התקיימה: ' + label(r)} onClick={() => answerPast(r, true)}>כן</button><button type="button" className={workspace.heldButton} disabled={marking === r.id} aria-label={'הפגישה לא התקיימה: ' + label(r)} onClick={() => answerPast(r, false)}>לא</button></div>{appointment && <div className={styles.rowMeta}>הבאה: {formatDay(meetingDate)}</div>}</> : meetingDate ? <><span>{formatDay(meetingDate)}{appointment ? ' · ' + new Date(appointment.scheduled_at).toTimeString().slice(0, 5) : ''}</span><div className={styles.rowMeta}>{meetingStatusLabel(meetingState)}</div></> : upcoming ? <button type="button" className={styles.btnGhost} aria-label={'תיאום פגישה: ' + label(r)} onClick={() => setMeetingDraft({ id: r.id, date: '', time: '10:00' })}>תיאום פגישה</button> : <span className={styles.rowMeta}>הפגישות הושלמו</span>}
                         </td>
                         <td><button type="button" className={workspace.expandButton} aria-label={'פרטים ועריכה: ' + label(r)} aria-expanded={expandedId === r.id} aria-controls={'client-details-' + r.id} onClick={() => setExpandedId(expandedId === r.id ? null : r.id)}>{expandedId === r.id ? 'סגירה' : 'פרטים'}<span aria-hidden="true">{expandedId === r.id ? '−' : '+'}</span></button></td>
                       </tr>

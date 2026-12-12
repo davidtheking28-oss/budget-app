@@ -6,7 +6,7 @@ describe('weekly calendar appointments', () => {
   const before = new Date(2026, 10, 1);
   const row = { id: 'm', client_id: 'c', scheduled_at: new Date(2026, 10, 7, 15, 15).toISOString(), status: 'pending', for_client: true };
   it('uses the booking local date and time and preserves pending confirmation', () => {
-    expect(meetingEvents([row], clients, before)[0]).toMatchObject({ meetingId: 'm', date: '2026-11-07', s: '15:15', e: '16:15', n: 'פגישה · לקוח בדיקה', status: 'pending', statusLabel: 'ממתינה לאישור הלקוח' });
+    expect(meetingEvents([row], clients, before)[0]).toMatchObject({ meetingId: 'm', date: '2026-11-07', s: '15:15', e: '16:15', n: 'פגישה 1 · לקוח בדיקה', status: 'pending', statusLabel: 'ממתינה לאישור הלקוח' });
   });
   it('reflects rescheduling and confirmation without duplicating the appointment', () => {
     const result = meetingEvents([{ ...row, scheduled_at: new Date(2026, 10, 8, 11).toISOString(), status: 'confirmed' }], clients, before);

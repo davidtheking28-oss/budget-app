@@ -56,7 +56,7 @@ export function syncJourneyMeetings(raw, appointments, now = new Date()) {
       journey.meetings[step.key] = { ...own, summary, previousSummary: previousSummary.trim() === summary.trim() ? '' : previousSummary, decisions: row.decisions || '' };
     }
     used.add(row.id);
-    journey.meetings[step.key] = { ...journey.meetings[step.key], date: localISODate(new Date(row.scheduled_at)), meetingId: row.id, meetingStatus: meetingPresentationStatus(row, now) };
+    journey.meetings[step.key] = { ...journey.meetings[step.key], date: localISODate(new Date(row.scheduled_at)), time: new Date(row.scheduled_at).toTimeString().slice(0, 5), meetingId: row.id, meetingStatus: meetingPresentationStatus(row, now) };
   };
   completed.forEach(step => {
     const own = journey.meetings[step.key];
@@ -75,7 +75,7 @@ export function syncJourneyMeetings(raw, appointments, now = new Date()) {
     const linked = byId.get(own.meetingId);
     const row = linked && linked.status !== 'declined' && Date.parse(linked.scheduled_at) >= now.getTime() ? linked : rows.find(item => !used.has(item.id) && (!reserved.has(item.id) || item.id === own.meetingId) && item.status !== 'declined' && Date.parse(item.scheduled_at) >= now.getTime());
     if (row) assign(step, row);
-    else if (own.meetingId) journey.meetings[step.key] = { ...own, date: '', meetingId: linked?.id || null, meetingStatus: linked?.status === 'declined' ? 'declined' : null };
+    else if (own.meetingId) journey.meetings[step.key] = { ...own, date: '', time: '', meetingId: linked?.id || null, meetingStatus: linked?.status === 'declined' ? 'declined' : null };
   });
   return journey;
 }
@@ -118,6 +118,43 @@ export function nextMeeting(raw) {
   const j = readJourney(raw);
   const next = MEETINGS.find(m => !j.meetings[m.key].done);
   return next ? { title: next.title, date: j.meetings[next.key].date || '', status: j.meetings[next.key].meetingStatus || null } : null;
+}
+
+export function meetingPosition(raw) {
+  const j = readJourney(raw);
+  const index = MEETINGS.findIndex(m => !j.meetings[m.key].done);
+  return { number: index < 0 ? null : index + 1, total: MEETINGS.length };
+}
+
+export function markHeld(raw, row, now = new Date()) {
+  const j = readJourney(raw);
+  const step = MEETINGS.find(m => !j.meetings[m.key].done);
+  if (!step) return j;
+  const own = j.meetings[step.key];
+  const today = localISODate(now);
+  const link = row ? { meetingId: row.id, date: localISODate(new Date(row.scheduled_at)) }
+    : own.date > today ? { meetingId: null, date: today, time: '', meetingStatus: null }
+      : { date: own.date || today, meetingId: own.meetingId || null };
+  return { ...j, meetings: { ...j.meetings, [step.key]: { ...own, ...link, done: true, notDoneId: null } } };
+}
+
+export function undoHeld(raw) {
+  const j = readJourney(raw);
+  const step = [...MEETINGS].reverse().find(m => j.meetings[m.key].done);
+  if (!step) return j;
+  const own = j.meetings[step.key];
+  return { ...j, meetings: { ...j.meetings, [step.key]: { ...own, done: false, notDoneId: own.meetingId || null, ...(own.meetingId ? {} : { date: '', time: '' }) } } };
+}
+
+export function unconfirmedPast(appointments, now = new Date()) {
+  return (appointments || [])
+    .filter(row => ['pending', 'pending_advisor'].includes(meetingPresentationStatus(row, now)) && Date.parse(row.scheduled_at) + 3600000 <= now.getTime())
+    .sort((a, b) => Date.parse(b.scheduled_at) - Date.parse(a.scheduled_at))[0] || null;
+}
+
+export function meetingNumbers(raw, appointments, now = new Date()) {
+  const j = syncJourneyMeetings(raw, appointments, now);
+  return new Map(MEETINGS.flatMap((m, i) => j.meetings[m.key].meetingId ? [[j.meetings[m.key].meetingId, i + 1]] : []));
 }
 
 export function markUploadedDocuments(journey, uploaded) {

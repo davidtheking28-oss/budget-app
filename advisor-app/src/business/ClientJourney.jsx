@@ -15,6 +15,7 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
   const summaryDirty = useRef(new Set());
   const [opened, setOpened] = useState(() => Object.fromEntries(MEETINGS.map(m => [m.key, m.key === MEETINGS.find(next => !readJourney(row.deal?.journey).meetings[next.key].done)?.key])));
   const [dateDraft, setDateDraft] = useState(null);
+  const [timeDraft, setTimeDraft] = useState(null);
   const [intakeOpen, setIntakeOpen] = useState(() => !ONBOARDING.every(s => readJourney(row.deal?.journey).onboarding[s.key]));
   useEffect(() => {
     const taskIds = MEETINGS.flatMap(m => initial.meetings[m.key].tasks.map(t => t.id).filter(Boolean));
@@ -46,6 +47,7 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
   const progress = journeyProgress(journey);
   const percent = Math.round(progress.rate * 100);
   const upcoming = nextMeeting(journey);
+  const upcomingTime = journey.meetings[MEETINGS.find(m => m.title === upcoming?.title)?.key]?.time || '';
   const attention = journeyAttention(journey);
   const name = row.name || row.client_email;
 
@@ -60,9 +62,9 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
   const clientId = row.client_id;
   const needClient = () => { if (clientId) return false; toast('הלקוח עוד לא מחובר, אי אפשר לשתף איתו', 'error'); return true; };
 
-  async function setDate(key, date) {
+  async function setDate(key, date, time) {
     if (needClient()) return;
-    const next = await scheduleJourneyMeeting(advisorId, clientId, journey, key, date);
+    const next = await scheduleJourneyMeeting(advisorId, clientId, journey, key, date, time);
     if (next) commit(next);
   }
 
@@ -72,6 +74,14 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
     if (next === null || next === current || (next !== '' && next < '2020')) return;
     if (next === '' && !window.confirm('להסיר את הפגישה מהיומן? גם הסיכום שנשמר בה יימחק.')) return;
     await setDate(MEETINGS.find(m => m.title === title).key, next);
+  }
+
+  async function saveTime(title, current) {
+    const next = timeDraft;
+    setTimeDraft(null);
+    if (!next || next === current) return;
+    const key = MEETINGS.find(m => m.title === title).key;
+    await setDate(key, journey.meetings[key].date, next);
   }
 
   async function saveSummary(key) {
@@ -126,7 +136,7 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
   return (
     <div className={styles.stack}>
       <div className={styles.toolbar}>
-        <button type="button" className={styles.btnGhost} onClick={onBack}>חזרה לשירות</button>
+        <button type="button" className={styles.btnGhost} onClick={onBack}>חזרה לניהול לקוחות</button>
         {row.client_id && <button type="button" className={styles.btnGhost} onClick={() => onOpenClient(row)}>כרטיס הלקוח</button>}
       </div>
 
@@ -145,6 +155,7 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
             {upcoming && (
               <label className={styles.fieldLabel}>מועד ביומן {meetingStatusLabel(upcoming.status)}
                 <input className={styles.input} type="date" value={dateDraft ?? upcoming.date} onChange={e => setDateDraft(e.target.value)} onBlur={() => saveDate(upcoming.title, upcoming.date)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+                {upcoming.date && <input className={styles.input} type="time" aria-label="שעת הפגישה" value={timeDraft ?? upcomingTime} onChange={e => setTimeDraft(e.target.value)} onBlur={() => saveTime(upcoming.title, upcomingTime)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />}
               </label>
             )}
           </div>

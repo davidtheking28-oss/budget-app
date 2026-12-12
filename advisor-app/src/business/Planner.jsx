@@ -9,6 +9,7 @@ import styles from './Planner.module.css';
 import { meetingStatusLabel } from './journeyMath.js';
 import { meetingEvents } from './plannerMeetings.js';
 import { respondToMeeting } from './meetingResponse.js';
+import { toast } from '../toast.js';
 
 const TABLE = 'advisor_biz_records';
 const KIND = 'planner';
@@ -61,16 +62,23 @@ function layoutDay(items) {
   return sorted;
 }
 
-function EventModal({ draft, onClose, onSave, onDelete }) {
+function EventModal({ draft, clients, onClose, onSave, onDelete }) {
   const [form, setForm] = useState(draft);
   const [error, setError] = useState('');
   const times = useMemo(timeOptions, []);
   const duration = mins(form.e) - mins(form.s);
   const set = key => e => setForm(prev => ({ ...prev, [key]: e.target.value }));
+  const [saving, setSaving] = useState(false);
 
-  function submit(e) {
+  async function submit(e) {
     e.preventDefault();
     if (!form.date) { setError('בחר תאריך.'); return; }
+    if (form.client) {
+      setSaving(true);
+      await onSave(form);
+      setSaving(false);
+      return;
+    }
     if (mins(form.e) <= mins(form.s)) { setError('שעת הסיום צריכה להיות אחרי שעת ההתחלה.'); return; }
     onSave({ ...form, n: form.n.trim() || CATS.find(c => c.key === form.t).label });
   }
@@ -78,26 +86,29 @@ function EventModal({ draft, onClose, onSave, onDelete }) {
   return (
     <Modal title={draft.id ? 'עריכת אירוע' : draft.n === BLOCK_NAME && draft.t === 'rest' ? 'חסימת שעות' : 'אירוע חדש'} onClose={onClose}>
       <form className={business.formGrid} onSubmit={submit}>
+        {!draft.id && draft.n !== BLOCK_NAME && clients.length > 0 && <label className={business.fieldLabel}>פגישה עם לקוח<select className={business.select} value={form.client || ''} onChange={set('client')}><option value="">ללא לקוח (אירוע רגיל)</option>{clients.map(c => <option key={c.client_id} value={c.client_id}>{c.name || c.client_email}</option>)}</select></label>}
+        {form.client ? <p className={business.note}>הפגישה תופיע אצל הלקוח לאישור ותיספר בתהליך שלו. משכה שעה.</p> : <>
         <label className={business.fieldLabel}>כותרת<input className={business.input} value={form.n} maxLength={60} onChange={set('n')} /></label>
         <div className={business.fieldLabel} role="group" aria-label="קטגוריה">קטגוריה
           <div className={business.pills + ' ' + styles.categories}>
             {CATS.map(c => <button key={c.key} type="button" className={(form.t === c.key ? business.pillOn + ' ' + styles.categorySelected : business.pill) + ' ' + styles['cat_' + c.key]} aria-pressed={form.t === c.key} onClick={() => setForm(prev => ({ ...prev, t: c.key }))}>{c.label}</button>)}
           </div>
         </div>
+        </>}
         <label className={business.fieldLabel}>תאריך<input className={business.input} type="date" value={form.date} onChange={set('date')} /></label>
         <div className={business.formRow}>
           <label className={business.fieldLabel}>התחלה
             <select className={business.select + ' ' + styles.timeSelect} value={form.s} onChange={e => { const s = e.target.value; setForm(prev => { const dur = mins(prev.e) - mins(prev.s); return { ...prev, s, e: hhmm(Math.min(1440, mins(s) + (dur > 0 ? dur : 60))) }; }); }}>{times.slice(0, 48).map(t => <option key={t} value={t}>{t}</option>)}</select>
           </label>
-          <label className={business.fieldLabel}>סיום
+          {!form.client && <label className={business.fieldLabel}>סיום
             <select className={business.select + ' ' + styles.timeSelect} value={form.e} onChange={set('e')}>{times.slice(1).map(t => <option key={t} value={t}>{t}</option>)}</select>
-          </label>
+          </label>}
         </div>
-        {duration > 0 && <p className={styles.duration}>משך האירוע: {duration >= 60 ? `${duration < 120 ? 'שעה' : `${Math.floor(duration / 60)} שעות`}${duration % 60 ? ` ו־${duration % 60} דקות` : ''}` : `${duration} דקות`}</p>}
-        <label className={business.fieldLabel}>הערה<textarea className={business.input + ' ' + styles.eventNote} rows={2} value={form.o} maxLength={120} onChange={set('o')} /></label>
+        {!form.client && duration > 0 && <p className={styles.duration}>משך האירוע: {duration >= 60 ? `${duration < 120 ? 'שעה' : `${Math.floor(duration / 60)} שעות`}${duration % 60 ? ` ו־${duration % 60} דקות` : ''}` : `${duration} דקות`}</p>}
+        {!form.client && <label className={business.fieldLabel}>הערה<textarea className={business.input + ' ' + styles.eventNote} rows={2} value={form.o} maxLength={120} onChange={set('o')} /></label>}
         {error && <p className={business.fieldError} role="alert">{error}</p>}
         <div className={business.formActions}>
-          <button type="submit" className={business.btn}>שמירה</button>
+          <button type="submit" className={business.btn} disabled={saving}>{saving ? 'שומר…' : 'שמירה'}</button>
           <button type="button" className={business.btnGhost} onClick={onClose}>ביטול</button>
           {draft.id && <button type="button" className={business.btnGhost + ' ' + styles.deleteEvent} onClick={() => onDelete(draft)}>מחיקה</button>}
         </div>
@@ -145,6 +156,8 @@ export default function Planner({ advisorId }) {
   const [draft, setDraft] = useState(null);
   const [meetings, setMeetings] = useState([]);
   const [meetingError, setMeetingError] = useState(false);
+  const [clients, setClients] = useState([]);
+  const refreshMeetings = useRef(() => {});
   const [selectedMeeting, setSelectedMeeting] = useState(null);
   const [responding, setResponding] = useState(false);
   const [now, setNow] = useState(() => new Date());
@@ -214,16 +227,19 @@ export default function Planner({ advisorId }) {
     const refresh = async () => {
       const current = ++request;
       try {
-        const [appointments, clients] = await Promise.all([
+        const [appointments, links, deals] = await Promise.all([
           supabase.from('advisor_meetings').select('id,client_id,scheduled_at,status,for_client,notes,requested_by_client').eq('advisor_id', advisorId),
-          supabase.from('advisor_clients').select('client_id,name,client_email').eq('advisor_id', advisorId)
+          supabase.from('advisor_clients').select('id,client_id,name,client_email,status').eq('advisor_id', advisorId),
+          supabase.from('advisor_client_deals').select('link_id,journey').eq('advisor_id', advisorId)
         ]);
         if (!alive || current !== request) return;
-        if (appointments.error || clients.error) { setMeetingError(true); return; }
-        setMeetings(meetingEvents(appointments.data || [], clients.data || []));
+        if (appointments.error || links.error || deals.error) { setMeetingError(true); return; }
+        setClients((links.data || []).filter(c => c.client_id && c.status === 'active'));
+        setMeetings(meetingEvents(appointments.data || [], links.data || [], new Date(), deals.data || []));
         setMeetingError(false);
       } catch { if (alive && current === request) setMeetingError(true); }
     };
+    refreshMeetings.current = refresh;
     refresh();
     const onFocus = () => { if (!document.hidden) refresh(); };
     const timer = window.setInterval(onFocus, 15000);
@@ -284,7 +300,16 @@ export default function Planner({ advisorId }) {
     openNew(date, Math.floor((layout.sH * 60 + ((e.clientY - r.top) / HH) * 60) / 30) * 30);
   }
 
-  function saveEvent(form) {
+  async function saveEvent(form) {
+    if (form.client) {
+      const { error: err } = await supabase.from('advisor_meetings').insert({ advisor_id: advisorId, client_id: form.client, scheduled_at: new Date(form.date + 'T' + form.s + ':00').toISOString(), for_client: true }).select().single();
+      if (err) { toast(err.code === '23P01' ? 'כבר יש פגישה בשעה הזו' : 'שגיאה בקביעת הפגישה', 'error'); return; }
+      await refreshMeetings.current();
+      toast('הפגישה נקבעה', 'success');
+      setDraft(null);
+      setCursor(fromIso(form.date));
+      return;
+    }
     const events = { ...data.events };
     const { date, ...rest } = form;
     if (form.id) {
@@ -370,7 +395,7 @@ export default function Planner({ advisorId }) {
         </div>
 
         {meetingError && <p className={business.fieldError} role="alert">לא ניתן לעדכן כרגע את פגישות הלקוחות. יתבצע ניסיון נוסף אוטומטית.</p>}
-        <p className={business.note + ' ' + styles.calendarHint}>לחיצה על משבצת ריקה מוסיפה אירוע. לחיצה על אירוע פותחת אותו לעריכה. פגישות לקוחות מופיעות אוטומטית; לשינוי המועד נכנסים לכרטיס הלקוח.</p>
+        <p className={business.note + ' ' + styles.calendarHint}>לחיצה על משבצת ריקה מוסיפה אירוע. לחיצה על אירוע פותחת אותו לעריכה. פגישה עם לקוח קובעים דרך ״אירוע חדש״ ובחירת לקוח; לשינוי המועד נכנסים לכרטיס הלקוח.</p>
         <div className={styles.scroll} tabIndex={0} role="region" aria-label="יומן שעות — גלילה לצפייה בכל השעות והימים">
           <div className={view === 'week' ? styles.wide : undefined}>
             <div className={styles.head} style={{ '--n': columns.length }}>
@@ -425,7 +450,7 @@ export default function Planner({ advisorId }) {
           </div>
         </div>
       </Modal>}
-      {draft && <EventModal draft={draft} onClose={() => setDraft(null)} onSave={saveEvent} onDelete={deleteEvent} />}
+      {draft && <EventModal draft={draft} clients={clients} onClose={() => setDraft(null)} onSave={saveEvent} onDelete={deleteEvent} />}
     </div>
   );
 }
