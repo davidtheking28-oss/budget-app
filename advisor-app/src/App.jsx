@@ -25,7 +25,7 @@ import { useUrlParam } from './useUrlParam.js';
 import { requestNavigation } from './navigationGuard.js';
 import Prospects from './clients/Prospects.jsx';
 import { PERSONAL_NAV, PERSONAL_KEYS } from './business/PersonalNav.jsx';
-import { BUSINESS_NAV, BUSINESS_KEYS, DEPARTMENTS, deptOf, pageTitle } from './business/BusinessNav.jsx';
+import { BUSINESS_NAV, BUSINESS_KEYS, DEPARTMENTS, deptOf, pageTitle, menuKey } from './business/BusinessNav.jsx';
 
 const BusinessView = lazyRetry(() => import('./business/BusinessView.jsx'));
 const PersonalView = lazyRetry(() => import('./business/PersonalView.jsx'));
@@ -107,13 +107,13 @@ export default function App() {
         onHomeClients={personal ? () => changeWorkspace('advisor') : () => navigateHome('clients')}
         workspace={workspace}
         onWorkspaceChange={changeWorkspace}
-        homeNav={personal ? PERSONAL_NAV : BUSINESS_NAV.filter(n => n.dept === activeDept.key).map(withBadge)}
-        homeActive={personal ? activePersonal : activeHome}
+        homeNav={personal ? PERSONAL_NAV : BUSINESS_NAV.filter(n => n.dept === activeDept.key && !n.parent).map(withBadge)}
+        homeActive={personal ? activePersonal : menuKey(activeHome)}
         onHomeNavChange={personal ? navigatePersonal : navigateHome}
         homeTabs={personal ? [] : DEPARTMENTS.map(d => ({ key: d.key, label: d.label, icon: d.icon, active: d.key === activeDept.key, onClick: () => navigateHome(d.items[0].key) }))}
         title={personal ? personalItem?.label || '' : activeHome === 'client-view' ? '' : pageTitle(homeItem)}
         description={personal ? personalItem?.description : activeHome === 'tasks' ? new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : homeItem?.description}
-        homeLinks={personal ? PERSONAL_NAV.map(n => ({ key: n.key, label: n.label, active: activePersonal === n.key, onClick: () => navigatePersonal(n.key), icon: n.icon })) : BUSINESS_NAV.filter(n => n.key !== 'clients').map(withBadge).map(n => ({ key: n.key, label: n.label, badge: n.badge, active: activeHome === n.key, onClick: () => navigateHome(n.key), icon: n.icon }))}
+        homeLinks={personal ? PERSONAL_NAV.map(n => ({ key: n.key, label: n.label, active: activePersonal === n.key, onClick: () => navigatePersonal(n.key), icon: n.icon })) : BUSINESS_NAV.filter(n => n.key !== 'clients' && !n.parent).map(withBadge).map(n => ({ key: n.key, label: n.label, badge: n.badge, active: menuKey(activeHome) === n.key, onClick: () => navigateHome(n.key), icon: n.icon }))}
       >
         <Suspense fallback={<Skeleton height="260px" radius="18px" />}>
           {personal

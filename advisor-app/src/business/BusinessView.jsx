@@ -1,6 +1,8 @@
 import { Suspense } from 'react';
 import { lazyScreen } from '../lazyRetry.js';
 import Skeleton from '../components/Skeleton.jsx';
+import { periodsOf } from './BusinessNav.jsx';
+import styles from './Business.module.css';
 
 const BizTasks = lazyScreen(() => import('./BizTasks.jsx'));
 const Planner = lazyScreen(() => import('./Planner.jsx'));
@@ -26,12 +28,24 @@ function BusinessPage({ view, advisorId, onNavigate, onSelectClient, viewClientI
   if (view === 'marketing') return <MarketingPlan advisorId={advisorId} onNavigate={onNavigate} />;
   if (view === 'ideas') return <VideoIdeas advisorId={advisorId} />;
   if (view === 'content-plan') return <ContentPlan advisorId={advisorId} />;
-  if (view.startsWith('marketing-')) return <MetricsView advisorId={advisorId} kind="marketing" scope={view.slice(10)} onNavigate={onNavigate} />;
+  if (view.startsWith('marketing-')) return <MetricsView advisorId={advisorId} kind="marketing" scope={view.slice(10)} />;
   if (view.startsWith('sales-')) return <MetricsView advisorId={advisorId} kind="sales" scope={view.slice(6)} />;
   if (view.startsWith('fin-')) return <Finance key={view} advisorId={advisorId} scope={view.slice(4)} onNavigate={onNavigate} />;
   return null;
 }
 
 export default function BusinessView(props) {
-  return <Suspense fallback={<Skeleton height="260px" radius="18px" />}><BusinessPage {...props} /></Suspense>;
+  const periods = periodsOf(props.view);
+  const page = <Suspense fallback={<Skeleton height="260px" radius="18px" />}><BusinessPage {...props} /></Suspense>;
+  if (!periods.length) return page;
+  return (
+    <div className={styles.stack}>
+      <div>
+        <div className={styles.segment} role="group" aria-label="תקופה">
+          {periods.map(p => <button key={p.key} type="button" className={props.view === p.key ? styles.segBtnOn : styles.segBtn} aria-pressed={props.view === p.key} onClick={() => props.onNavigate(p.key)}>{p.period}</button>)}
+        </div>
+      </div>
+      {page}
+    </div>
+  );
 }

@@ -118,7 +118,7 @@ function footnoteOf(scope, last) {
   return 'כל התקופה · סך הכול: ' + last;
 }
 
-function MarketingBody({ advisorId, ym, scope, onNavigate }) {
+function MarketingBody({ advisorId, ym, scope }) {
   const { records, loading, error, reload } = useBizRecords(advisorId, 'marketing_month');
   const { prospects, loading: prospectsLoading, error: prospectsError, reload: reloadProspects } = useProspects(advisorId);
   if (error || prospectsError) return <ErrorState onRetry={() => { reload(); reloadProspects(); }} />;
@@ -148,17 +148,6 @@ function MarketingBody({ advisorId, ym, scope, onNavigate }) {
       )}
       <MarketingStats m={stats} title="מדדי שיווק" />
       <p className={metrics.dataNote}>העלויות מחושבות מתקציב הבוסטים. ״לא זמין״ פירושו שאין עוקבים חדשים, פגישות או סגירות לחישוב העלות המתאימה.</p>
-      {scope === 'month' && (
-        <>
-          <div className={styles.sectionLabel}>נתוני החודש</div>
-          <div className={styles.tileGrid4}>
-            <button type="button" className={styles.linkTile} onClick={() => onNavigate('marketing')}><span className={styles.linkTileTitle}>נתוני עוקבים</span><span className={styles.linkTileValue}>{stats.followers}</span><span className={styles.rowMeta}>{stats.followers} החודש</span></button>
-            <button type="button" className={styles.linkTile} onClick={() => onNavigate('marketing')}><span className={styles.linkTileTitle}>לידים משיווק</span><span className={styles.linkTileValue}>{stats.meetings} פגישות</span><span className={styles.rowMeta}>{stats.closings} סגירות</span></button>
-            <button type="button" className={styles.linkTile} onClick={() => onNavigate('marketing')}><span className={styles.linkTileTitle}>תקציב שיווק</span><span className={styles.linkTileValue}>{fmt(stats.budget)}</span><span className={styles.rowMeta}>עוקבים ובוסטים</span></button>
-            <button type="button" className={styles.linkTile} onClick={() => onNavigate('marketing-full')}><span className={styles.linkTileTitle}>כל המדדים</span><span className={styles.linkTileValue}>{chartMetrics.filter(c => c.values[c.values.length - 1] > 0).length}/{chartMetrics.length}</span><span className={styles.rowMeta}>מדדים עם נתונים החודש</span></button>
-          </div>
-        </>
-      )}
       <TrendChart labels={periods.map(shortLabel)} metrics={chartMetrics} footnote={footnoteOf(scope, stats.followers)} />
       {scope !== 'month' && <section className={styles.card}><div className={styles.cardHead}><h3 className={styles.cardTitle}>{scope === 'year' ? 'חודשי השנה' : 'חודשי התקופה'}</h3></div><MarketingTable rows={rows} /></section>}
     </>
@@ -192,7 +181,7 @@ function SalesBody({ advisorId, ym, scope }) {
   );
 }
 
-export default function MetricsView({ advisorId, kind, scope, onNavigate }) {
+export default function MetricsView({ advisorId, kind, scope }) {
   const now = new Date();
   const [ym, setYm] = useState({ year: now.getFullYear(), month: now.getMonth() });
   const subject = kind === 'marketing' ? 'שיווק' : 'מכירות';
@@ -205,7 +194,7 @@ export default function MetricsView({ advisorId, kind, scope, onNavigate }) {
           {scope !== 'full' && <MonthPicker year={ym.year} month={ym.month} withMonth={scope === 'month'} onChange={(year, month) => setYm({ year, month })} />}
         </div>
       </section>
-      {kind === 'marketing' ? <MarketingBody advisorId={advisorId} ym={ym} scope={scope} onNavigate={onNavigate} /> : <SalesBody advisorId={advisorId} ym={ym} scope={scope} />}
+      {kind === 'marketing' ? <MarketingBody advisorId={advisorId} ym={ym} scope={scope} /> : <SalesBody advisorId={advisorId} ym={ym} scope={scope} />}
     </div>
   );
 }
