@@ -11,20 +11,16 @@ const VideoIdeas = lazyScreen(() => import('./VideoIdeas.jsx'));
 const ContentPlan = lazyScreen(() => import('./ContentPlan.jsx'));
 const MetricsView = lazyScreen(() => import('./MetricsView.jsx'));
 const Finance = lazyScreen(() => import('./Finance.jsx'));
-const ClientTasks = lazyScreen(() => import('./ClientTasks.jsx'));
-const ClientService = lazyScreen(() => import('./ClientService.jsx'));
 const ClientView = lazyScreen(() => import('./ClientView.jsx'));
 const ClientApprovals = lazyScreen(() => import('./ClientApprovals.jsx'));
 const SiteSettings = lazyScreen(() => import('./SiteSettings.jsx'));
 
-function BusinessPage({ view, advisorId, onNavigate, onSelectClient, viewClientId, viewTab, onViewClient, onViewTab }) {
+function BusinessPage({ view, advisorId, onNavigate, viewClientId, viewTab, onViewClient, onViewTab }) {
   if (view === 'tasks') return <BizTasks advisorId={advisorId} />;
   if (view === 'planner') return <Planner advisorId={advisorId} />;
   if (view === 'client-approvals') return <ClientApprovals advisorId={advisorId} />;
   if (view === 'site-settings') return <SiteSettings advisorId={advisorId} />;
   if (view === 'client-view') return <ClientView advisorId={advisorId} clientId={viewClientId} initialTab={viewTab} onClientChange={onViewClient} onTabChange={onViewTab} />;
-  if (view === 'client-service') return <ClientService advisorId={advisorId} onSelect={onSelectClient} />;
-  if (view === 'client-tasks') return <ClientTasks advisorId={advisorId} onSelect={onSelectClient} />;
   if (view === 'marketing') return <MarketingPlan advisorId={advisorId} onNavigate={onNavigate} />;
   if (view === 'ideas') return <VideoIdeas advisorId={advisorId} />;
   if (view === 'content-plan') return <ContentPlan advisorId={advisorId} />;

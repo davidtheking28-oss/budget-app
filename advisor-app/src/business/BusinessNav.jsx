@@ -8,7 +8,6 @@ export const icons = {
   coins: <svg {...svgProps}><ellipse cx="9" cy="7" rx="6" ry="3" /><path d="M3 7v5c0 1.7 2.7 3 6 3M3 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3" /><path d="M15 11c3.3 0 6 1.3 6 3v5c0 1.7-2.7 3-6 3" /></svg>,
   calendarCheck: <svg {...svgProps}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4" /></svg>,
   users: <svg {...svgProps}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.6 3-5.8 6.5-5.8s6.5 2.2 6.5 5.8M16 5a3.5 3.5 0 0 1 0 6.5M21.5 20c0-2.8-1.6-4.7-4-5.4" /></svg>,
-  clipboard: <svg {...svgProps}><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4h6v3H9zM9 14l2 2 4-4" /></svg>,
   tasks: <svg {...svgProps}><path d="M4 6h2l1 1 2-2M4 12h2l1 1 2-2M4 18h2l1 1 2-2M13 7h7M13 13h7M13 19h7" /></svg>,
   bulb: <svg {...svgProps}><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3z" /></svg>,
   table: <svg {...svgProps}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 10v10" /></svg>,
@@ -40,8 +39,6 @@ export const DEPARTMENTS = [
     icon: icons.headset,
     items: [
       { key: 'clients', label: 'ניהול לקוחות', title: 'לקוחות', icon: icons.users, bare: true },
-      { key: 'client-service', label: 'שירות לקוחות', title: 'שירות', icon: icons.headset, bare: true },
-      { key: 'client-tasks', label: 'משימות לקוחות', icon: icons.clipboard, bare: true, description: 'מסך מעקב בשבילך: כל המשימות של כל לקוח במקום אחד, לסמן ולעבור לבא בתור.' },
       { key: 'client-view', label: 'תצוגת לקוח', icon: icons.eye, bare: true }
     ]
   },

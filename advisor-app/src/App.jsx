@@ -121,7 +121,7 @@ export default function App() {
             : activeHome === 'prospects'
             ? <Prospects advisorId={session.user.id} onConvert={async () => { try { await navigator.clipboard.writeText(signupMessage(session.user.id)); toast('קישור ההרשמה הועתק, שלח אותו ללקוח', 'success'); } catch { toast('אפשר להעתיק את הקישור ממסך אישור לקוחות', 'info'); } await navigateHome('client-approvals'); }} />
             : activeHome !== 'clients'
-            ? <BusinessView view={activeHome} advisorId={session.user.id} onNavigate={navigateHome} onSelectClient={openInView} viewClientId={viewClientId} viewTab={viewTab} onViewClient={setViewClientId} onViewTab={setViewTab} />
+            ? <BusinessView view={activeHome} advisorId={session.user.id} onNavigate={navigateHome} viewClientId={viewClientId} viewTab={viewTab} onViewClient={setViewClientId} onViewTab={setViewTab} />
             : <ClientList key={session.user.id} advisorId={session.user.id} onSelect={clientId => openInView(clientId)} />}
         </Suspense>
       </Shell>

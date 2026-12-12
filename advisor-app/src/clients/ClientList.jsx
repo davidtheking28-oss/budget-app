@@ -64,7 +64,7 @@ export default function ClientList({ advisorId, onSelect }) {
           <div className={styles.emptyText}>שלח ללקוח את קישור ההרשמה ממסך "אישור לקוחות". אחרי שיירשם ותאשר אותו, הוא יופיע כאן</div>
         </div>
       ) : (
-        <ClientsTable advisorId={advisorId} onOpen={r => onSelect(r.client_id, r.client_email)} onRemove={removeClient} />
+        <ClientsTable advisorId={advisorId} clients={clients} onOpen={r => onSelect(r.client_id, r.client_email)} onRemove={removeClient} />
       )}
 
       {pipelineOpen && (

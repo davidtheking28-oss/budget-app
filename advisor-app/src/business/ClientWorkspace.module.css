@@ -1,7 +1,7 @@
 .listHead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
 .summary { display: flex; gap: var(--space-5); padding-block: var(--space-3); color: var(--text2); font-size: var(--text-sm); border-bottom: 1px solid var(--border); }
 .summary strong { margin-inline-end: var(--space-1); color: var(--text); font-size: var(--text-lg); font-variant-numeric: tabular-nums; }
-.filters { display: grid; grid-template-columns: minmax(200px, 1fr) 170px auto; gap: var(--space-3); align-items: center; }
+.filters { display: grid; grid-template-columns: minmax(200px, 1fr) 170px auto auto; gap: var(--space-3); align-items: center; }
 .resultCount { color: var(--text3); font-size: var(--text-sm); white-space: nowrap; }
 .roster { overflow: hidden; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-md); }
 .rosterTable { min-width: 760px; }
@@ -20,6 +20,8 @@
 .signedMark { align-self: flex-start; padding: 2px 10px; border-radius: 999px; background: rgba(var(--green-rgb), 0.14); color: var(--green); font-size: var(--text-xs); font-weight: 700; line-height: 1.6; }
 .signedMarkNew { background: var(--green); color: var(--primary-ink); }
 .stage { margin-top: var(--space-2); color: var(--text3); font-size: var(--text-xs); }
+.progressRow { display: grid; grid-template-columns: minmax(0, 120px) 4ch; align-items: center; gap: var(--space-2); margin-top: var(--space-2); color: var(--text3); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.meetingEditor { display: grid; gap: var(--space-2); min-width: 180px; }
 .nextStep { display: flex; align-items: center; gap: var(--space-2); max-width: 240px; padding: 0; border: none; background: none; color: var(--text); font: inherit; font-weight: 600; text-align: start; line-height: 1.5; cursor: pointer; }
 .nextStep > span { color: var(--text3); }
 .nextStep:hover, .nextStep:hover > span { color: var(--accent); }

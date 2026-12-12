@@ -1,7 +1,7 @@
 import { Fragment, useRef, useState } from 'react';
 import { useClientDeals } from './useClientDeals.js';
 import { useAgreementSigns } from './useAgreementSigns.js';
-import { num } from './bizMath.js';
+import { num, percentLabel } from './bizMath.js';
 import ClientCard from './ClientCard.jsx';
 import AddClientModal from './AddClientModal.jsx';
 import ClientJourney from './ClientJourney.jsx';
@@ -10,7 +10,9 @@ import ErrorState from '../components/ErrorState.jsx';
 import { localISODate } from '../budget/monthUtils.js';
 import styles from './Business.module.css';
 import workspace from './ClientWorkspace.module.css';
-import { currentStage, nextMeeting, journeyAttention, meetingStatusLabel } from './journeyMath.js';
+import { MEETINGS, readJourney, journeyProgress, currentStage, nextMeeting, journeyAttention, meetingStatusLabel } from './journeyMath.js';
+import { scheduleJourneyMeeting } from './journeyMeetings.js';
+import { toast } from '../toast.js';
 import { listMotion } from '../motion.js';
 
 const PAYMENT_STATUSES = [
@@ -32,7 +34,17 @@ function formatDay(iso) {
   return `${d}/${m}/${y}`;
 }
 
-export default function ClientsTable({ advisorId, onOpen, onRemove }) {
+function uploadAttention(c) {
+  const items = [];
+  if (c.overdueTasks) items.push(`${c.overdueTasks} משימות באיחור`);
+  if (c.waitingDocuments) items.push(`${c.waitingDocuments} מסמכים חסרים`);
+  if (c.missingStatements) items.push(c.missingStatements === 1 ? 'חסר מסמך עו״ש/אשראי אחד' : `חסרים ${c.missingStatements} מסמכי עו״ש/אשראי`);
+  if (c.hasFailedUpload) items.push('העלאת מסמכים נכשלה');
+  if (c.hasDeclinedMeeting) items.push('פגישה נדחתה');
+  return items;
+}
+
+export default function ClientsTable({ advisorId, clients, onOpen, onRemove }) {
   const { rows, loading, error, reload, saveDeal, saveContact, addManual } = useClientDeals(advisorId);
   const signs = useAgreementSigns(advisorId);
   const [adding, setAdding] = useState(false);
@@ -43,6 +55,10 @@ export default function ClientsTable({ advisorId, onOpen, onRemove }) {
   const [confirmingId, setConfirmingId] = useState(null);
   const [cardId, setCardId] = useState(null);
   const [journeyId, setJourneyId] = useState(null);
+  const [attentionOnly, setAttentionOnly] = useState(false);
+  const [meetingDraft, setMeetingDraft] = useState(null);
+  const [savingMeeting, setSavingMeeting] = useState(false);
+  const [meetingError, setMeetingError] = useState(false);
   const tableRef = useRef(null);
 
   if (error) return <ErrorState onRetry={reload} />;
@@ -64,7 +80,32 @@ export default function ClientsTable({ advisorId, onOpen, onRemove }) {
     price: r => num(r.deal?.price),
     meeting: r => nextMeeting(r.deal?.journey)?.date || '9999'
   };
-  const visible = rows
+  const uploadsById = Object.fromEntries(clients.map(c => [c.id, uploadAttention(c)]));
+  const attentionOf = r => [...(uploadsById[r.id] || []), ...journeyAttention(r.deal?.journey)];
+  const needing = rows.filter(r => (!status || statusOf(r) === status) && attentionOf(r).length > 0);
+
+  async function registerMeeting(r) {
+    if (savingMeeting) return;
+    if (r.nextAppointment) { setMeetingDraft(null); toast('כבר קיימת פגישה מתואמת ללקוח', 'error'); return; }
+    if (!r.client_id) { toast('הלקוח עוד לא מחובר, אי אפשר לשתף איתו', 'error'); return; }
+    setSavingMeeting(true);
+    setMeetingError(false);
+    try {
+      const journey = meetingDraft.journey || readJourney(r.deal?.journey);
+      const key = MEETINGS.find(m => m.title === nextMeeting(journey).title).key;
+      const next = await scheduleJourneyMeeting(advisorId, r.client_id, journey, key, meetingDraft.date);
+      if (!next) { setMeetingError(true); return; }
+      setMeetingDraft(prev => ({ ...prev, journey: next }));
+      if (await saveDeal(r, { journey: next })) { setMeetingDraft(null); toast('הפגישה נרשמה', 'success'); }
+      else setMeetingError(true);
+    } catch {
+      setMeetingError(true);
+    } finally {
+      setSavingMeeting(false);
+    }
+  }
+
+  const visible = (attentionOnly ? needing : rows)
     .filter(r => !status || statusOf(r) === status)
     .filter(r => !search.trim() || [r.name, r.client_email, r.phone].some(v => (v || '').includes(search.trim())))
     .sort((a, b) => {
@@ -101,13 +142,14 @@ export default function ClientsTable({ advisorId, onOpen, onRemove }) {
           <option value="">כל הסטטוסים</option>
           {SERVICE_STATUSES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
         </select>
+        <button type="button" className={attentionOnly ? styles.btn : styles.btnGhost} aria-pressed={attentionOnly} onClick={() => setAttentionOnly(v => !v)}>דורשים טיפול {needing.length}</button>
         <span className={workspace.resultCount} role="status">{visible.length} מתוך {rows.length} לקוחות</span>
       </div>
       <section className={workspace.roster} aria-label="רשימת לקוחות">
         {visible.length === 0 ? <div className={styles.emptyState}>
           <strong>{rows.length ? 'לא נמצאו לקוחות שמתאימים לחיפוש ולסינון' : 'עוד אין לקוחות ברשימה'}</strong>
           <p className={styles.note}>{rows.length ? 'נסה שם, טלפון או אימייל אחר, או נקה את הסינון.' : 'אפשר להתחיל בהוספת לקוח חדש.'}</p>
-          {rows.length > 0 && <button type="button" className={styles.btnGhost} onClick={() => { setSearch(''); setStatus(''); }}>נקה חיפוש וסינון</button>}
+          {rows.length > 0 && <button type="button" className={styles.btnGhost} onClick={() => { setSearch(''); setStatus(''); setAttentionOnly(false); }}>נקה חיפוש וסינון</button>}
         </div> : (
           <div className={styles.tableWrap} ref={tableRef}>
             <table className={styles.table + ' ' + workspace.rosterTable}>
@@ -117,7 +159,12 @@ export default function ClientsTable({ advisorId, onOpen, onRemove }) {
                   const pay = PAYMENT_STATUSES.find(p => p.key === payOf(r));
                   const svc = SERVICE_STATUSES.find(s => s.key === statusOf(r));
                   const upcoming = nextMeeting(r.deal?.journey);
-                  const nextAction = journeyAttention(r.deal?.journey)[0] || upcoming?.title || currentStage(r.deal?.journey);
+                  const attention = attentionOf(r);
+                  const nextAction = attention[0] || upcoming?.title || currentStage(r.deal?.journey);
+                  const progress = journeyProgress(r.deal?.journey);
+                  const appointment = r.nextAppointment;
+                  const meetingDate = appointment ? localISODate(new Date(appointment.scheduled_at)) : upcoming?.date;
+                  const meetingState = appointment ? (appointment.status === 'pending' && !appointment.for_client ? 'scheduled' : appointment.status) : upcoming?.status;
                   return (
                     <Fragment key={r.id}>
                       <tr className={workspace.overviewRow}>
@@ -127,9 +174,17 @@ export default function ClientsTable({ advisorId, onOpen, onRemove }) {
                             <span className={workspace.identity}><strong><bdi>{r.name || r.client_email || 'ללא שם'}</bdi></strong>{(r.name || !r.client_email) && <span dir="ltr" title={r.client_email}>{r.client_email || 'לקוח ידני'}</span>}{signs.signedClientIds.has(r.client_id) && <b className={workspace.signedMark + (signs.unseenClientIds.has(r.client_id) ? ' ' + workspace.signedMarkNew : '')}>{signs.unseenClientIds.has(r.client_id) ? 'חתם · חדש' : 'חתם'}</b>}</span>
                           </button>
                         </td>
-                        <td><select className={styles.pillSelect + (svc.tone ? ' ' + styles[svc.tone] : '')} aria-label={'סטטוס לקוח: ' + label(r)} value={svc.key} onChange={e => saveDeal(r, { service_status: e.target.value })}>{SERVICE_STATUSES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}</select><div className={workspace.stage}>{currentStage(r.deal?.journey)}</div></td>
-                        <td><button type="button" className={workspace.nextStep} onClick={() => setJourneyId(r.id)} aria-label={'פתח מסע שירות: ' + label(r)}>{nextAction}<span aria-hidden="true">←</span></button></td>
-                        <td className={workspace.meetingDate}>{upcoming?.date ? <><span>{formatDay(upcoming.date)}</span><div className={styles.rowMeta}>{meetingStatusLabel(upcoming.status)}</div></> : <span className={styles.rowMeta}>{upcoming ? 'טרם נקבעה' : 'הפגישות הושלמו'}</span>}</td>
+                        <td><select className={styles.pillSelect + (svc.tone ? ' ' + styles[svc.tone] : '')} aria-label={'סטטוס לקוח: ' + label(r)} value={svc.key} onChange={e => saveDeal(r, { service_status: e.target.value })}>{SERVICE_STATUSES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}</select><div className={workspace.stage}>{currentStage(r.deal?.journey)}</div><div className={workspace.progressRow}><div className={styles.progress} title={`${progress.done} מתוך ${progress.total} שלבים`} role="progressbar" aria-label={'התקדמות הליווי: ' + label(r)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress.rate * 100)}><div className={styles.progressFill} style={{ width: progress.rate * 100 + '%' }} /></div><span>{percentLabel(progress.rate)}</span></div></td>
+                        <td><button type="button" className={workspace.nextStep} onClick={() => setJourneyId(r.id)} aria-label={'פתח מסע שירות: ' + label(r)}>{nextAction}<span aria-hidden="true">←</span></button>{attention.length > 1 && <details className={styles.attentionDetails}><summary>ועוד {attention.length - 1} לטיפול</summary><ul>{attention.slice(1).map(item => <li key={item}>{item}</li>)}</ul></details>}</td>
+                        <td className={workspace.meetingDate}>
+                          {meetingDraft?.id === r.id && !appointment ? (
+                            <div className={workspace.meetingEditor}>
+                              <input className={styles.input} type="date" aria-label={'מועד הפגישה הבאה: ' + label(r)} disabled={savingMeeting} value={meetingDraft.date} onChange={e => setMeetingDraft({ ...meetingDraft, date: e.target.value })} />
+                              <div className={styles.toolbar}><button type="button" className={styles.btn} disabled={savingMeeting} onClick={() => registerMeeting(r)}>{savingMeeting ? 'שומר…' : 'שמירה'}</button><button type="button" className={styles.btnGhost} disabled={savingMeeting} onClick={() => { setMeetingDraft(null); setMeetingError(false); }}>ביטול</button></div>
+                              {meetingError && <span className={styles.fieldError} role="alert">לא הושלמה שמירת הפגישה. אפשר לנסות שוב.</span>}
+                            </div>
+                          ) : meetingDate ? <><span>{formatDay(meetingDate)}</span><div className={styles.rowMeta}>{meetingStatusLabel(meetingState)}</div></> : upcoming ? <button type="button" className={styles.btnGhost} aria-label={'תיאום פגישה: ' + label(r)} onClick={() => setMeetingDraft({ id: r.id, date: '' })}>תיאום פגישה</button> : <span className={styles.rowMeta}>הפגישות הושלמו</span>}
+                        </td>
                         <td><button type="button" className={workspace.expandButton} aria-label={'פרטים ועריכה: ' + label(r)} aria-expanded={expandedId === r.id} aria-controls={'client-details-' + r.id} onClick={() => setExpandedId(expandedId === r.id ? null : r.id)}>{expandedId === r.id ? 'סגירה' : 'פרטים'}<span aria-hidden="true">{expandedId === r.id ? '−' : '+'}</span></button></td>
                       </tr>
                       {expandedId === r.id && <tr><td colSpan={5} className={workspace.detailCell}>

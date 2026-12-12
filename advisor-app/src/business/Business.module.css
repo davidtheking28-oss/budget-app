@@ -348,8 +348,6 @@
 .summaryStats .stat { border: 0; border-radius: 0; box-shadow: none; background: transparent; padding: 10px 16px; }
 .summaryStats .statValue { font-size: var(--text-xl); }
 .bigCard > .summaryStats { padding: 0; border: 0; }
-.attentionCell { min-width: 220px; max-width: 300px; white-space: normal; }
-.attentionLead { color: var(--text); font-weight: 700; line-height: 1.5; }
 .attentionDetails { color: var(--text2); font-size: var(--text-sm); margin-top: 4px; }
 .attentionDetails summary { cursor: pointer; color: var(--accent); }
 .attentionDetails ul { margin: 8px 0 0; padding-inline-start: 18px; line-height: 1.7; }
