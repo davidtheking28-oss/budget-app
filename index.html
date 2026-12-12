@@ -1449,13 +1449,6 @@
     body.dark #page-dashboard .balance-hero.mood-over{
       background:linear-gradient(140deg,#991b1b 0%,#dc2626 60%,#f87171 120%)!important;}
 
-    /* ── 2 · "Breathing" hero — makes the surface feel alive ────── */
-    @keyframes aliveBreath{
-      0%,100%{transform:scale(1);opacity:var(--bloom-o,1);}
-      50%{transform:scale(1.14);opacity:calc(var(--bloom-o,1) * .68);}}
-    .balance-hero-bloom{animation:aliveBreath 7.5s ease-in-out infinite;}
-    .balance-hero-bloom:nth-of-type(2){animation-duration:9.5s;animation-direction:reverse;--bloom-o:.55;}
-
     /* ── 3 · Number pop on value change ─────────────────────────── */
     @keyframes alivePop{
       0%{transform:scale(1);}
@@ -1473,14 +1466,10 @@
       88%{transform:translateX(-2px);}}
     .alive-shake{animation:aliveShake .5s cubic-bezier(.36,.07,.19,.97);}
 
-    /* ── 5 · Live / reactive bars — smooth fluid fills + sheen ──── */
+    /* ── 5 · Live / reactive bars — smooth fluid fills ──── */
     .prog-fill,.pace-fill,#paceSpendBar,#paceTimeBar{transition:width .3s cubic-bezier(.23,1,.32,1)!important;}
     .prog-wrap{position:relative;overflow:hidden;}
     .prog-fill{position:relative;}
-    .prog-fill::after{content:'';position:absolute;inset:0;
-      background:linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent);
-      transform:translateX(-120%);animation:aliveSheen 3.2s ease-in-out infinite;}
-    @keyframes aliveSheen{0%{transform:translateX(-120%);}55%,100%{transform:translateX(220%);}}
 
     /* ── 6 · Goal completion celebration ────────────────────────── */
     @keyframes aliveCelebrate{
@@ -1505,25 +1494,10 @@
 
     /* ── 9 · Ambient background removed — flat var(--bg) only ───── */
 
-    /* hero is ALWAYS visibly alive — looping light sweep across the card */
-    #page-dashboard .balance-hero::before{content:'';position:absolute;inset:0;z-index:0;pointer-events:none;
-      background:linear-gradient(115deg,transparent 32%,rgba(255,255,255,.22) 50%,transparent 68%);
-      transform:translateX(-100%);animation:aliveHeroSweep 5.5s ease-in-out infinite;}
-    @keyframes aliveHeroSweep{0%{transform:translateX(-100%);}62%,100%{transform:translateX(100%);}}
-
-    /* deeper "breathing" */
-    @media(prefers-reduced-motion:no-preference){.balance-hero-bloom{animation-duration:6s!important;}}
-    @keyframes aliveBreath{0%,100%{transform:scale(1);opacity:var(--bloom-o,1);}
-      50%{transform:scale(1.28);opacity:calc(var(--bloom-o,1) * .5);}}
-
     /* bigger number pop */
     @keyframes alivePop{0%{transform:scale(1);}26%{transform:scale(1.16);}100%{transform:scale(1);}}
 
     /* bigger live status dot */
-
-    /* brighter bar sheen */
-    @media(prefers-reduced-motion:no-preference){.prog-fill::after{background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent)!important;
-      animation-duration:2.6s!important;}}
 
 
     /* ════════════════════════════════════════════════════════════
