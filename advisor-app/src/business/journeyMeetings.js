@@ -1,6 +1,12 @@
 import { supabase } from '../supabaseClient.js';
 import { toast } from '../toast.js';
-import { meetingsOf } from './journeyMath.js';
+import { meetingsOf, meetingRenames } from './journeyMath.js';
+
+export async function renameUpcomingMeetings(advisorId, clientId, journey) {
+  const { data, error } = await supabase.from('advisor_meetings').select('id, scheduled_at, status, for_client, notes, requested_by_client').eq('advisor_id', advisorId).eq('client_id', clientId);
+  const results = error ? [] : await Promise.all(meetingRenames(journey, data || []).map(({ id, notes }) => supabase.from('advisor_meetings').update({ notes }).eq('id', id).eq('advisor_id', advisorId)));
+  if (error || results.some(result => result.error)) toast('שם הפגישה אצל הלקוח לא עודכן', 'error');
+}
 
 export async function scheduleJourneyMeeting(advisorId, clientId, journey, key, date, time) {
   let meetingId = journey.meetings[key].meetingId || null;

@@ -76,10 +76,11 @@ export function syncJourneyMeetings(raw, appointments, now = new Date()) {
     assign(step, row);
     journey.meetings[step.key].done = true;
   });
+  const taken = new Set(steps.filter(step => journey.meetings[step.key].done).map(step => journey.meetings[step.key].meetingId).filter(Boolean));
   steps.filter(step => !journey.meetings[step.key].done).forEach(step => {
     const own = journey.meetings[step.key];
-    const linked = byId.get(own.meetingId);
-    const row = linked && linked.status !== 'declined' && Date.parse(linked.scheduled_at) >= now.getTime() ? linked : rows.find(item => !used.has(item.id) && (!reserved.has(item.id) || item.id === own.meetingId) && item.status !== 'declined' && Date.parse(item.scheduled_at) >= now.getTime());
+    const linked = used.has(own.meetingId) ? null : byId.get(own.meetingId);
+    const row = linked && linked.status !== 'declined' && Date.parse(linked.scheduled_at) >= now.getTime() ? linked : rows.find(item => !used.has(item.id) && !taken.has(item.id) && item.status !== 'declined' && Date.parse(item.scheduled_at) >= now.getTime());
     if (row) assign(step, row);
     else if (own.meetingId) journey.meetings[step.key] = { ...own, date: '', time: '', meetingId: linked?.id || null, meetingStatus: linked?.status === 'declined' ? 'declined' : null };
   });
@@ -163,6 +164,16 @@ export function unconfirmedPast(appointments, now = new Date()) {
 export function meetingNumbers(raw, appointments, now = new Date()) {
   const j = syncJourneyMeetings(raw, appointments, now);
   return new Map(meetingsOf(j).flatMap((m, i) => j.meetings[m.key].meetingId ? [[j.meetings[m.key].meetingId, i + 1]] : []));
+}
+
+export function meetingRenames(raw, appointments, now = new Date()) {
+  const j = syncJourneyMeetings(raw, appointments, now);
+  const known = new Set([...MEETINGS, ...BUSINESS_MEETINGS].map(m => m.title));
+  return meetingsOf(j).flatMap(m => {
+    const row = (appointments || []).find(item => item.id === j.meetings[m.key].meetingId);
+    const stale = row && row.status !== 'declined' && Date.parse(row.scheduled_at) > now.getTime() && known.has(row.notes) && row.notes !== m.title;
+    return stale ? [{ id: row.id, notes: m.title }] : [];
+  });
 }
 
 export function markUploadedDocuments(journey, uploaded) {

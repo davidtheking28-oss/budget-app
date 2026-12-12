@@ -1,4 +1,5 @@
 import { syncJourneyMeetings, meetingPresentationStatus, markUploadedDocuments, unconfirmedPast } from './journeyMath.js';
+import { renameUpcomingMeetings } from './journeyMeetings.js';
 import { loadDocumentRows, docsMissing, docsMonths, docsRequired } from './clientDocuments.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../supabaseClient.js';
@@ -73,6 +74,7 @@ export function useClientDeals(advisorId) {
     savingRef.current--;
     requestRef.current++;
     if (err) { toast('שגיאה בשמירה', 'error'); setRows(before); return false; }
+    if (patch.journey && link.client_id) await renameUpcomingMeetings(advisorId, link.client_id, patch.journey);
     return true;
   }
 
