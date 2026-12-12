@@ -4,6 +4,7 @@ import { Chart as ChartJS } from 'chart.js';
 import App from './App.jsx';
 import SharedReport from './budget/SharedReport.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
+import CookieNotice from './components/CookieNotice.jsx';
 import { installErrorReporter } from './errorReporter';
 import './theme.css';
 
@@ -40,6 +41,7 @@ if (!embedded) ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ErrorBoundary>
       {shareToken ? <SharedReport token={shareToken} /> : <App />}
+      <CookieNotice />
     </ErrorBoundary>
   </React.StrictMode>
 );
