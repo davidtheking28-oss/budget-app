@@ -19,6 +19,6 @@ export default function PersonalView({ view, userId, email }) {
     );
   }
   if (view === 'personal-calculator') return <CompoundCalculator />;
-  if (view === 'personal-settings') return <PersonalSettings userId={userId} email={email} />;
+  if (view === 'personal-settings') return <PersonalSettings email={email} />;
   return <PersonalExpenses key={userId} userId={userId} />;
 }

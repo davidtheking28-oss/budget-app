@@ -27,15 +27,11 @@ function AccountMenu({ email, advisorId, up, block }) {
   const [password, setPassword] = useState('');
   const [passwordError, setPasswordError] = useState(false);
   const [saving, setSaving] = useState(false);
-  const { profile, saveName, saveLogo, removeLogo, saveBrandColor } = useAdvisorProfile(advisorId);
-  const [name, setName] = useState('');
-  const [savingName, setSavingName] = useState(false);
+  const { profile, saveLogo, removeLogo, saveBrandColor } = useAdvisorProfile(advisorId);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const logoInputRef = useRef(null);
   const triggerRef = useRef(null);
   const panelRef = useRef(null);
-
-  useEffect(() => { setName(profile?.display_name || ''); }, [profile?.display_name]);
 
   useEffect(() => {
     if (!open) return;
@@ -71,13 +67,6 @@ function AccountMenu({ email, advisorId, up, block }) {
     } finally {
       setSaving(false);
     }
-  }
-
-  async function submitName() {
-    setSavingName(true);
-    const ok = await saveName(name);
-    setSavingName(false);
-    toast(ok ? 'שם העסק נשמר' : 'שגיאה בשמירת שם העסק', ok ? 'success' : 'error');
   }
 
   async function pickLogo(e) {
@@ -136,16 +125,7 @@ function AccountMenu({ email, advisorId, up, block }) {
           {passwordError && <p className={styles.accountPanelHint} role="alert">הסיסמה לא עודכנה. בדוק את החיבור ונסה שוב.</p>}
           <button type="button" className={styles.accountSaveBtn} onClick={changePassword} disabled={saving}>{saving ? 'שומר…' : 'עדכן סיסמה'}</button>
           <div className={styles.accountDivider} />
-          <div className={styles.accountPanelLabel}>מיתוג לדוחות</div>
-          <div className={styles.accountPanelHint}>שם העסק והלוגו יופיעו בדוח החודשי המודפס ללקוח.</div>
-          <input
-            className={styles.accountInput}
-            placeholder="שם העסק"
-            value={name}
-            onChange={e => setName(e.target.value)}
-            onKeyDown={e => e.key === 'Enter' && submitName()}
-          />
-          <button type="button" className={styles.accountSaveBtn} onClick={submitName} disabled={savingName}>{savingName ? 'שומר…' : 'שמור שם'}</button>
+          <div className={styles.accountPanelLabel}>מיתוג</div>
           <div className={styles.logoRow}>
             {profile?.logo_url && <img className={styles.logoPreview} src={profile.logo_url} width="28" height="28" alt="" />}
             <input ref={logoInputRef} type="file" accept="image/*" className={styles.fileInputHidden} onChange={pickLogo} />
