@@ -2,7 +2,7 @@ import { notifyTasksInstant } from '../crm/useClientCrm.js';
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../supabaseClient.js';
 import { toast } from '../toast.js';
-import { ONBOARDING, MEETINGS, readJourney, journeyProgress, cashflow, currentStage, nextMeeting, journeyAttention, meetingStatusLabel, syncJourneyMeetings } from './journeyMath.js';
+import { ONBOARDING, meetingsOf, readJourney, journeyProgress, cashflow, currentStage, nextMeeting, journeyAttention, meetingStatusLabel, syncJourneyMeetings } from './journeyMath.js';
 import { fmt } from '../format.js';
 import { scheduleJourneyMeeting } from './journeyMeetings.js';
 import styles from './Business.module.css';
@@ -13,12 +13,12 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
   const [taskDraft, setTaskDraft] = useState({});
   const [summaryState, setSummaryState] = useState({});
   const summaryDirty = useRef(new Set());
-  const [opened, setOpened] = useState(() => Object.fromEntries(MEETINGS.map(m => [m.key, m.key === MEETINGS.find(next => !readJourney(row.deal?.journey).meetings[next.key].done)?.key])));
+  const [opened, setOpened] = useState(() => Object.fromEntries(meetingsOf(journey).map(m => [m.key, m.key === meetingsOf(journey).find(next => !journey.meetings[next.key].done)?.key])));
   const [dateDraft, setDateDraft] = useState(null);
   const [timeDraft, setTimeDraft] = useState(null);
   const [intakeOpen, setIntakeOpen] = useState(() => !ONBOARDING.every(s => readJourney(row.deal?.journey).onboarding[s.key]));
   useEffect(() => {
-    const taskIds = MEETINGS.flatMap(m => initial.meetings[m.key].tasks.map(t => t.id).filter(Boolean));
+    const taskIds = meetingsOf(initial).flatMap(m => initial.meetings[m.key].tasks.map(t => t.id).filter(Boolean));
     if (!row.client_id) return;
     let alive = true, request = 0;
     const refresh = async () => {
@@ -33,7 +33,7 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
         setJourney(prev => {
           const next = syncJourneyMeetings(prev, meetingsRes.data || []);
           for (const key of summaryDirty.current) next.meetings[key] = { ...next.meetings[key], summary: prev.meetings[key].summary, previousSummary: prev.meetings[key].previousSummary };
-          return { ...next, meetings: Object.fromEntries(MEETINGS.map(m => [m.key, { ...next.meetings[m.key], tasks: next.meetings[m.key].tasks.filter(t => tasksRes.error || !t.id || !taskIds.includes(t.id) || t.id in doneById).map(t => t.id && t.id in doneById ? { ...t, done: doneById[t.id] } : t) }])) };
+          return { ...next, meetings: { ...next.meetings, ...Object.fromEntries(meetingsOf(next).map(m => [m.key, { ...next.meetings[m.key], tasks: next.meetings[m.key].tasks.filter(t => tasksRes.error || !t.id || !taskIds.includes(t.id) || t.id in doneById).map(t => t.id && t.id in doneById ? { ...t, done: doneById[t.id] } : t) }])) } };
         });
       } catch { return; }
     };
@@ -44,10 +44,11 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
     return () => { alive = false; window.clearInterval(timer); window.removeEventListener('focus', onFocus); };
   }, [initial, advisorId, row.client_id]);
 
+  const steps = meetingsOf(journey);
   const progress = journeyProgress(journey);
   const percent = Math.round(progress.rate * 100);
   const upcoming = nextMeeting(journey);
-  const upcomingTime = journey.meetings[MEETINGS.find(m => m.title === upcoming?.title)?.key]?.time || '';
+  const upcomingTime = journey.meetings[steps.find(m => m.title === upcoming?.title)?.key]?.time || '';
   const attention = journeyAttention(journey);
   const name = row.name || row.client_email;
 
@@ -73,14 +74,14 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
     setDateDraft(null);
     if (next === null || next === current || (next !== '' && next < '2020')) return;
     if (next === '' && !window.confirm('להסיר את הפגישה מהיומן? גם הסיכום שנשמר בה יימחק.')) return;
-    await setDate(MEETINGS.find(m => m.title === title).key, next);
+    await setDate(steps.find(m => m.title === title).key, next);
   }
 
   async function saveTime(title, current) {
     const next = timeDraft;
     setTimeDraft(null);
     if (!next || next === current) return;
-    const key = MEETINGS.find(m => m.title === title).key;
+    const key = steps.find(m => m.title === title).key;
     await setDate(key, journey.meetings[key].date, next);
   }
 
@@ -130,7 +131,15 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
   }
 
   const first = journey.meetings.m1;
-  const last = journey.meetings.m4;
+  const lastKey = steps[steps.length - 1].key;
+  const last = journey.meetings[lastKey];
+
+  function changeType(type) {
+    const next = readJourney({ ...journey, type });
+    const current = meetingsOf(next).find(m => !next.meetings[m.key].done);
+    setOpened(current ? { [current.key]: true } : {});
+    commit(next);
+  }
   const flowChange = cashflow(last) - cashflow(first);
 
   return (
@@ -164,6 +173,12 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
             <div className={styles.pills}>{attention.length ? attention.map(a => <span key={a} className={styles.pillBtn + ' ' + styles.pillWarn} style={{ cursor: 'default' }}>{a}</span>) : <span className={styles.rowMeta}>אין פריטים לטיפול</span>}</div>
           </div>
         </div>
+        <label className={styles.fieldLabel} style={{ marginTop: 14 }}>סוג התהליך
+          <select className={styles.input} value={journey.type === 'business' ? 'business' : 'economic'} onChange={e => changeType(e.target.value)}>
+            <option value="economic">כלכלי, 4 פגישות</option>
+            <option value="business">עסקי, 6 מפגשים</option>
+          </select>
+        </label>
         <label className={styles.fieldLabel} style={{ marginTop: 14 }}>הערה להמשך הליווי
           <textarea className={styles.input} rows={2} placeholder="נקודות חשובות להמשך הליווי" aria-label="הערה להמשך הליווי" value={journey.note} onChange={e => edit({ ...journey, note: e.target.value })} onBlur={save} />
         </label>
@@ -184,7 +199,7 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
         </div>
       </details>
 
-      {MEETINGS.map((m, index) => {
+      {steps.map((m, index) => {
         const data = journey.meetings[m.key];
         return (
           <details key={m.key} className={styles.card + ' ' + styles.journeySection} open={opened[m.key]} onToggle={e => { const open = e.currentTarget.open; setOpened(prev => ({ ...prev, [m.key]: open })); }}>
@@ -226,7 +241,7 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
               <div className={styles.stat}><div className={styles.statLabel}>תזרים</div><div className={styles.statValue}>{fmt(cashflow(data))}</div><div className={styles.statNote}>הכנסות פחות הוצאות</div></div>
             </div>
 
-            {m.key === 'm4' && (
+            {m.key === lastKey && (
               <div className={styles.grid3}>
                 <div className={styles.stat}><div className={styles.statLabel}>שינוי תזרים מפגישת המיפוי</div><div className={styles.statValue}>{fmt(flowChange)}</div><div className={styles.statNote}>תזרים סופי פחות תזרים מיפוי</div></div>
                 <div className={styles.stat}><div className={styles.statLabel}>תזרים במיפוי</div><div className={styles.statValue}>{fmt(cashflow(first))}</div></div>

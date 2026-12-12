@@ -14,18 +14,23 @@ export const MEETINGS = [
   { key: 'm4', title: 'פגישה 4: מפגש סיום', balance: 'תקציב סופי', tasks: 'משימות לאחר פגישה 4', followups: 0 }
 ];
 
-export const emptyJourney = () => ({
+export const BUSINESS_MEETINGS = [1, 2, 3, 4, 5, 6].map(n => ({ key: 'm' + n, title: 'מפגש ' + n, balance: 'נתונים כספיים', tasks: 'משימות לאחר מפגש ' + n, followups: 0 }));
+
+export const meetingsOf = raw => raw?.type === 'business' ? BUSINESS_MEETINGS : MEETINGS;
+
+export const emptyJourney = (steps = MEETINGS) => ({
   onboarding: {},
   note: '',
-  meetings: Object.fromEntries(MEETINGS.map(m => [m.key, { done: false, date: '', summary: '', income: '', expenses: '', tasks: [], followups: Array.from({ length: m.followups }, () => false) }])),
+  meetings: Object.fromEntries(steps.map(m => [m.key, { done: false, date: '', summary: '', income: '', expenses: '', tasks: [], followups: Array.from({ length: m.followups }, () => false) }])),
   goals: ['', ''],
   recommendation: { requested: false, received: false, text: '' }
 });
 
 export function readJourney(raw) {
-  const base = emptyJourney();
   const src = raw || {};
-  const meetings = Object.fromEntries(MEETINGS.map(m => {
+  const steps = meetingsOf(src);
+  const base = emptyJourney(steps);
+  const meetings = Object.fromEntries(steps.map(m => {
     const own = src.meetings?.[m.key] || {};
     const followups = Array.isArray(own.followups) && own.followups.length >= m.followups ? own.followups : base.meetings[m.key].followups;
     return [m.key, { ...base.meetings[m.key], ...own, followups, tasks: Array.isArray(own.tasks) ? own.tasks : [] }];
@@ -34,7 +39,7 @@ export function readJourney(raw) {
     ...base,
     ...src,
     onboarding: { ...(src.onboarding || {}) },
-    meetings,
+    meetings: { ...src.meetings, ...meetings },
     goals: Array.isArray(src.goals) && src.goals.length ? src.goals : base.goals,
     recommendation: { ...base.recommendation, ...(src.recommendation || {}) }
   };
@@ -42,11 +47,12 @@ export function readJourney(raw) {
 
 export function syncJourneyMeetings(raw, appointments, now = new Date()) {
   const journey = readJourney(raw);
+  const steps = meetingsOf(journey);
   const rows = (appointments || []).filter(row => Number.isFinite(Date.parse(row.scheduled_at))).sort((a, b) => Date.parse(a.scheduled_at) - Date.parse(b.scheduled_at));
   const byId = new Map(rows.map(row => [row.id, row]));
   const used = new Set();
-  const reserved = new Set(MEETINGS.map(step => journey.meetings[step.key].meetingId).filter(Boolean));
-  const completed = MEETINGS.filter(step => journey.meetings[step.key].done);
+  const reserved = new Set(steps.map(step => journey.meetings[step.key].meetingId).filter(Boolean));
+  const completed = steps.filter(step => journey.meetings[step.key].done);
   const past = rows.filter(row => row.status !== 'declined' && Date.parse(row.scheduled_at) <= now.getTime()).slice(-completed.length);
   const assign = (step, row) => {
     const own = journey.meetings[step.key];
@@ -63,14 +69,14 @@ export function syncJourneyMeetings(raw, appointments, now = new Date()) {
     const row = byId.get(own.meetingId) || past.find(item => !used.has(item.id) && !reserved.has(item.id) && (!own.date || localISODate(new Date(item.scheduled_at)) === own.date));
     if (row) assign(step, row);
   });
-  const cancelled = new Set(MEETINGS.map(step => journey.meetings[step.key].notDoneId).filter(Boolean));
+  const cancelled = new Set(steps.map(step => journey.meetings[step.key].notDoneId).filter(Boolean));
   rows.filter(row => meetingPresentationStatus(row, now) === 'done' && !used.has(row.id) && !cancelled.has(row.id)).forEach(row => {
-    const step = MEETINGS.find(item => !journey.meetings[item.key].done && (!reserved.has(row.id) || journey.meetings[item.key].meetingId === row.id));
+    const step = steps.find(item => !journey.meetings[item.key].done && (!reserved.has(row.id) || journey.meetings[item.key].meetingId === row.id));
     if (!step) return;
     assign(step, row);
     journey.meetings[step.key].done = true;
   });
-  MEETINGS.filter(step => !journey.meetings[step.key].done).forEach(step => {
+  steps.filter(step => !journey.meetings[step.key].done).forEach(step => {
     const own = journey.meetings[step.key];
     const linked = byId.get(own.meetingId);
     const row = linked && linked.status !== 'declined' && Date.parse(linked.scheduled_at) >= now.getTime() ? linked : rows.find(item => !used.has(item.id) && (!reserved.has(item.id) || item.id === own.meetingId) && item.status !== 'declined' && Date.parse(item.scheduled_at) >= now.getTime());
@@ -95,40 +101,42 @@ export const cashflow = m => num(m.income) - num(m.expenses);
 
 export function journeyProgress(raw) {
   const j = readJourney(raw);
-  const steps = [
+  const items = [
     ...ONBOARDING.map(s => !!j.onboarding[s.key]),
-    ...MEETINGS.flatMap(m => [!!j.meetings[m.key].done, ...j.meetings[m.key].followups.slice(0, m.followups).map(Boolean)]),
+    ...meetingsOf(j).flatMap(m => [!!j.meetings[m.key].done, ...j.meetings[m.key].followups.slice(0, m.followups).map(Boolean)]),
     !!j.recommendation.received
   ];
-  const done = steps.filter(Boolean).length;
-  return { done, total: steps.length, rate: steps.length ? done / steps.length : 0 };
+  const done = items.filter(Boolean).length;
+  return { done, total: items.length, rate: items.length ? done / items.length : 0 };
 }
 
 export function currentStage(raw) {
   const j = readJourney(raw);
   const onboardingDone = ONBOARDING.every(s => j.onboarding[s.key]);
-  const next = MEETINGS.find(m => !j.meetings[m.key].done);
+  const steps = meetingsOf(j);
+  const next = steps.find(m => !j.meetings[m.key].done);
   if (!next) return j.recommendation.received ? 'התהליך הושלם' : 'בקשת המלצה';
   if (next.key === 'm1' && !onboardingDone) return 'קליטה: לפני פגישה 1';
-  const prior = MEETINGS[MEETINGS.indexOf(next) - 1];
+  const prior = steps[steps.indexOf(next) - 1];
   return prior ? `אחרי ${prior.title.split(':')[0]}` : next.title;
 }
 
 export function nextMeeting(raw) {
   const j = readJourney(raw);
-  const next = MEETINGS.find(m => !j.meetings[m.key].done);
+  const next = meetingsOf(j).find(m => !j.meetings[m.key].done);
   return next ? { title: next.title, date: j.meetings[next.key].date || '', status: j.meetings[next.key].meetingStatus || null } : null;
 }
 
 export function meetingPosition(raw) {
   const j = readJourney(raw);
-  const index = MEETINGS.findIndex(m => !j.meetings[m.key].done);
-  return { number: index < 0 ? null : index + 1, total: MEETINGS.length };
+  const steps = meetingsOf(j);
+  const index = steps.findIndex(m => !j.meetings[m.key].done);
+  return { number: index < 0 ? null : index + 1, total: steps.length };
 }
 
 export function markHeld(raw, row, now = new Date()) {
   const j = readJourney(raw);
-  const step = MEETINGS.find(m => !j.meetings[m.key].done);
+  const step = meetingsOf(j).find(m => !j.meetings[m.key].done);
   if (!step) return j;
   const own = j.meetings[step.key];
   const today = localISODate(now);
@@ -140,7 +148,7 @@ export function markHeld(raw, row, now = new Date()) {
 
 export function undoHeld(raw) {
   const j = readJourney(raw);
-  const step = [...MEETINGS].reverse().find(m => j.meetings[m.key].done);
+  const step = [...meetingsOf(j)].reverse().find(m => j.meetings[m.key].done);
   if (!step) return j;
   const own = j.meetings[step.key];
   return { ...j, meetings: { ...j.meetings, [step.key]: { ...own, done: false, notDoneId: own.meetingId || null, ...(own.meetingId ? {} : { date: '', time: '' }) } } };
@@ -154,7 +162,7 @@ export function unconfirmedPast(appointments, now = new Date()) {
 
 export function meetingNumbers(raw, appointments, now = new Date()) {
   const j = syncJourneyMeetings(raw, appointments, now);
-  return new Map(MEETINGS.flatMap((m, i) => j.meetings[m.key].meetingId ? [[j.meetings[m.key].meetingId, i + 1]] : []));
+  return new Map(meetingsOf(j).flatMap((m, i) => j.meetings[m.key].meetingId ? [[j.meetings[m.key].meetingId, i + 1]] : []));
 }
 
 export function markUploadedDocuments(journey, uploaded) {

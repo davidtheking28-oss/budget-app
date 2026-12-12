@@ -10,7 +10,7 @@ import ErrorState from '../components/ErrorState.jsx';
 import { localISODate } from '../budget/monthUtils.js';
 import styles from './Business.module.css';
 import workspace from './ClientWorkspace.module.css';
-import { MEETINGS, readJourney, journeyProgress, currentStage, nextMeeting, journeyAttention, meetingStatusLabel, meetingPosition, markHeld, undoHeld } from './journeyMath.js';
+import { meetingsOf, readJourney, journeyProgress, currentStage, nextMeeting, journeyAttention, meetingStatusLabel, meetingPosition, markHeld, undoHeld } from './journeyMath.js';
 import { scheduleJourneyMeeting } from './journeyMeetings.js';
 import { supabase } from '../supabaseClient.js';
 import { toast } from '../toast.js';
@@ -94,7 +94,7 @@ export default function ClientsTable({ advisorId, clients, onOpen, onRemove }) {
     setMeetingError(false);
     try {
       const journey = meetingDraft.journey || readJourney(r.deal?.journey);
-      const key = MEETINGS.find(m => m.title === nextMeeting(journey).title).key;
+      const key = meetingsOf(journey).find(m => m.title === nextMeeting(journey).title).key;
       const next = await scheduleJourneyMeeting(advisorId, r.client_id, journey, key, meetingDraft.date, meetingDraft.time);
       if (!next) { setMeetingError(true); return; }
       setMeetingDraft(prev => ({ ...prev, journey: next }));
