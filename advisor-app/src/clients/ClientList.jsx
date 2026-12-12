@@ -2,12 +2,9 @@ import { useState } from 'react';
 import { supabase } from '../supabaseClient.js';
 import { useClientList } from './useClientList.js';
 import { usePendingInvites } from './usePendingInvites.js';
-import { usePipeline } from './usePipeline.js';
 import { useProspects } from './useProspects.js';
-import PipelineModal from './PipelineModal.jsx';
 import Skeleton from '../components/Skeleton.jsx';
 import ErrorState from '../components/ErrorState.jsx';
-import Button from '../components/Button.jsx';
 import { toast } from '../toast.js';
 import styles from './ClientList.module.css';
 import ClientsTable from '../business/ClientsTable.jsx';
@@ -15,9 +12,7 @@ import ClientsTable from '../business/ClientsTable.jsx';
 export default function ClientList({ advisorId, onSelect }) {
   const { clients, loading, error, reload } = useClientList(advisorId);
   const { invites: pendingInvites, reload: reloadInvites } = usePendingInvites(advisorId);
-  const { leads, loading: leadsLoading, addLead, setStage: setLeadStage, deleteLead } = usePipeline(advisorId);
   const { loading: prospectsLoading, error: prospectsError } = useProspects(advisorId);
-  const [pipelineOpen, setPipelineOpen] = useState(false);
   const [secondaryOpen, setSecondaryOpen] = useState(false);
   const [confirmingInviteId, setConfirmingInviteId] = useState(null);
 
@@ -67,23 +62,11 @@ export default function ClientList({ advisorId, onSelect }) {
         <ClientsTable advisorId={advisorId} clients={clients} onOpen={r => onSelect(r.client_id, r.client_email)} onRemove={removeClient} />
       )}
 
-      {pipelineOpen && (
-        <PipelineModal
-          leads={leads}
-          loading={leadsLoading}
-          addLead={addLead}
-          setStage={setLeadStage}
-          deleteLead={deleteLead}
-          onClose={() => setPipelineOpen(false)}
-        />
-      )}
-
-      <section className={styles.secondarySection} inert={pipelineOpen ? '' : undefined}>
+      <section className={styles.secondarySection}>
       <button type="button" className={styles.secondaryToggle} aria-expanded={secondaryOpen} aria-controls="client-secondary" onClick={() => setSecondaryOpen(v => !v)}>
         <span>הזמנות</span><span>{pendingInvites.length} הזמנות ממתינות <span aria-hidden="true">{secondaryOpen ? '−' : '+'}</span></span>
       </button>
       <div id="client-secondary" hidden={!secondaryOpen}>
-      {leads.length > 0 && <Button variant="ghost" onClick={() => setPipelineOpen(true)}>לקוחות חדשים בטיפול ({leads.length})</Button>}
       <div className={styles.sectionHead}>
         <div className={styles.sectionTitleGroup}>
           <h2 className={styles.sectionTitle}>חיבור לקוחות והזמנות {clients.length > 0 && <span className={styles.kbdHint}>{navigator.platform.startsWith('Mac') ? '⌘K' : 'Ctrl+K'} לחיפוש מהיר</span>}</h2>

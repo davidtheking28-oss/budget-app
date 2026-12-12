@@ -189,25 +189,6 @@
 
 .cashflowRowValueNeg { color: var(--red); }
 
-.toggle {
-  display: block;
-  min-height: 24px;
-  margin-top: var(--space-5);
-  background: none;
-  border: none;
-  padding: 0;
-  color: var(--accent);
-  font-family: inherit;
-  font-size: var(--text-sm);
-  cursor: pointer;
-  text-decoration: underline;
-  text-decoration-color: transparent;
-  text-underline-offset: 3px;
-  transition: text-decoration-color 0.18s var(--ease-out-expo), color 0.18s ease;
-}
-
-.toggle:hover { text-decoration-color: currentColor; }
-
 .list {
   display: flex;
   flex-direction: column;
@@ -310,7 +291,6 @@
   .queueRow { flex-wrap: wrap; }
 }
 
-
 .addBtn.addBtn {
   padding: 8px 14px;
   background: none;
@@ -324,10 +304,6 @@
   background: var(--accent-dim);
   border-color: rgba(var(--accent-rgb), 0.5);
   color: var(--accent);
-}
-
-@media (max-width: 860px) {
-  .toggle { min-height: 44px; }
 }
 
 .actualTitle {

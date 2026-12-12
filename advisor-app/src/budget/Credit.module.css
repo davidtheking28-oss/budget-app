@@ -74,15 +74,6 @@
   margin-top: 2px;
 }
 
-.amount {
-  font-variant-numeric: tabular-nums;
-  font-family: var(--font-body);
-  font-weight: 700;
-  direction: ltr;
-  unicode-bidi: isolate;
-  font-size: var(--text-md);
-}
-
 .loanTableWrap { position: relative; overflow-x: auto; }
 
 .loanTable {
@@ -158,7 +149,6 @@
 
 .saveError { grid-column: 1 / -1; flex-basis: 100%; color: var(--red); font-size: var(--text-sm); line-height: 1.5; }
 .saveError:empty { display: none; }
-
 
 .loanHint { grid-column: 1 / -1; margin: 0; color: var(--text2); font-size: var(--text-sm); line-height: 1.6; }
 .formActions { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-2); }

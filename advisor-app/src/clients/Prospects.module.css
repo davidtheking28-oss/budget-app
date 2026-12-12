@@ -14,43 +14,6 @@
   white-space: nowrap;
 }
 
-.form {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  align-items: end;
-  gap: 10px;
-  margin-bottom: 14px;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-}
-
-.input,
-.textarea {
-  width: 100%;
-  min-width: 0;
-  min-height: 40px;
-  padding: 8px 12px;
-  border: 1px solid var(--control-border);
-  border-radius: 8px;
-  background: var(--input-bg);
-  color: var(--text);
-  font-family: var(--font-body);
-  font-size: 15px;
-}
-
-.textarea {
-  grid-column: 1 / -1;
-  min-height: 72px;
-  resize: vertical;
-}
-
-.input:focus-visible,
-.textarea:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
 .tempSelect {
   flex-shrink: 0;
   min-height: var(--control-h);
@@ -69,62 +32,10 @@
   outline-offset: 1px;
 }
 
-.filter {
-  min-height: 28px;
-  padding: 2px 10px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: none;
-  color: var(--text2);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  cursor: pointer;
-}
-
-.filter:hover { background: var(--hover); }
-
-.filter:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-.name {
-  color: var(--text);
-  font-size: var(--text-md);
-  font-weight: 600;
-}
-
-.notes {
-  margin-top: 6px;
-  color: var(--text2);
-  font-size: var(--text-base);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.status {
-  min-height: 32px;
-  padding: 4px 8px;
-  border: 1px solid var(--control-border);
-  border-radius: 8px;
-  background: var(--input-bg);
-  color: var(--text2);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.status:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
 @media (max-width: 860px) {
   .tempSelect { min-height: 44px; }
-  .status,
-  .input { min-height: 44px; }
-  .filter { min-height: 36px; }
+  
+  
 }
 
 .board { display: grid; align-items: start; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }

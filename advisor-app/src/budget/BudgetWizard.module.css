@@ -5,13 +5,6 @@
   margin-bottom: var(--space-7);
 }
 
-.title {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  color: var(--text);
-  letter-spacing: -0.01em;
-}
-
 .positive { color: var(--green); }
 .negative { color: var(--red); }
 
@@ -70,12 +63,6 @@
 .rows {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-}
-
-.row {
-  display: flex;
-  align-items: center;
   gap: var(--space-2);
 }
 
@@ -271,7 +258,6 @@
   color: var(--accent-ink) !important;
 }
 
-
 .breakdownBlock {
   display: flex;
   flex-direction: column;
@@ -291,7 +277,6 @@
   border-top: 1px solid var(--border);
   padding-top: var(--space-4);
 }
-
 
 .cardTitleRow {
   display: flex;
@@ -344,8 +329,6 @@
   gap: var(--space-2);
   min-width: 0;
 }
-
-
 
 .tblInput {
   width: 100%;

@@ -3,12 +3,10 @@ import Logo from './Logo.jsx';
 import CategorySelect from './CategorySelect.jsx';
 import styles from './TopNav.module.css';
 
-export default function TopNav({ tabs, homeLinks, onBack, homeActive, onPrint, onPresent, nav, activeNav, onNavChange, theme, onToggleTheme, end, hideBrand }) {
+export default function TopNav({ tabs, homeLinks, onBack, homeActive, nav, activeNav, onNavChange, theme, onToggleTheme, end, hideBrand }) {
   const globals = [
     onBack && { key: 'clients', label: 'הלקוחות שלי', onClick: onBack, active: homeActive },
-    ...(homeLinks || []).map(l => ({ key: l.key, label: l.label, onClick: l.onClick, active: l.active })),
-    onPrint && { key: 'report', label: 'דוח חודשי', onClick: onPrint },
-    onPresent && { key: 'present', label: 'תמונת מצב ללקוח', onClick: onPresent }
+    ...(homeLinks || []).map(l => ({ key: l.key, label: l.label, onClick: l.onClick, active: l.active }))
   ].filter(Boolean);
 
   const subRef = useRef(null);

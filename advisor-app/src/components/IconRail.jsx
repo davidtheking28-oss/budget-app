@@ -4,7 +4,7 @@ import styles from './IconRail.module.css';
 
 const svgProps = { viewBox: '0 0 24 24', width: 18, height: 18, fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' };
 
-export default function IconRail({ homeLinks, clientName, clientSince, onBack, homeActive, onSearch, onPrint, onPresent, nav, activeNav, onNavChange, theme, onToggleTheme, footer, logoUrl }) {
+export default function IconRail({ homeLinks, clientName, clientSince, onBack, homeActive, onSearch, nav, activeNav, onNavChange, theme, onToggleTheme, footer, logoUrl }) {
   const globalActions = [
     onBack && {
       key: 'clients',
@@ -18,21 +18,6 @@ export default function IconRail({ homeLinks, clientName, clientSince, onBack, h
       label: 'חיפוש לקוח',
       onClick: onSearch,
       icon: <svg {...svgProps}><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-    }
-  ].filter(Boolean);
-
-  const trailingActions = [
-    onPrint && {
-      key: 'report',
-      label: 'דוח חודשי',
-      onClick: onPrint,
-      icon: <svg {...svgProps}><path d="M6 9V2h9l3 3v4M6 18H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-2" /><path d="M6 14h12v8H6z" /></svg>
-    },
-    onPresent && {
-      key: 'present',
-      label: 'תמונת מצב ללקוח',
-      onClick: onPresent,
-      icon: <svg {...svgProps}><path d="M1.5 12S5 5 12 5s10.5 7 10.5 7-3.5 7-10.5 7S1.5 12 1.5 12z" /><circle cx="12" cy="12" r="3.2" /></svg>
     }
   ].filter(Boolean);
 
@@ -92,17 +77,6 @@ export default function IconRail({ homeLinks, clientName, clientSince, onBack, h
             </button>
           ];
         })}
-
-        {nav && nav.length > 0 && trailingActions.length > 0 && <span className={styles.divider} aria-hidden="true" />}
-        {trailingActions.length > 0 && <span className={styles.groupLabel}>ללקוח</span>}
-
-        {trailingActions.map(a => (
-          <button key={a.key} type="button" className={styles.railBtn} onClick={a.onClick} aria-label={a.label}
-            title={a.label}>
-            {a.icon}
-            <span className={styles.label}>{a.label}</span>
-          </button>
-        ))}
       </nav>
       {onToggleTheme && (
         <button
