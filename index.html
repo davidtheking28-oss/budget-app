@@ -11865,11 +11865,11 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)_followMon
 <script>
 /* ════ Compact summary once the expenses hero scrolls away ════ */
 (function(){
-  const hero=document.querySelector('#page-transactions .cf-hero'),pill=document.getElementById('txStickySum'),root=document.getElementById('main-content');
-  if(!hero||!pill||!root||!window.IntersectionObserver)return;
-  new IntersectionObserver(([e])=>{
-    pill.classList.toggle('show',!e.isIntersecting&&document.getElementById('page-transactions').classList.contains('active'));
-  },{root}).observe(hero);
+  const view=document.getElementById('page-transactions'),hero=view?.querySelector('.cf-hero'),pill=document.getElementById('txStickySum'),root=document.getElementById('main-content');
+  if(!hero||!pill||!root)return;
+  const update=()=>pill.classList.toggle('show',view.classList.contains('active')&&hero.getBoundingClientRect().bottom<root.getBoundingClientRect().top);
+  root.addEventListener('scroll',update,{passive:true});
+  new MutationObserver(update).observe(view,{attributes:true,attributeFilter:['class']});
 })();
 /* ════ Haptic feedback on taps ════ */
 (function(){
