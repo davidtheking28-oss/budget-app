@@ -11,6 +11,16 @@ export function markPendingConsent(on) {
   } catch { /* storage unavailable */ }
 }
 
+const DEVICE_KEY = 'legal_accepted_version';
+
+export function rememberAccepted() {
+  try { localStorage.setItem(DEVICE_KEY, LEGAL_VERSION); } catch { /* storage unavailable */ }
+}
+
+export function acceptedOnDevice() {
+  try { return localStorage.getItem(DEVICE_KEY) === LEGAL_VERSION; } catch { return false; }
+}
+
 function hasPendingConsent() {
   try {
     const [version, time] = (localStorage.getItem(PENDING_KEY) || '').split('|');
@@ -33,16 +43,16 @@ export function useLegalConsent(userId) {
       if (error) { setAccepted(true); return; }
       const pending = hasPendingConsent();
       markPendingConsent(false);
-      if (data?.length) { setAccepted(true); return; }
+      if (data?.length) { rememberAccepted(); setAccepted(true); return; }
       if (pending) {
         const { error: acceptError } = await supabase.rpc('accept_legal_documents', { p_terms_version: LEGAL_VERSION, p_privacy_version: LEGAL_VERSION, p_age_18: true });
         if (cancelled) return;
-        if (!acceptError) { setAccepted(true); return; }
+        if (!acceptError) { rememberAccepted(); setAccepted(true); return; }
       }
       setAccepted(false);
     })();
     return () => { cancelled = true; };
   }, [userId]);
 
-  return [accepted, () => setAccepted(true)];
+  return [accepted, () => { rememberAccepted(); setAccepted(true); }];
 }

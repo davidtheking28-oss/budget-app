@@ -3,7 +3,7 @@ import { supabase } from '../supabaseClient.js';
 import Button from '../components/Button.jsx';
 import Logo from '../components/Logo.jsx';
 import LegalLinks, { LegalPage } from '../components/LegalLinks.jsx';
-import { markPendingConsent } from './useLegalConsent.js';
+import { markPendingConsent, acceptedOnDevice } from './useLegalConsent.js';
 import styles from './Login.module.css';
 
 const CONSENT_ERROR = 'כדי להמשיך יש לאשר את תנאי השימוש';
@@ -15,6 +15,7 @@ export default function Login({ recovery, onRecoveryDone }) {
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
   const [consent, setConsent] = useState(false);
+  const remembered = mode === 'login' && acceptedOnDevice();
   const [legalPage, setLegalPage] = useState(null);
   const consentRef = useRef(null);
   const glowRef = useRef(null);
@@ -26,7 +27,7 @@ export default function Login({ recovery, onRecoveryDone }) {
   }
 
   function consentOk() {
-    if (consent) return true;
+    if (consent || remembered) return true;
     setError(CONSENT_ERROR);
     consentRef.current?.focus();
     return false;
@@ -195,13 +196,21 @@ export default function Login({ recovery, onRecoveryDone }) {
             )}
             {(mode === 'login' || mode === 'signup') && (
               <>
-                <label className={styles.consent}>
-                  <input ref={consentRef} type="checkbox" checked={consent} onChange={e => toggleConsent(e.target.checked)} />
-                  <span>אני מאשר/ת את <button type="button" className={styles.legalLink} onClick={e => { e.preventDefault(); setLegalPage('terms'); }}>תנאי השימוש</button> ומסכים/ה להם, כולל שמירת סודיות נתוני הלקוחות, ואני בן/בת 18 ומעלה.</span>
-                </label>
-                <div className={styles.consentNote}>
-                  <button type="button" className={styles.legalLink} onClick={() => setLegalPage('privacy')}>מדיניות הפרטיות</button> מסבירה איך נאסף ומעובד מידע אישי בשירות.
-                </div>
+                {remembered ? (
+                  <div className={styles.consentNote}>
+                    אישרת כבר את <button type="button" className={styles.legalLink} onClick={() => setLegalPage('terms')}>תנאי השימוש</button> ואת <button type="button" className={styles.legalLink} onClick={() => setLegalPage('privacy')}>מדיניות הפרטיות</button> במכשיר הזה.
+                  </div>
+                ) : (
+                  <>
+                    <label className={styles.consent}>
+                      <input ref={consentRef} type="checkbox" checked={consent} onChange={e => toggleConsent(e.target.checked)} />
+                      <span>אני מאשר/ת את <button type="button" className={styles.legalLink} onClick={e => { e.preventDefault(); setLegalPage('terms'); }}>תנאי השימוש</button> ומסכים/ה להם, כולל שמירת סודיות נתוני הלקוחות, ואני בן/בת 18 ומעלה.</span>
+                    </label>
+                    <div className={styles.consentNote}>
+                      <button type="button" className={styles.legalLink} onClick={() => setLegalPage('privacy')}>מדיניות הפרטיות</button> מסבירה איך נאסף ומעובד מידע אישי בשירות.
+                    </div>
+                  </>
+                )}
               </>
             )}
             {mode === 'login' && (
