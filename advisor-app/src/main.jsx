@@ -29,6 +29,8 @@ window.addEventListener('vite:preloadError', event => {
   window.location.reload();
 });
 
+ChartJS.defaults.set('plugins.tooltip', { rtl: true, textDirection: 'rtl' });
+
 // Chart.js draws to canvas, so the global prefers-reduced-motion rule in
 // theme.css cannot reach it. Opt out here instead.
 if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {

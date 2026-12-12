@@ -13,6 +13,7 @@ import { addItem, updateItem, removeItem } from './itemHelpers.js';
 import { loanMoneyPatch } from './loanMath.js';
 import styles from './Assets.module.css';
 import { fmt } from '../format.js';
+import Amount from '../components/Amount.jsx';
 
 const ASSET_CATS = ['עו״ש', 'קרן פנסיה', 'קרן השתלמות', 'קופת גמל', 'תיק השקעות', 'נדל״ן', 'חיסכון', 'אחר'];
 // Liabilities live in `loans`, the same array the subscriptions tab edits,
@@ -120,7 +121,7 @@ export default function Assets({ clientUserId, advisorId }) {
     <div>
       <section className={styles.hero}>
         <div className={styles.heroLabel}>שווי נקי</div>
-        <div className={styles.heroValue + ' ' + (netWorth < 0 ? styles.kpiNeg : styles.kpiPos)}>{fmt(netWorth)}</div>
+        <div className={styles.heroValue + ' ' + (netWorth < 0 ? styles.kpiNeg : styles.kpiPos)}><Amount value={netWorth} format={fmt} /></div>
         <div className={styles.heroSub}>
           <span className={styles.kpiPos}>נכסים {fmt(totalAssets)}</span>
           <span aria-hidden="true"> · </span>

@@ -11,6 +11,7 @@ import ErrorState from '../components/ErrorState.jsx';
 import { localISODate, formatDate } from '../budget/monthUtils.js';
 import styles from './Business.module.css';
 import service from './ClientService.module.css';
+import { listMotion } from '../motion.js';
 
 const SERVICE_STATUSES = [
   { key: 'active', label: 'פעיל', tone: 'pillGood' },
@@ -107,7 +108,7 @@ export default function ClientService({ advisorId, onSelect }) {
           <div className={styles.tableWrap}>
             <table className={styles.table + ' ' + styles.denseTable + ' ' + service.serviceTable}>
               <thead><tr><th>לקוח</th><th>הפגישה הבאה</th><th>התקדמות</th><th>דברים שדורשים טיפול</th><th>סטטוס</th><th><span className={styles.srOnly}>פעולות</span></th></tr></thead>
-              <tbody>
+              <tbody ref={listMotion}>
                 {visible.map(c => {
                   const progress = journeyProgress(journeyOf(c));
                   const attention = allAttention(c);
@@ -130,7 +131,7 @@ export default function ClientService({ advisorId, onSelect }) {
                       </td>
                       <td className={service.progressCell}>
                         <div className={service.progressRow}>
-                          <div className={styles.progress} role="progressbar" aria-label={'התקדמות הליווי: ' + (c.name || c.client_email)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress.rate * 100)} style={{ flex: 1 }}><div className={styles.progressFill} style={{ width: progress.rate * 100 + '%' }} /></div>
+                          <div className={styles.progress} title={`${progress.done} מתוך ${progress.total} שלבים`} role="progressbar" aria-label={'התקדמות הליווי: ' + (c.name || c.client_email)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress.rate * 100)} style={{ flex: 1 }}><div className={styles.progressFill} style={{ width: progress.rate * 100 + '%' }} /></div>
                           <span className={styles.num}>{percentLabel(progress.rate)}</span>
                         </div>
                       </td>

@@ -16,6 +16,7 @@ import { addItem, updateItem, removeItem } from './itemHelpers.js';
 import CollapsibleSection from '../components/CollapsibleSection.jsx';
 import styles from './Subscriptions.module.css';
 import { fmt } from '../format.js';
+import Amount from '../components/Amount.jsx';
 
 const CYCLE_LABELS = { monthly: 'חודשי', annual: 'שנתי', weekly: 'שבועי' };
 const CYCLE_AMOUNT_SUFFIX = { monthly: '', annual: ' לשנה', weekly: ' לשבוע' };
@@ -193,7 +194,7 @@ export default function Subscriptions({ clientUserId, advisorId, only }) {
       {!only && <Hero
         tone="neutral"
         label="הוצאות קבועות בחודש"
-        value={fmt(totalMonthlyCommitments)}
+        value={<Amount value={totalMonthlyCommitments} format={fmt} />}
         note={`${fmt(totalMonthlyCommitments * 12)} בשנה`}
         side={[
           { label: 'מנויים פעילים', value: String(activeSubsCount), meta: monthlySubsCost > 0 ? `${fmt(monthlySubsCost)} בחודש` : null },
@@ -236,7 +237,7 @@ export default function Subscriptions({ clientUserId, advisorId, only }) {
                   key={s.name}
                   className={styles.miniBarSeg}
                   style={{ width: (s.monthly / monthlySubsCost * 100) + '%', background: stableColor(s.name) }}
-                  title={s.name}
+                  title={`${s.name}: ${fmt(s.monthly)} בחודש (${Math.round(s.monthly / monthlySubsCost * 100)}%)`}
                 />
               ))}
             </div>

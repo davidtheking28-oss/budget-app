@@ -9,6 +9,7 @@ import Skeleton from '../components/Skeleton.jsx';
 import { useUrlParam } from '../useUrlParam.js';
 import styles from './Prospects.module.css';
 import biz from '../business/Business.module.css';
+import { listMotion } from '../motion.js';
 
 const STATUSES = [
   { key: 'new', label: 'חדש', color: 'var(--accent)' },
@@ -175,7 +176,7 @@ export default function Prospects({ advisorId, onConvert }) {
         {STATUSES.map(s => {
           const cards = visible.filter(p => (p.status || 'new') === s.key);
           return (
-            <section key={s.key} className={styles.column} aria-label={s.label} data-empty={cards.length === 0}>
+            <section ref={listMotion} key={s.key} className={styles.column} aria-label={s.label} data-empty={cards.length === 0}>
               <div className={styles.columnHead}>
                 <h2 className={styles.columnTitle}><span className={styles.dot} style={{ background: s.color }} aria-hidden="true" />{s.label}</h2>
                 <span className={styles.columnCount}>{cards.length}</span>

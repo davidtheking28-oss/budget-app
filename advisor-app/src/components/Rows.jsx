@@ -16,7 +16,7 @@ export function Card({ title, children }) {
 export function Bar({ pct, tone }) {
   const clamped = Math.max(0, Math.min(100, pct || 0));
   return (
-    <div className={styles.bar} aria-hidden="true">
+    <div className={styles.bar} aria-hidden="true" title={Math.round(clamped) + '%'}>
       <i className={tone ? styles[tone] : undefined} style={{ width: clamped + '%' }} />
     </div>
   );

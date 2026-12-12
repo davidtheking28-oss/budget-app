@@ -17,6 +17,7 @@ import CreditCards from './CreditCards.jsx';
 import CollapsibleSection from '../components/CollapsibleSection.jsx';
 import styles from './Credit.module.css';
 import { fmt } from '../format.js';
+import { listMotion } from '../motion.js';
 
 function monthKey(y, m) { return `${y}-${String(m + 1).padStart(2, '0')}`; }
 
@@ -162,7 +163,7 @@ export default function Credit({ clientUserId, advisorId, focus, year, month }) 
             <div className={styles.loanTableWrap} role="region" aria-label="טבלת עסקאות בתשלומים, גלול לצפייה בכל השורות" tabIndex={0}>
               <table className={styles.loanTable}>
                 <thead><tr><th>מספר כרטיס</th><th>שם העסק</th><th>מס׳ תשלומים</th><th>תשלום נוכחי</th><th>נכון לתאריך</th><th>סכום תשלום</th><th>מצב</th><th><span className={styles.srOnly}>פעולות</span></th></tr></thead>
-                <tbody>
+                <tbody ref={listMotion}>
                   {payments.map(p => {
                     const total = parseFloat(p.total) || 0;
                     return (
@@ -217,7 +218,7 @@ export default function Credit({ clientUserId, advisorId, focus, year, month }) 
           <div className={styles.loanTableWrap} role="region" aria-label="טבלת הלוואות, גלול לצפייה בכל השורות" tabIndex={0}>
             <table className={styles.loanTable}>
               <thead><tr><th>שם החוב</th><th>סכום מקורי</th><th>יתרת קרן</th><th>נכון לתאריך</th><th>ריבית %</th><th>תשלומים שנותרו</th><th>החזר חודשי</th><th>מצב</th><th><span className={styles.srOnly}>פעולות</span></th></tr></thead>
-              <tbody>
+              <tbody ref={listMotion}>
                 {loans.map(l => {
                   const left = loanMonthsLeft(l, editKey) || loanPayoffMonths(l.remaining, l.monthly, l.rate);
                   return (

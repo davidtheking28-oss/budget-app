@@ -135,7 +135,7 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
           <div><h2 className={styles.cardTitle}>{name}</h2><p className={styles.cardSub}>{progress.done} מתוך {progress.total} שלבים הושלמו · {currentStage(journey)}</p></div>
           <strong className={styles.journeyPercent}>{percent}%</strong>
         </div>
-        <div className={styles.progress} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label="התקדמות בתהליך">
+        <div className={styles.progress} title={`${progress.done} מתוך ${progress.total} שלבים (${percent}%)`} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label="התקדמות בתהליך">
           <div className={styles.progressFill} style={{ width: percent + '%' }} />
         </div>
         <div className={styles.journeyOverview}>

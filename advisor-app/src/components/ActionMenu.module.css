@@ -13,3 +13,6 @@
   .actions > summary { width: 44px; height: 44px; }
   .items > button { min-height: 44px; }
 }
+
+.items { animation: menuIn .15s cubic-bezier(.23, 1, .32, 1) both; }
+@keyframes menuIn { from { opacity: 0; transform: translateY(-4px) scale(.97); } }

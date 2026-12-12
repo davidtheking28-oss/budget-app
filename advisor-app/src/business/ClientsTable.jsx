@@ -11,6 +11,7 @@ import { localISODate } from '../budget/monthUtils.js';
 import styles from './Business.module.css';
 import workspace from './ClientWorkspace.module.css';
 import { currentStage, nextMeeting, journeyAttention, meetingStatusLabel } from './journeyMath.js';
+import { listMotion } from '../motion.js';
 
 const PAYMENT_STATUSES = [
   { key: 'unpaid', label: 'לא שולם', tone: 'pillBad' },
@@ -111,7 +112,7 @@ export default function ClientsTable({ advisorId, onOpen, onRemove }) {
           <div className={styles.tableWrap} ref={tableRef}>
             <table className={styles.table + ' ' + workspace.rosterTable}>
               <thead><tr>{sortHead('name', 'לקוח')}<th>מצב התהליך</th><th>השלב הבא</th>{sortHead('meeting', 'הפגישה הבאה')}<th><span className={styles.srOnly}>פרטים ועריכה</span></th></tr></thead>
-              <tbody>
+              <tbody ref={listMotion}>
                 {visible.map(r => {
                   const pay = PAYMENT_STATUSES.find(p => p.key === payOf(r));
                   const svc = SERVICE_STATUSES.find(s => s.key === statusOf(r));

@@ -130,7 +130,7 @@ function ProjectDetail({ project, onBack, onUpdate, onRemove }) {
         {project.description ? <p className={styles.cardSub}>{project.description}</p> : null}
         <div className={styles.statLabel} style={{ marginTop: 12 }}>התקדמות</div>
         <div className={styles.toolbar} style={{ flexWrap: 'nowrap' }}>
-          <div className={styles.progress} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((progress.rate || 0) * 100)} aria-label={'התקדמות: ' + project.name} style={{ flex: 1 }}>
+          <div className={styles.progress} title={`${percentLabel(progress.rate ?? 0)} הושלמו`} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((progress.rate || 0) * 100)} aria-label={'התקדמות: ' + project.name} style={{ flex: 1 }}>
             <div className={styles.progressFill} style={{ width: (progress.rate || 0) * 100 + '%' }} />
           </div>
           <span className={styles.num}>{percentLabel(progress.rate ?? 0)}</span>

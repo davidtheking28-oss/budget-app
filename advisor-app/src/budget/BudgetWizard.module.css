@@ -209,7 +209,7 @@
   background: var(--surface2);
 }
 
-.stackSeg { transition: width .5s var(--ease-out-expo); }
+.stackSeg { transition: width .22s var(--ease-out-expo); }
 
 .legend {
   display: flex;

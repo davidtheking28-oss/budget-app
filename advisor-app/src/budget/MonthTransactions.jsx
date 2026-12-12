@@ -10,6 +10,7 @@ import { formatDate, getMonthTx } from './monthUtils.js';
 import { updateItem, removeItem } from './itemHelpers.js';
 import { filterMonthTx, txPatchFromForm } from './txHelpers.js';
 import styles from './MonthTransactions.module.css';
+import { listMotion } from '../motion.js';
 
 const FILTERS = [
   { key: 'all', label: 'הכול' },
@@ -79,7 +80,7 @@ export default function MonthTransactions({ data, save, mode, year, month, trans
           ))}
         </div>}
         {rows.length === 0 && <div className={styles.empty}>אין עסקאות להצגה בחודש הזה</div>}
-        {rows.map(row => {
+        <div ref={listMotion}>{rows.map(row => {
           const t = originals.get(row.id) || row;
           if (editingId === t.id && form) {
             return (
@@ -110,7 +111,7 @@ export default function MonthTransactions({ data, save, mode, year, month, trans
               <DeleteButton title={`מחק עסקה · ${t.desc || t.cat}`} onClick={() => removeItem(save, 'transactions', t.id, 'העסקה נמחקה')} />
             </Row>
           );
-        })}
+        })}</div>
     </>
   );
   return embedded ? <div>{content}</div> : <CardGrid single><Card title="עסקאות החודש">{content}</Card></CardGrid>;

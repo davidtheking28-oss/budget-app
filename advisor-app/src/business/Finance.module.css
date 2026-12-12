@@ -58,3 +58,8 @@ button.action:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 
 .formHint { grid-column: 1 / -1; flex-basis: 100%; margin: 0; color: var(--text2); font-size: var(--text-sm); line-height: 1.6; max-width: 70ch; }
 .searchEmpty { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); padding-block: var(--space-3); color: var(--text2); font-size: var(--text-sm); }
+
+button.action { transition: transform .15s var(--ease-out-expo), box-shadow .15s ease, border-color .15s ease, background-color .15s ease; }
+button.action:hover { transform: translateY(-2px); box-shadow: var(--shadow-card-hover); }
+.actionCue { display: inline-block; transition: transform .15s var(--ease-out-expo); }
+button.action:hover .actionCue { transform: translateX(-3px); }

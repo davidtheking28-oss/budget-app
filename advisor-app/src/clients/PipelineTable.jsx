@@ -4,6 +4,7 @@ import Button from '../components/Button.jsx';
 import DeleteButton from '../components/DeleteButton.jsx';
 import { useUrlParam } from '../useUrlParam.js';
 import styles from './PipelineTable.module.css';
+import { listMotion } from '../motion.js';
 
 const STAGES = [
   { key: 'intro_meeting', label: 'פגישת היכרות', tone: 'info' },
@@ -68,7 +69,7 @@ export default function PipelineTable({ leads, loading, addLead, setStage, delet
                 <th></th>
               </tr>
             </thead>
-            <tbody>
+            <tbody ref={listMotion}>
               {visible.map(l => {
                 const info = stageInfo(l.stage);
                 return (

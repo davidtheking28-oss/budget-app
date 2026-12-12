@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import hoverGate from './hoverGate.js';
 
 const SUPABASE_HOST = 'fnklrqxwyeibfptaxewf.supabase.co';
 const CSP = [
@@ -28,6 +29,7 @@ const contentSecurityPolicy = {
 export default defineConfig({
   plugins: [react(), contentSecurityPolicy],
   base: '/budget-app/advisor/',
+  css: { postcss: { plugins: [hoverGate()] } },
   build: {
     outDir: '../advisor',
     emptyOutDir: true,

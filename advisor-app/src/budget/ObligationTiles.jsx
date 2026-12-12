@@ -6,6 +6,7 @@ import Skeleton from '../components/Skeleton.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import { fmt } from '../format.js';
 import styles from './ObligationTiles.module.css';
+import Amount from '../components/Amount.jsx';
 
 const monthlyOf = (list, field, divisor = 1) => list.reduce((sum, x) => sum + (x[field] || 0) / divisor, 0);
 
@@ -34,7 +35,7 @@ export default function ObligationTiles({ clientUserId, advisorId, keys }) {
         {tiles.map(t => (
           <button key={t.key} type="button" className={styles.tile} onClick={() => setOpen(t.key)}>
             <span className={styles.title}>{t.title}</span>
-            <span className={styles.value}>{fmt(t.value)}</span>
+            <span className={styles.value}><Amount value={t.value} format={fmt} /></span>
             <span className={styles.meta}>{t.count} רשומות · {t.note}</span>
           </button>
         ))}

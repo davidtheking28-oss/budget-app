@@ -1,12 +1,18 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import styles from './Business.module.css';
+import { fadeOutCopy } from '../motion.js';
 
 export default function Modal({ title, onClose, children, wide = false }) {
   const ref = useRef(null);
   const typedRef = useRef(false);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const overlayRef = useRef(null);
+  useLayoutEffect(() => {
+    const node = overlayRef.current;
+    return () => fadeOutCopy(node);
+  }, []);
   useEffect(() => {
     const previous = document.activeElement;
     (ref.current?.querySelector('input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])') || ref.current?.querySelector('button'))?.focus();
@@ -26,7 +32,7 @@ export default function Modal({ title, onClose, children, wide = false }) {
     return () => { document.removeEventListener('keydown', onKey); previous?.focus?.(); };
   }, []);
   return createPortal(
-    <div className={styles.overlay} dir="rtl" onMouseDown={e => { if (e.target === e.currentTarget && !typedRef.current) onClose(); }}>
+    <div ref={overlayRef} className={styles.overlay} dir="rtl" onMouseDown={e => { if (e.target === e.currentTarget && !typedRef.current) onClose(); }}>
       <div className={styles.modal + (wide ? ' ' + styles.modalWide : '')} role="dialog" tabIndex={-1} aria-modal="true" aria-label={title} ref={ref} onChange={() => { typedRef.current = true; }}>
         <div className={styles.modalHead}>
           <h3 className={styles.cardTitle}>{title}</h3>

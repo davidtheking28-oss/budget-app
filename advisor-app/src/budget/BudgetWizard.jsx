@@ -22,6 +22,7 @@ import { toast } from '../toast.js';
 import styles from './BudgetWizard.module.css';
 import { fmt, fmtExact } from '../format.js';
 import { GUIDANCE_CATEGORY } from '../mapping/mappingTemplates.js';
+import Amount from '../components/Amount.jsx';
 
 ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip);
 
@@ -899,7 +900,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
             <div className={styles.card}>
               <div className={styles.cardTitleRow}>
                 <span className={styles.cardTitle}>מאיפה מגיע הכסף?</span>
-                <div className={styles.incomeTotals}><span>תכנון <bdi>{fmt(totalIncome)}</bdi></span><span>בפועל <bdi>{fmt(totalIncomeActual)}</bdi></span></div>
+                <div className={styles.incomeTotals}><span>תכנון <bdi><Amount value={totalIncome} format={fmt} /></bdi></span><span>בפועל <bdi><Amount value={totalIncomeActual} format={fmt} /></bdi></span></div>
               </div>
               {rowList(incomes, setIncomes, 'שם מקור ההכנסה', [], (_name, _amount, index) => incomeActual.amounts[index], true)}
               <p className={styles.incomeHint}>הסכום בפועל מחושב מההכנסות שנרשמו בחודש הנבחר.</p>
@@ -909,7 +910,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
             <div className={styles.card}>
               <div className={styles.cardTitleRow}>
                 <span className={styles.cardTitle}>חסכונות והשקעות</span>
-                <span className={styles.cardTotal}>{fmt(listedSavings)}</span>
+                <span className={styles.cardTotal}><Amount value={listedSavings} format={fmt} /></span>
               </div>
               {tableList(fixed, setFixed, 'שם החיסכון', name => fixedActual[name] || 0, true, isSavingsRow, { savings: true })}
             </div>
@@ -919,21 +920,21 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
             <div className={styles.card}>
               <div className={styles.cardTitleRow}>
                 <span className={styles.cardTitle}>הוצאות חודשיות קבועות</span>
-                <span className={styles.cardTotal}>{fmt(totalFixed - listedSavings)}</span>
+                <span className={styles.cardTotal}><Amount value={totalFixed - listedSavings} format={fmt} /></span>
               </div>
               {tableList(fixed, setFixed, 'שם ההוצאה הקבועה', name => fixedActual[name] || 0, true, r => !isSavingsRow(r))}
             </div>
             <div className={styles.card}>
               <div className={styles.cardTitleRow}>
                 <span className={styles.cardTitle}>הוצאות חודשיות משתנות</span>
-                <span className={styles.cardTotal}>{fmt(business ? sumAmounts(variable.filter(r => !isHomeRow(r))) : totalVar)}</span>
+                <span className={styles.cardTotal}><Amount value={business ? sumAmounts(variable.filter(r => !isHomeRow(r))) : totalVar} format={fmt} /></span>
               </div>
               {tableList(variable, setVariable, 'שם הקטגוריה', name => variableActual[name] || 0, true, business ? r => !isHomeRow(r) : undefined)}
             </div>
             {business && <div className={styles.card}>
               <div className={styles.cardTitleRow}>
                 <span className={styles.cardTitle}>הוצאות עסק מהחשבון של הבית</span>
-                <span className={styles.cardTotal}>{fmt(sumAmounts(variable.filter(isHomeRow)))}</span>
+                <span className={styles.cardTotal}><Amount value={sumAmounts(variable.filter(isHomeRow))} format={fmt} /></span>
               </div>
               {tableList(variable, setVariable, 'שם ההוצאה מחשבון הבית', name => variableActual[name] || 0, true, isHomeRow, {}, false)}
             </div>}
@@ -984,7 +985,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
                       </div>
                       <div className={styles.stackBar}>
                         {shown.items.map(b => (
-                          <div key={b.label} className={styles.stackSeg} style={{ width: (b.value / shown.total * 100) + '%', background: b.color }} title={b.label} />
+                          <div key={b.label} className={styles.stackSeg} style={{ width: (b.value / shown.total * 100) + '%', background: b.color }} title={`${b.label}: ${fmt(b.value)} (${Math.round(b.value / shown.total * 100)}%)`} />
                         ))}
                       </div>
                       <div className={styles.legend}>

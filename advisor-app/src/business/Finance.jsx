@@ -14,6 +14,8 @@ import { icons } from './BusinessNav.jsx';
 import styles from './Business.module.css';
 import layout from './Finance.module.css';
 import { formatDate } from '../budget/monthUtils.js';
+import { listMotion } from '../motion.js';
+import Amount from '../components/Amount.jsx';
 
 ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip, Legend);
 
@@ -69,7 +71,7 @@ function IncomeModal({ period, incomes, onAdd, onUpdate, onRemove, onClose }) {
       <div className={layout.sectionHead}><h3 className={layout.heading}>רשומות בחודש</h3><span className={layout.recordCount}>{incomes.length} רשומות</span></div>
       <input type="search" className={styles.input} aria-label="חיפוש בהכנסות" placeholder="חיפוש לפי תיאור, תאריך או סכום" value={search} onChange={e => { setSearch(e.target.value); setVisibleCount(100); }} />
       {incomes.length === 0 ? <div className={styles.empty}>עוד לא הוזנו הכנסות לחודש הזה.</div> : (
-        <ul className={styles.rowList + ' ' + layout.entries}>
+        <ul ref={listMotion} className={styles.rowList + ' ' + layout.entries}>
           {filtered.slice(0, visibleCount).map(e => (
             <li key={e.id} className={styles.rowItem + ' ' + layout.entry}>
               <div className={styles.rowMain}><div className={styles.rowTitle}>{e.desc || 'הכנסה'}</div><div className={styles.rowMeta}><time className={layout.date} dateTime={e.date}>{formatDate(e.date)}</time>{e.clearing ? ` · סליקה ${money(e.clearing)}` : ''}</div></div>
@@ -127,7 +129,7 @@ function FixedModal({ period, fixed, onAdd, onChangeAmount, onEnd, onClose }) {
       <div className={layout.sectionHead}><h3 className={layout.heading}>רשומות בחודש</h3><span className={layout.recordCount}>{fixed.length} רשומות</span></div>
       <input type="search" className={styles.input} aria-label="חיפוש בהוצאות קבועות" placeholder="חיפוש לפי תיאור, קטגוריה או סכום" value={search} onChange={e => { setSearch(e.target.value); setVisibleCount(100); }} />
       {fixed.length === 0 ? <div className={styles.empty}>עוד לא הוגדרו הוצאות לחודש הזה.</div> : (
-        <ul className={styles.rowList + ' ' + layout.entries}>
+        <ul ref={listMotion} className={styles.rowList + ' ' + layout.entries}>
           {filtered.slice(0, visibleCount).map(e => (
             <li key={e.id} className={styles.rowItem + ' ' + layout.entry}>
               <div className={styles.rowMain}><div className={styles.rowTitle}>{e.desc || e.category}</div><div className={styles.rowMeta}>{e.category} · מ-{periodLabel(e.startPeriod)}</div></div>
@@ -185,7 +187,7 @@ function VariableModal({ period, variable, onAdd, onUpdate, onRemove, onClose })
       <div className={layout.sectionHead}><h3 className={layout.heading}>רשומות בחודש</h3><span className={layout.recordCount}>{variable.length} רשומות</span></div>
       <input type="search" className={styles.input} aria-label="חיפוש בהוצאות משתנות" placeholder="חיפוש לפי תיאור, תאריך או סכום" value={search} onChange={e => { setSearch(e.target.value); setVisibleCount(100); }} />
       {variable.length === 0 ? <div className={styles.empty}>עוד לא הוזנו הוצאות לחודש הזה.</div> : (
-        <ul className={styles.rowList + ' ' + layout.entries}>
+        <ul ref={listMotion} className={styles.rowList + ' ' + layout.entries}>
           {filtered.slice(0, visibleCount).map(e => (
             <li key={e.id} className={styles.rowItem + ' ' + layout.entry}>
               <div className={styles.rowMain}><div className={styles.rowTitle}>{e.desc || e.category}</div><div className={styles.rowMeta}>{e.category} · <time className={layout.date} dateTime={e.date}>{formatDate(e.date)}</time></div></div>
@@ -234,7 +236,7 @@ function MonthView({ entries, ops, businessType, ym, onYm, initialModal }) {
   const breakdown = expenseBreakdown([...m.fixed, ...m.variable]);
   const vatPercent = businessType === 'עוסק מורשה' ? VAT_RATE * 100 : 0;
   const shareOfIncome = v => (m.income > 0 ? Math.min(1, Math.max(0, v / m.income)) : 0);
-  const IncomeBar = ({ value }) => m.income > 0 ? <span className={styles.progress}><span className={styles.progressFill} style={{ width: shareOfIncome(value) * 100 + '%' }} /></span> : null;
+  const incomeBar = value => m.income > 0 ? <span className={styles.progress} title={`${money(value)} · ${percentLabel(shareOfIncome(value))} מההכנסות`}><span className={styles.progressFill} style={{ width: shareOfIncome(value) * 100 + '%' }} /></span> : null;
 
   async function endFixed(e) {
     if (e.startPeriod === period) await ops.remove(e.id, 'ההוצאה הוסרה');
@@ -257,10 +259,10 @@ function MonthView({ entries, ops, businessType, ym, onYm, initialModal }) {
       <section className={layout.monthSummary} aria-label="סיכום החודש">
         <div className={layout.netFact}>
           <span className={styles.cardSub}>{periodLabel(period)} · רווח נטו משוער</span>
-          <strong className={layout.netValue + ' ' + (m.net < 0 ? styles.statNeg : m.net > 0 ? styles.statPos : '')}>{money(m.net)}</strong>
+          <strong className={layout.netValue + ' ' + (m.net < 0 ? styles.statNeg : m.net > 0 ? styles.statPos : '')}><Amount value={m.net} format={money} /></strong>
         </div>
         {[
-          { label: 'רווח תפעולי', value: money(m.operating), tone: m.operating < 0 ? styles.statNeg : '' },
+          { label: 'רווח תפעולי', value: <Amount value={m.operating} format={money} />, tone: m.operating < 0 ? styles.statNeg : '' },
           { label: 'אחוז רווחיות', value: percentLabel(m.margin) },
           { label: 'קבלות חסרות', value: String(m.missingReceipts), tone: m.missingReceipts ? styles.statNeg : '' }
         ].map(fact => <div key={fact.label} className={layout.fact}><span className={styles.cardSub}>{fact.label}</span><strong className={layout.factValue + ' ' + (fact.tone || '')}>{fact.value}</strong></div>)}
@@ -269,29 +271,29 @@ function MonthView({ entries, ops, businessType, ym, onYm, initialModal }) {
         <button type="button" className={layout.action} onClick={() => setModal('income')}>
           <span className={layout.actionIcon} aria-hidden="true">{icons.coins}</span>
           <span className={layout.actionTitle}>הכנסות</span>
-          <strong className={layout.actionValue}>{money(m.income)}</strong>
-          <IncomeBar value={m.afterClearing} />
+          <strong className={layout.actionValue}><Amount value={m.income} format={money} /></strong>
+          {incomeBar(m.afterClearing)}
           <span className={layout.actionNote}>{m.incomes.length ? <>סליקה {money(m.clearing)} · אחרי ניכיון {money(m.afterClearing)}</> : 'הוסף את ההכנסה הראשונה'}<span className={layout.actionCue} aria-hidden="true">←</span></span>
         </button>
         <button type="button" className={layout.action} onClick={() => setModal('fixed')}>
           <span className={layout.actionIcon} aria-hidden="true">{icons.table}</span>
           <span className={layout.actionTitle}>הוצאות קבועות</span>
-          <strong className={layout.actionValue}>{money(m.fixedTotal)}</strong>
-          <IncomeBar value={m.fixedTotal} />
+          <strong className={layout.actionValue}><Amount value={m.fixedTotal} format={money} /></strong>
+          {incomeBar(m.fixedTotal)}
           <span className={layout.actionNote}>{m.fixed.length ? <>{m.fixed.length} הוצאות{m.income > 0 ? ` · ${percentLabel(shareOfIncome(m.fixedTotal))} מההכנסות` : ''}</> : 'הוסף הוצאה קבועה'}<span className={layout.actionCue} aria-hidden="true">←</span></span>
         </button>
         <button type="button" className={layout.action} onClick={() => setModal('variable')}>
           <span className={layout.actionIcon} aria-hidden="true">{icons.table}</span>
           <span className={layout.actionTitle}>הוצאות משתנות</span>
-          <strong className={layout.actionValue}>{money(m.variableTotal)}</strong>
-          <IncomeBar value={m.variableTotal} />
+          <strong className={layout.actionValue}><Amount value={m.variableTotal} format={money} /></strong>
+          {incomeBar(m.variableTotal)}
           <span className={layout.actionNote}>{m.variable.length ? <>{m.variable.length} הוצאות{m.income > 0 ? ` · ${percentLabel(shareOfIncome(m.variableTotal))} מההכנסות` : ''}</> : 'הוסף הוצאה משתנה'}<span className={layout.actionCue} aria-hidden="true">←</span></span>
         </button>
         <div className={layout.action}>
           <span className={layout.actionIcon} aria-hidden="true">{icons.percent}</span>
           <span className={layout.actionTitle}>מיסים משוערים</span>
-          <strong className={layout.actionValue}>{money(m.taxes)}</strong>
-          <IncomeBar value={m.taxes} />
+          <strong className={layout.actionValue}><Amount value={m.taxes} format={money} /></strong>
+          {incomeBar(m.taxes)}
           <span className={layout.actionNote}>מע״מ {vatPercent}% · מס {INCOME_TAX_RATE * 100}% · ב״ל {NATIONAL_INSURANCE_RATE * 100}%</span>
         </div>
       </section>
@@ -301,7 +303,7 @@ function MonthView({ entries, ops, businessType, ym, onYm, initialModal }) {
           <ul className={layout.breakdownList}>
             {breakdown.map(b => (
               <li key={b.category} className={layout.breakdownRow}>
-                <div className={styles.rowMain}><div className={styles.rowTitle}>{b.category}</div><div className={styles.progress} style={{ marginTop: 6 }}><div className={styles.progressFill} style={{ width: (b.share || 0) * 100 + '%' }} /></div></div>
+                <div className={styles.rowMain}><div className={styles.rowTitle}>{b.category}</div><div className={styles.progress} style={{ marginTop: 6 }} title={`${money(b.value)} · ${percentLabel(b.share)}`}><div className={styles.progressFill} style={{ width: (b.share || 0) * 100 + '%' }} /></div></div>
                 <span className={styles.num}>{money(b.value)}</span><span className={styles.rowMeta}>{percentLabel(b.share)}</span>
               </li>
             ))}

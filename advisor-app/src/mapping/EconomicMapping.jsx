@@ -57,6 +57,7 @@ ChartJS.register(BarElement, ArcElement, CategoryScale, LinearScale, Tooltip, Le
 import { toast } from '../toast.js';
 import styles from './EconomicMapping.module.css';
 import { fmt } from '../format.js';
+import Amount from '../components/Amount.jsx';
 
 const MAX_DIM = 1500;
 const CONCURRENCY = 3;
@@ -682,7 +683,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
     maintainAspectRatio: false,
     cutout: '62%',
     animation: ChartJS.defaults.animation === false ? false : { duration: 700, easing: 'easeOutQuart' },
-    plugins: { legend: { display: false }, tooltip: { enabled: false } }
+    plugins: { legend: { display: false }, tooltip: { displayColors: false, backgroundColor: 'rgba(0,0,0,0.94)', padding: 6,bodyFont: { size: 11 }, callbacks: { title: () => '', label: ctx => [ctx.label, `${fmt(ctx.parsed)} · ${Math.round(ctx.parsed / donutTotal * 100)}%`] } } }
   };
   const periodMul = flowPeriod === 'year' ? 12 : 1;
   const actualChartData = cashflow ? {
@@ -735,11 +736,11 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
             </div>
             <div className={styles.cashflowRow}>
               <span className={styles.cashflowRowLabel}>מה נכנס לחשבון</span>
-              <span className={styles.cashflowRowValue + (cashflow.netInAccount < 0 ? ' ' + styles.cashflowRowValueNeg : '')}>{fmt(cashflow.netInAccount * periodMul)}</span>
+              <span className={styles.cashflowRowValue + (cashflow.netInAccount < 0 ? ' ' + styles.cashflowRowValueNeg : '')}><Amount value={cashflow.netInAccount * periodMul} format={fmt} /></span>
             </div>
             <div className={styles.cashflowRow}>
               <span className={styles.cashflowRowLabel}>מה נכנס לחשבון בלי חיסכון</span>
-              <span className={styles.cashflowRowValue + (cashflow.netExcludingSavings < 0 ? ' ' + styles.cashflowRowValueNeg : '')}>{fmt(cashflow.netExcludingSavings * periodMul)}</span>
+              <span className={styles.cashflowRowValue + (cashflow.netExcludingSavings < 0 ? ' ' + styles.cashflowRowValueNeg : '')}><Amount value={cashflow.netExcludingSavings * periodMul} format={fmt} /></span>
             </div>
             {flowPeriod === 'year' && <p className={styles.actualSub}>אומדן שנתי: הממוצע החודשי מוכפל ב־12.</p>}
           </div>
@@ -757,7 +758,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
                 <Doughnut aria-hidden="true" data={donutData} options={donutOptions} />
                 <div className={styles.donutCenter}>
                   <span className={styles.donutCenterLabel}>סה״כ לחודש</span>
-                  <span className={styles.donutCenterValue}>{fmt(donutTotal)}</span>
+                  <span className={styles.donutCenterValue}><Amount value={donutTotal} format={fmt} /></span>
                 </div>
               </div>
               <ul className={layout.legend}>

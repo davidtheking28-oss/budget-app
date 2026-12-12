@@ -477,3 +477,5 @@
 }
 
 .txAmtIncome { color: var(--green); }
+
+.donut canvas { position: relative; z-index: 1; }

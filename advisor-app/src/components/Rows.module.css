@@ -103,3 +103,6 @@
 .alignStart { align-items: start; }
 
 :root[data-density="compact"] .row { padding-block: 8px; } :root[data-density="compact"] .card { padding: 16px 20px; }
+
+.row:hover { background-image: linear-gradient(var(--hover), var(--hover)); }
+.bar i { transition: width .22s var(--ease-out-expo); }

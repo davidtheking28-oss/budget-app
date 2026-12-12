@@ -8,6 +8,7 @@ import CollapsibleSection from '../components/CollapsibleSection.jsx';
 import { toast } from '../toast.js';
 import { fmt } from '../format.js';
 import styles from './Credit.module.css';
+import { listMotion } from '../motion.js';
 
 const EMPTY = { last4: '', company: '', billingDay: '', limit: '', fee: '', accumulated: '' };
 const cardLabel = c => [c.company, c.last4 && `•••• ${c.last4}`].filter(Boolean).join(' ') || 'כרטיס';
@@ -86,7 +87,7 @@ export default function CreditCards({ settings, save }) {
                   <th><span className={styles.srOnly}>פעולות</span></th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody ref={listMotion}>
                 {cards.map(c => (
                   <tr key={c.id} className={styles.loanTr} onClick={() => startEdit(c)}>
                     <td>{c.last4 ? `•••• ${c.last4}` : '—'}</td>

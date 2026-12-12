@@ -8,6 +8,7 @@ import DeleteButton from '../components/DeleteButton.jsx';
 import { icons } from './BusinessNav.jsx';
 import styles from './Business.module.css';
 import layout from './BizTasks.module.css';
+import { listMotion } from '../motion.js';
 
 const RECURRENCES = ['חד פעמית', 'יומית', 'שבועית', 'חודשית'];
 const SORTS = [
@@ -238,7 +239,7 @@ export default function BizTasks({ advisorId }) {
               <thead>
                 <tr><th>בוצע</th><th>שם המשימה</th><th>סטטוס</th><th>מחלקה</th><th>רמת קושי</th><th>עדיפות</th><th>תאריך יעד</th><th>מועד ביצוע</th><th><span className={styles.srOnly}>פעולות</span></th></tr>
               </thead>
-              <tbody>
+              <tbody ref={listMotion}>
                 {visible.map(t => (
                   <tr key={t.id} className={t.done ? styles.rowDone : ''}>
                     <td><input type="checkbox" className={styles.check} aria-label={'סמן כבוצע: ' + t.name} checked={!!t.done} onChange={e => update(t.id, { done: e.target.checked })} /></td>
