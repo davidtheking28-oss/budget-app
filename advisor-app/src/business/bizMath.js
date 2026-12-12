@@ -129,10 +129,6 @@ export function bucketTasks(tasks, today) {
   };
 }
 
-export function projectProgress(project) {
-  return planProgress(project.steps || []);
-}
-
 export const EXPENSE_CATEGORIES = ['שירות', 'שיווק', 'מכירות', 'פיננסים', 'ייעוץ עסקי', 'מנטלי', 'העשרה', 'ללא קטגוריה'];
 export const VAT_RATE = 0.18;
 export const INCOME_TAX_RATE = 0.1;

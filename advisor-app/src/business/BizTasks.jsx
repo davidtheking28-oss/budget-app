@@ -11,16 +11,6 @@ import layout from './BizTasks.module.css';
 import { listMotion } from '../motion.js';
 
 const RECURRENCES = ['חד פעמית', 'יומית', 'שבועית', 'חודשית'];
-const SORTS = [
-  { key: 'dueDate', label: 'מועד ביצוע' },
-  { key: 'deadline', label: 'תאריך יעד' },
-  { key: 'priority', label: 'עדיפות' },
-  { key: 'difficulty', label: 'רמת קושי' },
-  { key: 'dept', label: 'מחלקה' },
-  { key: 'status', label: 'סטטוס' },
-  { key: 'name', label: 'שם המשימה (א׳-ב׳)' }
-];
-const PRIORITY_ORDER = { 'גבוהה': 0, 'בינונית': 1, 'נמוכה': 2 };
 const EMPTY = { name: '', description: '', dept: 'כללי', priority: 'בינונית', dueKind: 'today', dueDate: '', deadline: '', difficulty: 'לא הוגדרה', recurrence: 'חד פעמית' };
 
 function addDays(iso, days) {
@@ -145,10 +135,6 @@ export default function BizTasks({ advisorId }) {
   const [modal, setModal] = useState(false);
   const [filter, setFilter] = useState('today');
   const [search, setSearch] = useState('');
-  const [dept, setDept] = useState('');
-  const [priority, setPriority] = useState('');
-  const [sort, setSort] = useState('dueDate');
-  const [descending, setDescending] = useState(false);
 
   if (error) return <ErrorState onRetry={reload} />;
   if (loading) return <Skeleton height="220px" radius="18px" />;
@@ -167,10 +153,7 @@ export default function BizTasks({ advisorId }) {
     { key: 'done', label: 'הושלמו' }
   ];
 
-  const sortValue = t => (sort === 'priority' ? (PRIORITY_ORDER[t.priority] ?? 9) : sort === 'difficulty' ? (DIFFICULTIES.indexOf(t.difficulty) + 1 || 9) : sort === 'status' ? (t.done ? 1 : 0) : sort === 'name' || sort === 'dept' ? (t[sort] || '') : (t[sort] || '9999'));
   const visible = tasks
-    .filter(t => !dept || t.dept === dept)
-    .filter(t => !priority || t.priority === priority)
     .filter(t => !search.trim() || t.name.includes(search.trim()))
     .filter(t => {
       if (filter === 'done') return t.done;
@@ -180,11 +163,7 @@ export default function BizTasks({ advisorId }) {
       if (filter === 'dated') return !!t.dueDate;
       return true;
     })
-    .sort((a, b) => {
-      const av = sortValue(a), bv = sortValue(b);
-      const cmp = av < bv ? -1 : av > bv ? 1 : 0;
-      return descending ? -cmp : cmp;
-    });
+    .sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999'));
 
   async function save(data) {
     const row = await add(data);
@@ -210,20 +189,6 @@ export default function BizTasks({ advisorId }) {
         </div>
         <input className={styles.input + ' ' + styles.inputGrow} type="search" placeholder="חיפוש משימה..." aria-label="חיפוש משימה" value={search} onChange={e => setSearch(e.target.value)} />
         </div>
-        <div className={layout.secondaryFilters}>
-        <select className={styles.select} aria-label="מחלקה" value={dept} onChange={e => setDept(e.target.value)}>
-          <option value="">כל המחלקות</option>
-          {departments.map(d => <option key={d} value={d}>{d}</option>)}
-        </select>
-        <select className={styles.select} aria-label="עדיפות" value={priority} onChange={e => setPriority(e.target.value)}>
-          <option value="">כל העדיפויות</option>
-          {PRIORITIES.map(p => <option key={p} value={p}>{p}</option>)}
-        </select>
-        <select className={styles.select} aria-label="מיון" value={sort} onChange={e => setSort(e.target.value)}>
-          {SORTS.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
-        </select>
-        <button type="button" className={styles.iconBtn} aria-label={descending ? 'מיון יורד' : 'מיון עולה'} aria-pressed={descending} onClick={() => setDescending(d => !d)}>{descending ? '↓' : '↑'}</button>
-        </div>
       </div>
 
       <section className={styles.card + ' ' + layout.list}>
@@ -231,7 +196,7 @@ export default function BizTasks({ advisorId }) {
           <div className={layout.empty}>
             <span className={styles.iconTile} aria-hidden="true">{icons.tasks}</span>
             <div><strong>{tasks.length ? 'אין משימות בתצוגה הזו' : 'עוד אין משימות'}</strong><p>{tasks.length ? 'אפשר לשנות את התצוגה או את הסינון כדי למצוא משימות אחרות.' : 'אפשר להוסיף משימה ראשונה באמצעות הכפתור למעלה.'}</p></div>
-            {tasks.length > 0 && <button type="button" className={styles.btnGhost} onClick={() => { setFilter('all'); setSearch(''); setDept(''); setPriority(''); }}>הצג משימות פתוחות</button>}
+            {tasks.length > 0 && <button type="button" className={styles.btnGhost} onClick={() => { setFilter('all'); setSearch(''); }}>הצג משימות פתוחות</button>}
           </div>
         ) : (
           <div className={styles.tableWrap}>

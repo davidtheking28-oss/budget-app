@@ -318,11 +318,6 @@
 .financeForm .fieldLabel { align-self: stretch; }
 .financeForm > .formActions, .financeForm > .fieldError { grid-column: 1 / -1; }
 .financeForm .formActions { position: static; background: transparent; margin: 0; }
-.familyChoice { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); cursor: pointer; }
-.familyChoice:has(input:checked) { border-color: var(--accent); background: var(--accent-dim); }
-.familyChoice > span { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.familyChoice small { color: var(--text2); overflow-wrap: anywhere; unicode-bidi: plaintext; }
-.familyChoice input { flex: none; }
 .saveStatus { display: inline-flex; align-items: center; padding: 5px 10px; border-radius: var(--radius-sm); background: var(--surface2); color: var(--text2); font-size: var(--text-sm); }
 .dangerDetails { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
 .dangerDetails > summary { color: var(--text2); cursor: pointer; }
@@ -366,10 +361,6 @@
 .settingsPreview small { display: block; color: var(--text2); font-size: var(--text-sm); margin-top: 4px; }
 @media (max-width: 600px) { .settingsRow { grid-template-columns: minmax(0, 1fr); } }
 
-.departmentTabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
-.departmentTabs .stat { padding: 10px 12px; border-radius: var(--radius-md); box-shadow: none; }
-.departmentTabs .iconTile { width: 28px; height: 28px; background: transparent; }
-.departmentTabs .stat[aria-pressed="true"] { background: var(--accent-dim); }
 .compactOverview { padding-block: 16px; }
 .compactOverview .cardHead { margin-bottom: 12px; }
 .compactOverview .iconTile { width: 30px; height: 30px; }
@@ -392,12 +383,6 @@
 .periodPicker .select:hover { border-color: var(--accent); }
 .periodPicker .iconBtn svg { width: 18px; height: 18px; }
 
-.familyRow { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); padding-block: var(--space-3); border-bottom: 1px solid var(--border); }
-.familyRow:last-child { border-bottom: 0; }
-.familyRow > div:first-child { min-width: 0; overflow-wrap: anywhere; }
-.familyConfirm { display: grid; gap: var(--space-2); }
-.familyConfirm p { margin: 0; max-width: 55ch; }
-.familyChoice strong { overflow-wrap: anywhere; }
 
 .journeySummaryHead { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); margin-block-end: var(--space-3); }
 .journeySummaryHead > div { min-width: 0; overflow-wrap: anywhere; }

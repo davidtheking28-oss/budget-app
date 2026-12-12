@@ -4,10 +4,8 @@
 .metric strong { font-size: var(--text-xl); font-variant-numeric: tabular-nums; }
 .overview > button { margin-inline-start: auto; }
 .filters { display: grid; gap: 10px; }
-.primaryFilters, .secondaryFilters { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.primaryFilters { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .primaryFilters > input { min-width: 220px; }
-.secondaryFilters { padding-block-start: 10px; border-top: 1px solid var(--border); }
-.secondaryFilters select { min-width: 145px; }
 .list { padding: 16px 20px; }
 .empty { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; padding-block: 10px; color: var(--text2); font-size: var(--text-sm); }
 .empty p { margin: 6px 0 0; line-height: 1.5; }

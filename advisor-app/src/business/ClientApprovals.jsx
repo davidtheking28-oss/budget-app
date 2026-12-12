@@ -3,7 +3,6 @@ import { supabase } from '../supabaseClient.js';
 import { REQUESTS_CHANGED } from './usePendingRequestsCount.js';
 import { useClientApprovals, TRASH_DAYS } from './useClientApprovals.js';
 import { toast } from '../toast.js';
-import Families from './Families.jsx';
 import EditManualClientModal from './EditManualClientModal.jsx';
 import InviteTracker from './InviteTracker.jsx';
 import Skeleton from '../components/Skeleton.jsx';
@@ -65,7 +64,6 @@ export default function ClientApprovals({ advisorId }) {
     })),
     ...archive.map(a => ({ key: 'a' + a.id, id: a.id, email: a.client_email, createdAt: a.created_at, kind: a.state === 'blocked' ? 'blocked' : 'trashed' }))
   ];
-  const count = kind => rows.filter(r => r.kind === kind).length;
   const needle = search.trim().toLowerCase();
   const visible = rows.filter(r => (filter === 'all' || r.kind === filter) && (!needle || (r.email + ' ' + (r.name || '')).toLowerCase().includes(needle)));
 
@@ -128,21 +126,8 @@ export default function ClientApprovals({ advisorId }) {
   }
 
 
-  const tiles = [
-    { kinds: ['requested'], label: 'ממתינים לאישור', note: 'נרשמו דרך הקישור שלך' },
-    { kinds: ['waitApproval', 'waitSignup'], label: 'ממתינים לשיוך', note: 'הוזמנו על ידיך ועוד לא חוברו' },
-    { kinds: ['active'], label: 'לקוחות פעילים', note: 'מחוברים אליך כרגע' },
-    { kinds: ['blocked'], label: 'חסומים', note: 'לא יכולים להירשם דרך הקישור' }
-  ];
-
   return (
     <div className={styles.stack}>
-      <div className={layout.overview}>
-        {tiles.map(t => (
-          <div key={t.label} className={layout.metric}><div className={styles.statLabel}>{t.label}</div><div className={styles.statValue}>{t.kinds.reduce((n, k) => n + count(k), 0)}</div><div className={styles.statNote}>{t.note}</div></div>
-        ))}
-      </div>
-
       <section className={styles.card + ' ' + layout.inviteCard}>
         <InviteTracker advisorId={advisorId} links={links} />
       </section>
@@ -235,7 +220,6 @@ export default function ClientApprovals({ advisorId }) {
       </section>
 
       {editing && <EditManualClientModal client={editing} onSave={form => saveManual(editing, form)} onClose={() => setEditing(null)} />}
-      <Families advisorId={advisorId} links={links} />
     </div>
   );
 }

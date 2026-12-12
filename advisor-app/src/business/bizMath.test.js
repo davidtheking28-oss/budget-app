@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { monthFunnel, sumFunnel, funnelStats, marketingMetrics, sumMarketing, bucketTasks, projectProgress, percentLabel, ymKey, leadMonthKey, followerTimeline } from './bizMath.js';
+import { monthFunnel, sumFunnel, funnelStats, marketingMetrics, sumMarketing, bucketTasks, percentLabel, ymKey, leadMonthKey, followerTimeline } from './bizMath.js';
 
 describe('funnelStats', () => {
   it('computes each conversion step from the previous one', () => {
@@ -76,10 +76,6 @@ describe('bucketTasks', () => {
 });
 
 describe('helpers', () => {
-  it('projectProgress counts done steps', () => {
-    expect(projectProgress({ steps: [{ done: true }, { done: false }] }).rate).toBe(0.5);
-    expect(projectProgress({}).rate).toBeNull();
-  });
   it('ymKey pads the month and leadMonthKey reads the contact date', () => {
     expect(ymKey(2026, 0)).toBe('2026-01');
     expect(leadMonthKey({ contacted_at: '2026-10-05' })).toBe('2026-10');

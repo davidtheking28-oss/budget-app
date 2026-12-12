@@ -7,8 +7,6 @@ export const icons = {
   chart: <svg {...svgProps}><path d="M4 20V10M10 20V4M16 20v-8M22 20H2" /></svg>,
   coins: <svg {...svgProps}><ellipse cx="9" cy="7" rx="6" ry="3" /><path d="M3 7v5c0 1.7 2.7 3 6 3M3 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3" /><path d="M15 11c3.3 0 6 1.3 6 3v5c0 1.7-2.7 3-6 3" /></svg>,
   calendarCheck: <svg {...svgProps}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4" /></svg>,
-  folder: <svg {...svgProps}><path d="M3 7h6l2 2h10v10H3z" /></svg>,
-  nodes: <svg {...svgProps}><circle cx="6" cy="6" r="2.5" /><circle cx="18" cy="12" r="2.5" /><circle cx="6" cy="18" r="2.5" /><path d="M8.5 6H12a3 3 0 0 1 3 3v0M8.5 18H12a3 3 0 0 0 3-3v0" /></svg>,
   users: <svg {...svgProps}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.6 3-5.8 6.5-5.8s6.5 2.2 6.5 5.8M16 5a3.5 3.5 0 0 1 0 6.5M21.5 20c0-2.8-1.6-4.7-4-5.4" /></svg>,
   clipboard: <svg {...svgProps}><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4h6v3H9zM9 14l2 2 4-4" /></svg>,
   tasks: <svg {...svgProps}><path d="M4 6h2l1 1 2-2M4 12h2l1 1 2-2M4 18h2l1 1 2-2M13 7h7M13 13h7M13 19h7" /></svg>,
@@ -33,8 +31,6 @@ export const DEPARTMENTS = [
       { key: 'tasks', label: 'משימות', icon: icons.calendarCheck, bare: true },
       { key: 'planner', label: 'יומן שבועי', icon: icons.calendar, bare: true, description: 'תכנון אירועים ופגישות בתצוגת יום או שבוע.' },
       { key: 'client-approvals', label: 'אישור לקוחות', icon: icons.users, bare: true, description: 'הזמנות פתוחות ולקוחות שמחכים לאישור.' },
-      { key: 'projects', label: 'פרויקטים', icon: icons.folder, bare: true },
-      { key: 'systems', label: 'סיסטמים', icon: icons.nodes, bare: true },
       { key: 'site-settings', label: 'הגדרות אתר', icon: icons.gear, bare: true, description: 'כל מה שמעצב את הדוחות שהלקוחות מקבלים ממך.' }
     ]
   },

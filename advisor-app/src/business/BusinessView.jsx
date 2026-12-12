@@ -4,8 +4,6 @@ import Skeleton from '../components/Skeleton.jsx';
 
 const BizTasks = lazyScreen(() => import('./BizTasks.jsx'));
 const Planner = lazyScreen(() => import('./Planner.jsx'));
-const Projects = lazyScreen(() => import('./Projects.jsx'));
-const Systems = lazyScreen(() => import('./Systems.jsx'));
 const MarketingPlan = lazyScreen(() => import('./MarketingPlan.jsx'));
 const VideoIdeas = lazyScreen(() => import('./VideoIdeas.jsx'));
 const ContentPlan = lazyScreen(() => import('./ContentPlan.jsx'));
@@ -20,8 +18,6 @@ const SiteSettings = lazyScreen(() => import('./SiteSettings.jsx'));
 function BusinessPage({ view, advisorId, onNavigate, onSelectClient, viewClientId, viewTab, onViewClient, onViewTab }) {
   if (view === 'tasks') return <BizTasks advisorId={advisorId} />;
   if (view === 'planner') return <Planner advisorId={advisorId} />;
-  if (view === 'projects') return <Projects advisorId={advisorId} />;
-  if (view === 'systems') return <Systems advisorId={advisorId} />;
   if (view === 'client-approvals') return <ClientApprovals advisorId={advisorId} />;
   if (view === 'site-settings') return <SiteSettings advisorId={advisorId} />;
   if (view === 'client-view') return <ClientView advisorId={advisorId} clientId={viewClientId} initialTab={viewTab} onClientChange={onViewClient} onTabChange={onViewTab} />;
