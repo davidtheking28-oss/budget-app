@@ -654,10 +654,10 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
           if (value == null) return;
           ctx.save();
           ctx.fillStyle = CT.text;
-          ctx.font = '700 13px ' + CT.font;
+          ctx.font = '700 15px ' + CT.font;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'bottom';
-          ctx.fillText(fmt(value), bar.x, bar.y - 6);
+          ctx.fillText(fmt(value), bar.x, bar.y - 8);
           ctx.restore();
         });
       });

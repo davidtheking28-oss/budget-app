@@ -30,7 +30,7 @@
 }
 
 .comparisonPanel { grid-area: comparison; }
-.comparisonPanel > div:last-child { height: 200px; margin-bottom: 0; }
+.comparisonPanel > div:last-child { height: 240px; margin-bottom: 0; }
 .breakdownPanel { grid-area: breakdown; }
 .flowSummary.flowSummary { grid-area: flow; max-width: none; margin: 0; padding: 16px 18px; }
 .flowSummary.flowSummary > div:not(:first-child) > span:last-child { font-size: 15.5px; font-weight: 800; }

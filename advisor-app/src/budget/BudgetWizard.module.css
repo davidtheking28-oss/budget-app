@@ -216,10 +216,10 @@
 .legendValue { margin-inline-start: auto; color: var(--text); font-variant-numeric: tabular-nums; font-weight: 600; }
 
 .summaryChart {
-  height: 180px;
+  height: 240px;
   min-width: 0;
   width: 100%;
-  max-width: 480px;
+  max-width: 360px;
   margin-inline: auto;
   color: var(--text);
 }

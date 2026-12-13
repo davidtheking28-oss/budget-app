@@ -39,7 +39,7 @@ const topLabels = {
     chart.data.datasets.forEach((ds, di) => {
       chart.getDatasetMeta(di).data.forEach((bar, i) => {
         ctx.save();
-        ctx.font = '700 15px ' + (chart.options.font?.family || 'inherit');
+        ctx.font = '700 15px ' + chartTheme().font;
         ctx.fillStyle = color;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'bottom';
