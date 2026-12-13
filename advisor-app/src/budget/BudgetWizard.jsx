@@ -957,14 +957,18 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
                         <button type="button" aria-pressed={flowPeriod === 'year'} className={flowPeriod === 'year' ? styles.flowToggleActive : ''} onClick={() => setFlowPeriod('year')}>שנתי</button>
                       </div>
                     </div>
-                    <div className={styles.flowLine}>
-                      <span>מה נכנס לחשבון בלי חיסכון</span>
-                      <span className={c.flowNoSavings < 0 ? styles.negative : styles.positive}>{fmt(c.flowNoSavings)}</span>
-                    </div>
-                    <div className={styles.flowLine}>
-                      <span>חיסכון והשקעות</span>
-                      <span>{fmt(-c.savings)}</span>
-                    </div>
+                    {Math.round(c.savings) !== 0 && (
+                      <>
+                        <div className={styles.flowLine}>
+                          <span>מה נכנס לחשבון בלי חיסכון</span>
+                          <span className={c.flowNoSavings < 0 ? styles.negative : styles.positive}>{fmt(c.flowNoSavings)}</span>
+                        </div>
+                        <div className={styles.flowLine}>
+                          <span>חיסכון והשקעות</span>
+                          <span>{fmt(-c.savings)}</span>
+                        </div>
+                      </>
+                    )}
                     <div className={styles.flowLine}>
                       <span>מה נכנס לחשבון</span>
                       <span className={c.flow < 0 ? styles.negative : styles.positive}>{fmt(c.flow)}</span>
