@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { loanMonthsLeft } from './monthUtils.js';
-import { loanAt, scheduleLoanMonthly, loanMoneyPatch, loanEditPatch, deferLoanPatch } from './loanMath.js';
+import { loanAt, scheduleLoanMonthly, loanMoneyPatch, loanEditPatch, deferLoanPatch, steadyPayment } from './loanMath.js';
 
 const loan = { id: 'l', monthly: 2000, remaining: 4000, asOf: '2026-11-10', schedule: { '2026-12': 1500 } };
 
@@ -161,6 +161,13 @@ describe('deferLoanPatch', () => {
     expect(edited.deferShown?.['2027-01']).toBeUndefined();
     const jan = loanAt(edited, '2027-01').remaining, dec = loanAt(edited, '2026-12').remaining;
     expect(jan).toBeLessThanOrEqual(dec);
+  });
+  it('reports the regular payment for a deferred month', () => {
+    const l = { monthly: 500, remaining: 3000, asOf: '2026-12-10' };
+    const d = { ...l, ...deferLoanPatch(l, '2026-12') };
+    expect(loanAt(d, '2026-12').monthly).toBe(0);
+    expect(steadyPayment(d, '2026-12')).toBe(500);
+    expect(steadyPayment(l, '2026-12')).toBe(500);
   });
   it('rolls over the year and does nothing when no payment is due', () => {
     expect(deferLoanPatch({ monthly: 500 }, '2026-12').schedule['2027-01']).toBe(500);

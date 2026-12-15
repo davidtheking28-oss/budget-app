@@ -7,7 +7,7 @@ import Skeleton from '../components/Skeleton.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import styles from './Business.module.css';
 import css from './ClientHistory.module.css';
-import { activeLoans, formatWhen, loansTotal, opLabel, restorePayload, tableLabel } from './historyMath.js';
+import { activeLoans, formatWhen, loanInMonth, loansTotal, monthKeyOf, opLabel, restorePayload, tableLabel } from './historyMath.js';
 
 const money = value => '₪' + Math.round(Number(value) || 0).toLocaleString('he-IL');
 const LOAN_CATEGORY = 'החזר הלוואות + חיוב קבוע';
@@ -79,18 +79,19 @@ function BudgetHistory({ rows }) {
       {rows.length === 0 ? <p className={css.empty}>עוד לא נשמרו שינויים בתקציב של הלקוח.</p> : (
         <ul className={css.list}>
           {rows.map(row => {
+            const savedKey = monthKeyOf(row.saved_at);
             const loans = activeLoans(row.loans);
             return (
               <li key={row.id} className={css.row}>
                 <div className={css.main}>
                   <span className={css.when}>{formatWhen(row.saved_at)}</span>
                   <span className={css.meta}>
-                    {row.op === 'DELETE' ? 'התקציב נמחק · ' : ''}הלוואות {money(loansTotal(row.loans))} בחודש · {row.payments} תשלומים · {row.subscriptions} מנויים · {row.insurances} ביטוחים · {row.assets} נכסים
+                    {row.op === 'DELETE' ? 'התקציב נמחק · ' : ''}הלוואות {money(loansTotal(row.loans, savedKey))} בחודש · {row.payments} תשלומים · {row.subscriptions} מנויים · {row.insurances} ביטוחים · {row.assets} נכסים
                   </span>
                   {open === row.id && (
                     <ul className={css.lines}>
                       {loans.length === 0 ? <li>אין הלוואות פתוחות</li> : loans.map((loan, index) => (
-                        <li key={index}>{loan.name || 'ללא שם'}: {money(loan.monthly)} בחודש, יתרה {money(loan.remaining)}{Object.keys(loan.deferShown || {}).length ? ` · ההחזר נדחה ב־${Object.keys(loan.deferShown).sort().map(k => `${k.slice(5)}/${k.slice(0, 4)}`).join(', ')}` : ''}</li>
+                        <li key={index}>{loan.name || 'ללא שם'}: {money(loanInMonth(loan, savedKey).monthly)} בחודש, יתרה {money(loanInMonth(loan, savedKey).remaining)}{Object.keys(loan.deferShown || {}).length ? ` · ההחזר נדחה ב־${Object.keys(loan.deferShown).sort().map(k => `${k.slice(5)}/${k.slice(0, 4)}`).join(', ')}` : ''}</li>
                       ))}
                     </ul>
                   )}

@@ -32,6 +32,11 @@ export function loanAt(loan, key) {
   return { monthly, remaining: balance, ended: tracked && before === 0 };
 }
 
+export function steadyPayment(loan, key) {
+  const next = keyAt(monthIndex(key) + 1);
+  return loan?.deferShown?.[key] != null ? loanAt(loan, next).monthly : loanAt(loan, key).monthly;
+}
+
 export function loanMoneyPatch(prior, form, todayISO) {
   const monthly = Math.max(0, Number(form.monthly) || 0);
   const remaining = form.remaining === '' || form.remaining == null ? null : Math.max(0, Number(form.remaining) || 0);
