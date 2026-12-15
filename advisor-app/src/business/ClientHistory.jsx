@@ -90,7 +90,7 @@ function BudgetHistory({ rows }) {
                   {open === row.id && (
                     <ul className={css.lines}>
                       {loans.length === 0 ? <li>אין הלוואות פתוחות</li> : loans.map((loan, index) => (
-                        <li key={index}>{loan.name || 'ללא שם'}: {money(loan.monthly)} בחודש, יתרה {money(loan.remaining)}</li>
+                        <li key={index}>{loan.name || 'ללא שם'}: {money(loan.monthly)} בחודש, יתרה {money(loan.remaining)}{Object.keys(loan.deferShown || {}).length ? ` · ההחזר נדחה ב־${Object.keys(loan.deferShown).sort().map(k => `${k.slice(5)}/${k.slice(0, 4)}`).join(', ')}` : ''}</li>
                       ))}
                     </ul>
                   )}
