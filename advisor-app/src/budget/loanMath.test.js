@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { loanAt, scheduleLoanMonthly, loanMoneyPatch, loanEditPatch } from './loanMath.js';
+import { loanAt, scheduleLoanMonthly, loanMoneyPatch, loanEditPatch, deferLoanPatch } from './loanMath.js';
 
 const loan = { id: 'l', monthly: 2000, remaining: 4000, asOf: '2026-11-10', schedule: { '2026-12': 1500 } };
 
@@ -101,5 +101,23 @@ describe('loanPayment', () => {
     expect(loanPayment(1200, 0, 12)).toBe(100);
     expect(loanPayment('100000', '6', '60')).toBe(1933.29);
     expect(loanPayment(1000, 5, '')).toBe(0);
+  });
+});
+
+describe('deferLoanPatch', () => {
+  it('skips this month, resumes next month and moves the end one month later', () => {
+    const patch = deferLoanPatch({ monthly: 500, remaining: 3000, asOf: '2026-11-01', monthsLeft: 6 }, '2026-12');
+    expect(patch).toEqual({ schedule: { '2026-12': 0, '2027-01': 500 }, monthsLeft: 7 });
+    const deferred = { monthly: 500, remaining: 3000, asOf: '2026-11-01', ...patch };
+    expect(loanAt(deferred, '2026-12').monthly).toBe(0);
+    expect(loanAt(deferred, '2026-12').remaining).toBe(3000);
+    expect(loanAt(deferred, '2027-01').monthly).toBe(500);
+  });
+  it('keeps a payment already planned for next month', () => {
+    expect(deferLoanPatch({ monthly: 500, schedule: { '2027-01': 300 } }, '2026-12').schedule).toEqual({ '2027-01': 300, '2026-12': 0 });
+  });
+  it('rolls over the year and does nothing when no payment is due', () => {
+    expect(deferLoanPatch({ monthly: 500 }, '2026-12').schedule['2027-01']).toBe(500);
+    expect(deferLoanPatch({ monthly: 0 }, '2026-12')).toBeNull();
   });
 });

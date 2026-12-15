@@ -12,7 +12,8 @@ import EditButton from '../components/EditButton.jsx';
 import { toast } from '../toast.js';
 import { addItem, updateItem, removeItem } from './itemHelpers.js';
 import { localISODate, formatDate, loansNow, mk, MONTH_NAMES } from './monthUtils.js';
-import { loanEditPatch, loanPayment, scheduledPayment } from './loanMath.js';
+import { loanEditPatch, loanPayment, scheduledPayment, deferLoanPatch } from './loanMath.js';
+import editStyles from '../components/EditButton.module.css';
 import CreditCards from './CreditCards.jsx';
 import CollapsibleSection from '../components/CollapsibleSection.jsx';
 import styles from './Credit.module.css';
@@ -96,6 +97,12 @@ export default function Credit({ clientUserId, advisorId, focus, year, month }) 
       savingRef.current = false;
       setSaving('');
     }
+  }
+  async function deferLoan(stored, name) {
+    const patch = deferLoanPatch(stored, editKey);
+    if (!patch) { toast('אין החזר לדחות בחודש הזה', 'error'); return; }
+    const ok = await updateItem(save, 'loans', stored.id, patch);
+    if (ok !== false) toast(name + ' נדחתה לחודש הבא', 'success');
   }
   function startEditLoan(stored) { const [l] = loansNow([stored], editKey); setLoanError(''); setEditingLoanId(l.id); setLoanForm({ name: l.name || '', monthly: stored.monthly === undefined && !stored.schedule ? '' : scheduledPayment(stored, editKey), remaining: l.remaining ?? '', original: l.original ?? '', rate: l.rate ?? '', asOf: l.asOf || '', monthsLeft: loanMonthsLeft(l, editKey) ?? '' }); }
 
@@ -232,7 +239,7 @@ export default function Credit({ clientUserId, advisorId, focus, year, month }) 
                       <td className={styles.loanMonthly}>{fmt(l.monthly || 0)}{upcoming(storedLoan(l)).map(([key, amount]) => <div className={styles.meta} key={key}>מ־{key.slice(5)}/{key.slice(0, 4)}: {fmt(amount)}</div>)}</td>
                       <td>{!ahead && <StatusToggle hidden={!!l.hidden} name={l.name || 'הלוואה'} onToggle={() => updateItem(save, 'loans', l.id, { hidden: !l.hidden })} />}</td>
                       <td className={styles.loanActions}>
-                        <ActionMenu><EditButton title={`ערוך · ${l.name || 'ההלוואה'}`} onClick={e => { e.stopPropagation(); startEditLoan(storedLoan(l)); }} />{!ahead && <DeleteButton title={`מחק · ${l.name || 'ההלוואה'}`} onClick={e => { e.stopPropagation(); removeItem(save, 'loans', l.id, `${l.name || 'ההלוואה'} נמחקה`); }} />}</ActionMenu>
+                        <ActionMenu><button type="button" className={editStyles.edit} title={`דחה לחודש הבא · ${l.name || 'ההלוואה'}`} aria-label={`דחה לחודש הבא · ${l.name || 'ההלוואה'}`} onClick={e => { e.stopPropagation(); deferLoan(storedLoan(l), l.name || 'ההלוואה'); }}><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></svg></button><EditButton title={`ערוך · ${l.name || 'ההלוואה'}`} onClick={e => { e.stopPropagation(); startEditLoan(storedLoan(l)); }} />{!ahead && <DeleteButton title={`מחק · ${l.name || 'ההלוואה'}`} onClick={e => { e.stopPropagation(); removeItem(save, 'loans', l.id, `${l.name || 'ההלוואה'} נמחקה`); }} />}</ActionMenu>
                       </td>
                     </tr>
                   );

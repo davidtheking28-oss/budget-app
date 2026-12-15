@@ -63,3 +63,13 @@ export function loanEditPatch(prior, form, monthKey, todayISO) {
 export function scheduleLoanMonthly(loan, key, amount) {
   return { schedule: { ...loan.schedule, [key]: amount } };
 }
+
+export function deferLoanPatch(loan, key) {
+  const payment = scheduledPayment(loan, key);
+  if (!(payment > 0)) return null;
+  const next = keyAt(monthIndex(key) + 1);
+  const schedule = { ...loan.schedule, [key]: 0 };
+  if (!Object.hasOwn(schedule, next)) schedule[next] = payment;
+  const monthsLeft = parseInt(loan.monthsLeft, 10);
+  return { schedule, ...(monthsLeft > 0 ? { monthsLeft: monthsLeft + 1 } : {}) };
+}
