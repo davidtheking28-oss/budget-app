@@ -2,7 +2,7 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { Chart as ChartJS, BarElement, ArcElement, CategoryScale, LinearScale, Tooltip, Legend } from 'chart.js';
 import { Bar, Doughnut } from 'react-chartjs-2';
 import { useEconomicMapping } from './useEconomicMapping.js';
-import { computeCategoryAverages, computeCashflowSummary, looksLikeCardCharge, dropRepeatedAcrossFiles, excludeCardTotals, computeExpenseTypeBreakdown, computeMappingRows, mortgageMappingAmount } from './mappingMath.js';
+import { computeCategoryAverages, computeCashflowSummary, looksLikeCardCharge, dropRepeatedAcrossFiles, excludeCardTotals, computeExpenseTypeBreakdown, computeMappingRows } from './mappingMath.js';
 import { categorizeByDictionary, loadCrowd, merchantVoteRows, recurringCharges } from './categorizeDict.js';
 import { learnCategory, lookupLearnedCategory, normalizeDescription, syncLearnedFromAccount } from './learnedCategories.js';
 import { resizeImageToJpeg } from './resizeImage.js';
@@ -10,36 +10,16 @@ import { EXPENSE_CATS, INCOME_CATS, chartTheme } from '../categories.js';
 import { useClientBudget, BudgetModeContext } from '../budget/useClientBudget.js';
 import AccountBalances from './AccountBalances.jsx';
 import { addItem } from '../budget/itemHelpers.js';
-import { monthlyEquivalent } from '../budget/Subscriptions.jsx';
-import { isLoanEnded, loansNow, localISODate } from '../budget/monthUtils.js';
-import { currentInstallments } from '../budget/Credit.jsx';
+import { isLoanEnded, localISODate } from '../budget/monthUtils.js';
 import MappingTable from './MappingTable.jsx';
-import { linkedItems } from '../budget/linkedItems.js';
 import MappingCalculators from './MappingCalculators.jsx';
-import { labelOf, ANNUAL_CATEGORY, SAVINGS_CATEGORY, SAVINGS_KEYS, FIXED_KEYS, INCOME_TEMPLATE, SAVINGS_TEMPLATE, FIXED_TEMPLATE, VARIABLE_TEMPLATE, businessLabelOf, BUSINESS_INCOME_TEMPLATE, BUSINESS_SAVINGS_TEMPLATE, BUSINESS_FIXED_TEMPLATE, BUSINESS_VARIABLE_TEMPLATE, BUSINESS_HOME_TEMPLATE, BUSINESS_FIXED_KEYS, BUSINESS_HOME_KEYS } from './mappingTemplates.js';
+import { labelOf, SAVINGS_CATEGORY, SAVINGS_KEYS, FIXED_KEYS, INCOME_TEMPLATE, SAVINGS_TEMPLATE, FIXED_TEMPLATE, VARIABLE_TEMPLATE, businessLabelOf, BUSINESS_INCOME_TEMPLATE, BUSINESS_SAVINGS_TEMPLATE, BUSINESS_FIXED_TEMPLATE, BUSINESS_VARIABLE_TEMPLATE, BUSINESS_HOME_TEMPLATE, BUSINESS_FIXED_KEYS, BUSINESS_HOME_KEYS } from './mappingTemplates.js';
 import layout from './MappingLayout.module.css';
 
 // The mapping's own savings-transfer category doesn't live in EXPENSE_CATS
 // (that's a personal-budget list) — it needs to stay selectable here so a
 // transaction the parser tagged this way doesn't fall off the dropdown.
 const LOAN_CATEGORY = 'החזר הלוואות + חיוב קבוע';
-const DETAIL_SOURCES = { [LOAN_CATEGORY]: 'loans', 'עסקאות בתשלומים': 'payments', 'ביטוחים': 'insurances', 'מנויים ושירותים': 'subscriptions', 'חינוך, חוגים וקייטנות': 'education', [ANNUAL_CATEGORY]: 'annualExpenses' };
-
-function autoSnapshot(budgetData, transactions) {
-  const monthlyOf = (list, key) => (list || []).reduce((s, x) => s + (Number(x[key]) || 0), 0);
-  const amounts = {
-    'משכנתא': mortgageMappingAmount(budgetData, transactions),
-    [LOAN_CATEGORY]: monthlyOf(loansNow((budgetData.loans || []).filter(x => !x.closed && !x.hidden && !isLoanEnded(x))), 'monthly'),
-    'עסקאות בתשלומים': (budgetData.payments || []).filter(x => !x.closed && !x.hidden && !((parseFloat(x.total) || 0) > 0 && (parseFloat(x.total) || 0) - currentInstallments(x, parseFloat(x.total) || 0) <= 0)).reduce((s, x) => s + (Number(x.amount) || 0), 0),
-    'ביטוחים': monthlyOf((budgetData.insurances || []).filter(x => !x.closed), 'monthly'),
-    'מנויים ושירותים': (budgetData.subscriptions || []).reduce((s, x) => s + (x.active ? monthlyEquivalent(x.cycle, x.amount || 0) : 0), 0),
-    'חינוך, חוגים וקייטנות': monthlyOf(budgetData.education, 'monthly'),
-    [ANNUAL_CATEGORY]: (budgetData.annualExpenses || []).reduce((s, x) => s + (Number(x.annual) || 0) / 12, 0)
-  };
-  const details = Object.fromEntries(Object.entries(DETAIL_SOURCES).map(([cat, source]) => [cat, linkedItems(budgetData, source)]));
-  return { amounts, details };
-}
-
 const INSURANCE_MOVE_CATS = ['ביטוח חובה', 'ביטוח מקיף'];
 const FOREIGN_ORDERS_CATEGORY = 'הזמנות מחו״ל';
 const MAPPING_EXPENSE_CATS = [...EXPENSE_CATS.slice(0, -1), FOREIGN_ORDERS_CATEGORY, ...FIXED_KEYS.filter(c => !EXPENSE_CATS.includes(c)), 'שונות'];
@@ -295,13 +275,6 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
     autoChecked.current = true;
     if (data.skip_auto) save({ ...data, skip_auto: false });
   }, [loading, data, save]);
-  const freezeSent = useRef(false);
-  useEffect(() => {
-    if (loading || !data || !budgetData || data.skip_auto || data.auto_frozen) { if (data?.auto_frozen) freezeSent.current = false; return; }
-    if (freezeSent.current) return;
-    freezeSent.current = true;
-    Promise.resolve(save({ ...data, auto_frozen: { ...autoSnapshot(budgetData, data.transactions || []), at: new Date().toISOString() } })).then(ok => { if (ok === false) freezeSent.current = false; });
-  }, [loading, data, budgetData, save]);
   const opts = monthOptions();
 
   // Groups the mapping's recurring loan/savings transactions by description and
@@ -580,10 +553,9 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
   // Only meaningful once the advisor has uploaded full bank-account statements
   // (income lines included), not a credit-card-only mapping — those never
   // carry a `type`, so hasIncomeData stays false and this card stays hidden.
-  const liveAuto = budgetData ? autoSnapshot(budgetData, data?.transactions || []) : null;
   const frozenAuto = data?.auto_frozen || null;
-  const autoFixedAmounts = budgetData && !data?.skip_auto ? (frozenAuto?.amounts || liveAuto.amounts) : {};
-  const autoDetails = category => (frozenAuto ? frozenAuto.details?.[category] : linkedItems(budgetData, DETAIL_SOURCES[category]));
+  const autoFixedAmounts = !data?.skip_auto ? (frozenAuto?.amounts || {}) : {};
+  const autoDetails = category => frozenAuto?.details?.[category];
   const autoFixedTx = Object.entries(autoFixedAmounts)
     .filter(([cat, amount]) => amount > 0 && set.fixedKeys.includes(cat) && !(data?.transactions || []).some(t => t.category === cat && !t.excluded))
     .map(([category, amount]) => ({ id: 'auto:' + category, auto: true, manual: true, type: 'expense', category, desc: '', amount, date: null, source_month: 'manual' }));
@@ -802,7 +774,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
       <div className={layout.tables}>
         <MappingTable onRenameRow={business ? undefined : renameManual} onTopUp={topUpManual} onRemoveEntry={removeManualEntry} title="הכנסות" note="סכום חודשי" descLabel={business ? 'מקור הכנסה' : undefined} allowCustom={!business} quarterManual separateRows showTotal={business} rows={mappingRows.income} template={set.income} addLabel="מקור הכנסה" addCats={set.incomeAdd} hidden={hiddenCats} onHide={hideCategory} labelFor={labelFor} onAdd={addManual('income')} onAmount={setManualAmount} onDelete={deleteManual} onDeleteMany={deleteManualMany} />
         <MappingTable onRenameRow={renameManual} onTopUp={topUpManual} onRemoveEntry={removeManualEntry} title="חסכונות והשקעות" rows={savingsRows} template={set.savings} addLabel="שורה" addCats={SAVINGS_KEYS} hidden={hiddenCats} onHide={hideCategory} labelFor={labelFor} onAdd={addManual('expense')} onAmount={setManualAmount} onDelete={deleteManual} onDeleteMany={deleteManualMany} />
-        <MappingTable onRenameRow={renameManual} onTopUp={topUpManual} onRemoveEntry={removeManualEntry} showTotal title="הוצאות חודשיות קבועות" note="הסכומים מהתקציב ננעלו כשהמיפוי נוצר" details={autoDetails} rows={fixedRows} template={set.fixed} addLabel="הוצאה קבועה" addCats={set.fixedAdd} allowCustom reservedNames={reservedNames} hidden={hiddenCats} onHide={hideCategory} labelFor={labelFor} onAdd={addFixed} onAmount={setManualAmount} onDelete={deleteManual} onDeleteMany={deleteManualMany} />
+        <MappingTable onRenameRow={renameManual} onTopUp={topUpManual} onRemoveEntry={removeManualEntry} showTotal title="הוצאות חודשיות קבועות" details={autoDetails} rows={fixedRows} template={set.fixed} addLabel="הוצאה קבועה" addCats={set.fixedAdd} allowCustom reservedNames={reservedNames} hidden={hiddenCats} onHide={hideCategory} labelFor={labelFor} onAdd={addFixed} onAmount={setManualAmount} onDelete={deleteManual} onDeleteMany={deleteManualMany} />
         <MappingTable showTotal title="הוצאות חודשיות משתנות" note="סכום חודשי. רק מה שנרשם במחשבון המיפוי מחולק ב-3" rows={variableRows} template={set.variable} addLabel="קטגוריה" addCats={set.variableAdd} allowCustom quarterManual hidden={hiddenCats} onHide={hideCategory} labelFor={labelFor} onAdd={addManual('expense')} onAmount={setManualAmount} onDelete={deleteManual} onDeleteMany={deleteManualMany} />
         {business && <MappingTable showTotal title="הוצאות עסק מהחשבון של הבית" rows={homeRows} template={set.home} addLabel="שורה" addCats={set.homeKeys} onTopUp={topUpManual} onRemoveEntry={removeManualEntry} hidden={hiddenCats} onHide={hideCategory} labelFor={labelFor} onAdd={addManual('expense')} onAmount={setManualAmount} onDelete={deleteManual} onDeleteMany={deleteManualMany} />}
         {business && <AccountBalances accounts={data?.accounts || []} onChange={saveAccounts} />}
