@@ -56,10 +56,10 @@ export function loanPayment(remaining, rate, months) {
 }
 
 function releaseDeferral(prior, key, patch) {
-  if (prior?.deferShown?.[key] == null || !(Number(patch.schedule?.[key]) > 0)) return patch;
-  const rest = { ...prior.deferShown };
-  delete rest[key];
-  return { ...patch, deferShown: rest };
+  const held = prior?.deferShown;
+  if (!held || patch.deferShown || patch.schedule === undefined) return patch;
+  const rest = Object.fromEntries(Object.entries(held).filter(([k]) => k < key || (k === key && !(Number(patch.schedule[key]) > 0))));
+  return Object.keys(rest).length === Object.keys(held).length ? patch : { ...patch, deferShown: rest };
 }
 
 export function loanEditPatch(prior, form, monthKey, todayISO) {
@@ -82,7 +82,14 @@ export function deferLoanPatch(loan, key) {
   if (!(payment > 0)) return null;
   const next = keyAt(monthIndex(key) + 1);
   const schedule = { ...loan.schedule, [key]: 0 };
-  if (!Object.hasOwn(schedule, next)) schedule[next] = payment;
-  const shown = loanAt(loan, key).remaining;
-  return { schedule, ...(shown == null ? {} : { deferShown: { ...loan.deferShown, [key]: shown } }) };
+  if (Object.hasOwn(schedule, next)) {
+    const planned = Number(schedule[next]) || 0;
+    const after = keyAt(monthIndex(key) + 2);
+    if (!Object.hasOwn(schedule, after)) schedule[after] = planned;
+    schedule[next] = planned + payment;
+  } else schedule[next] = payment;
+  const prev = keyAt(monthIndex(key) - 1);
+  let shown = loan.deferShown?.[prev] != null ? loanAt(loan, prev).remaining : loanAt(loan, key).remaining;
+  if (shown === 0) shown = loanAt(loan, prev).remaining;
+  return { schedule, deferShown: { ...loan.deferShown, [key]: shown ?? 0 } };
 }

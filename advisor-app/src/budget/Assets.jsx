@@ -10,7 +10,7 @@ import ActionMenu from '../components/ActionMenu.jsx';
 import EditButton from '../components/EditButton.jsx';
 import { toast } from '../toast.js';
 import { addItem, updateItem, removeItem } from './itemHelpers.js';
-import { loanMoneyPatch } from './loanMath.js';
+import { loanEditPatch } from './loanMath.js';
 import styles from './Assets.module.css';
 import { fmt } from '../format.js';
 import Amount from '../components/Amount.jsx';
@@ -90,7 +90,7 @@ export default function Assets({ clientUserId, advisorId }) {
     setSaveError('');
     try {
     const prior = editingLoanId != null ? (data.loans || []).find(l => l.id === editingLoanId) : null;
-    const ok = prior ? await updateItem(save, 'loans', editingLoanId, { name: loanName.trim(), ...loanMoneyPatch(prior, { monthly: loanMonthly, remaining: loanRemaining, asOf: prior.asOf, rate: prior.rate }, localISODate()) }) : await addItem(save, 'loans', {
+    const ok = prior ? await updateItem(save, 'loans', editingLoanId, { name: loanName.trim(), ...loanEditPatch(prior, { monthly: loanMonthly, remaining: loanRemaining, asOf: prior.asOf, rate: prior.rate }, localISODate().slice(0, 7), localISODate()) }) : await addItem(save, 'loans', {
       name: loanName.trim(),
       lender: '',
       remaining: rem,

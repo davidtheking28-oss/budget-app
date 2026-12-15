@@ -124,9 +124,6 @@ describe('deferLoanPatch', () => {
     expect(['2026-12', '2027-01', '2027-02'].map(k => loanAt(deferred, k).remaining)).toEqual([500, 0, 0]);
     expect(['2026-12', '2027-01'].map(k => loanAt(deferred, k).monthly)).toEqual([0, 500]);
   });
-  it('keeps a payment already planned for next month', () => {
-    expect(deferLoanPatch({ monthly: 500, schedule: { '2027-01': 300 } }, '2026-12').schedule).toEqual({ '2027-01': 300, '2026-12': 0 });
-  });
   it('brings the balance and the count back when the payment is restored for that month', () => {
     const l = { monthly: 500, remaining: 3000, asOf: '2026-11-01', monthsLeft: 6, monthsLeftAnchor: '2026-12' };
     const deferred = { ...l, ...deferLoanPatch(l, '2026-12') };
@@ -134,6 +131,36 @@ describe('deferLoanPatch', () => {
     expect(back.deferShown?.['2026-12']).toBeUndefined();
     expect(loanAt(back, '2026-12').monthly).toBe(500);
     expect(loanAt(back, '2026-12').remaining).toBe(2500);
+  });
+  it('keeps the debt when the last payment is deferred', () => {
+    const l = { monthly: 500, remaining: 500, asOf: '2026-11-04' };
+    const d = { ...l, ...deferLoanPatch(l, '2026-12') };
+    expect(['2026-12', '2027-01'].map(k => loanAt(d, k).remaining)).toEqual([500, 0]);
+  });
+  it('holds the balance through two deferrals in a row', () => {
+    const l = { monthly: 500, remaining: 1000, asOf: '2026-12-10' };
+    const first = { ...l, ...deferLoanPatch(l, '2026-12') };
+    const second = { ...first, ...deferLoanPatch(first, '2027-01') };
+    expect(['2026-12', '2027-01', '2027-02', '2027-03'].map(k => loanAt(second, k).remaining)).toEqual([1000, 1000, 500, 0]);
+  });
+  it('adds the payment to a month that already has its own amount', () => {
+    const l = { monthly: 500, remaining: 3000, asOf: '2026-12-10', schedule: { '2027-01': 300 } };
+    const d = { ...l, ...deferLoanPatch(l, '2026-12') };
+    expect(d.schedule).toEqual({ '2026-12': 0, '2027-01': 800, '2027-02': 300 });
+  });
+  it('records the pause for a loan without a balance', () => {
+    const l = { monthly: 500, monthsLeft: 3, monthsLeftAnchor: '2026-11' };
+    const d = { ...l, ...deferLoanPatch(l, '2026-12') };
+    expect(d.deferShown).toEqual({ '2026-12': 0 });
+    expect(loanMonthsLeft(d, '2027-01')).toBe(2);
+  });
+  it('drops a later held balance when an earlier payment changes', () => {
+    const l = { monthly: 100, remaining: 1000, asOf: '2026-12-10' };
+    const d = { ...l, ...deferLoanPatch(l, '2027-01') };
+    const edited = { ...d, ...loanEditPatch(d, { monthly: '400', remaining: '1000', asOf: d.asOf }, '2026-12', '2026-12-15') };
+    expect(edited.deferShown?.['2027-01']).toBeUndefined();
+    const jan = loanAt(edited, '2027-01').remaining, dec = loanAt(edited, '2026-12').remaining;
+    expect(jan).toBeLessThanOrEqual(dec);
   });
   it('rolls over the year and does nothing when no payment is due', () => {
     expect(deferLoanPatch({ monthly: 500 }, '2026-12').schedule['2027-01']).toBe(500);
