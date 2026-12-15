@@ -86,6 +86,6 @@ export function deferLoanPatch(loan, key) {
   const next = keyAt(monthIndex(key) + 1);
   const schedule = { ...loan.schedule, [key]: 0 };
   if (!Object.hasOwn(schedule, next)) schedule[next] = payment;
-  const shown = loanAt(loan, key).remaining;
+  const shown = loanAt(loan, keyAt(monthIndex(key) - 1)).remaining;
   return { schedule, ...(shown == null ? {} : { deferShown: { ...loan.deferShown, [key]: shown } }) };
 }

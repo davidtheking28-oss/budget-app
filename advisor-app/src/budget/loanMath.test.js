@@ -108,10 +108,10 @@ describe('loanPayment', () => {
 describe('deferLoanPatch', () => {
   it('skips this month, resumes next month and moves the end one month later', () => {
     const patch = deferLoanPatch({ monthly: 500, remaining: 3000, asOf: '2026-11-01', monthsLeft: 6 }, '2026-12');
-    expect(patch).toEqual({ schedule: { '2026-12': 0, '2027-01': 500 }, deferShown: { '2026-12': 2500 } });
+    expect(patch).toEqual({ schedule: { '2026-12': 0, '2027-01': 500 }, deferShown: { '2026-12': 3000 } });
     const deferred = { monthly: 500, remaining: 3000, asOf: '2026-11-01', ...patch };
     expect(loanAt(deferred, '2026-12').monthly).toBe(0);
-    expect(shownRemaining(deferred, '2026-12')).toBe(2500);
+    expect(shownRemaining(deferred, '2026-12')).toBe(3000);
     expect(loanAt(deferred, '2026-12').remaining).toBe(3000);
     expect(shownRemaining(deferred, '2027-01')).toBe(2500);
     const counted = { monthsLeft: 1, monthsLeftAnchor: '2026-12', deferShown: { '2026-12': 500 } };
