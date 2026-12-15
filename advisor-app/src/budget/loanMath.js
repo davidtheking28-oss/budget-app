@@ -12,7 +12,7 @@ export function scheduledPayment(loan, key) {
   return Number(keys.length ? loan.schedule[keys[keys.length - 1]] : loan.monthly) || 0;
 }
 
-export function loanAt(loan, key) {
+function walkLoan(loan, key) {
   const asOf = String(loan?.asOf || '').slice(0, 7);
   const anchor = asOf > FIRST_ANCHOR ? asOf : FIRST_ANCHOR;
   const tracked = Number(loan?.remaining) > 0;
@@ -30,6 +30,12 @@ export function loanAt(loan, key) {
   return { monthly, remaining: balance, ended: tracked && before === 0 };
 }
 
+export function loanAt(loan, key) {
+  const result = walkLoan(loan, key);
+  const shown = loan?.deferShown?.[key];
+  return shown == null ? result : { ...result, remaining: shown };
+}
+
 export function loanMoneyPatch(prior, form, todayISO) {
   const monthly = Math.max(0, Number(form.monthly) || 0);
   const remaining = form.remaining === '' || form.remaining == null ? null : Math.max(0, Number(form.remaining) || 0);
@@ -43,7 +49,7 @@ export function loanMoneyPatch(prior, form, todayISO) {
     return monthly === scheduledPayment(prior, current) ? {} : scheduleLoanMonthly(prior, current, monthly);
   }
   const later = Object.fromEntries(Object.entries(prior.schedule || {}).filter(([key]) => key > current));
-  return { monthly, remaining, asOf: asOfChanged && form.asOf ? form.asOf : todayISO, schedule: later };
+  return { monthly, remaining, asOf: asOfChanged && form.asOf ? form.asOf : todayISO, schedule: later, ...(prior.deferShown ? { deferShown: {} } : {}) };
 }
 
 export function loanPayment(remaining, rate, months) {
@@ -53,7 +59,18 @@ export function loanPayment(remaining, rate, months) {
   return Math.ceil((r > 0 ? balance * r / (1 - (1 + r) ** -count) : balance / count) * 100) / 100;
 }
 
+function releaseDeferral(prior, key, patch) {
+  if (prior?.deferShown?.[key] == null || !(Number(patch.schedule?.[key]) > 0)) return patch;
+  const rest = { ...prior.deferShown };
+  delete rest[key];
+  return { ...patch, deferShown: rest };
+}
+
 export function loanEditPatch(prior, form, monthKey, todayISO) {
+  return releaseDeferral(prior, monthKey, editPatch(prior, form, monthKey, todayISO));
+}
+
+function editPatch(prior, form, monthKey, todayISO) {
   if (monthKey <= todayISO.slice(0, 7)) return loanMoneyPatch(prior, form, todayISO);
   const monthly = Math.max(0, Number(form.monthly) || 0);
   if (!prior) return { ...loanMoneyPatch(null, form, todayISO), monthly: 0, schedule: { [monthKey]: monthly } };
@@ -70,6 +87,6 @@ export function deferLoanPatch(loan, key) {
   const next = keyAt(monthIndex(key) + 1);
   const schedule = { ...loan.schedule, [key]: 0 };
   if (!Object.hasOwn(schedule, next)) schedule[next] = payment;
-  const monthsLeft = parseInt(loan.monthsLeft, 10);
-  return { schedule, ...(monthsLeft > 0 ? { monthsLeft: monthsLeft + 1 } : {}) };
+  const shown = loanAt(loan, key).remaining;
+  return { schedule, ...(shown == null ? {} : { deferShown: { ...loan.deferShown, [key]: shown } }) };
 }

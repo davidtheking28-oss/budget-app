@@ -59,7 +59,8 @@ export function loanMonthsLeft(l, key = thisMonth()) {
   const n = parseInt(l?.monthsLeft, 10);
   if (!(n > 0)) return null;
   if (!l.monthsLeftAnchor) return n;
-  return Math.max(0, n - monthsElapsed(l.monthsLeftAnchor, key));
+  const paused = Object.keys(l.deferShown || {}).filter(d => d >= l.monthsLeftAnchor && d < key).length;
+  return Math.max(0, n - monthsElapsed(l.monthsLeftAnchor, key) + paused);
 }
 
 export function isLoanEnded(l, key = thisMonth()) {

@@ -230,7 +230,7 @@ export default function Credit({ clientUserId, advisorId, focus, year, month }) 
                   const left = loanMonthsLeft(l, editKey) || loanPayoffMonths(l.remaining, l.monthly, l.rate);
                   return (
                     <tr key={l.id} className={styles.loanTr + (l.hidden ? ' ' + styles.rowHidden : '')} onClick={() => startEditLoan(storedLoan(l))}>
-                      <td><div className={styles.name}>{l.name || 'הלוואה'}</div>{l.lender && <div className={styles.meta}>{l.lender}</div>}</td>
+                      <td><div className={styles.name}>{l.name || 'הלוואה'}</div>{l.lender && <div className={styles.meta}>{l.lender}</div>}{storedLoan(l).deferShown?.[editKey] != null && <div className={styles.meta}>ההחזר נדחה לחודש הבא</div>}</td>
                       <td>{l.original ? fmt(l.original) : '—'}</td>
                       <td>{l.remaining != null && l.remaining !== '' ? fmt(l.remaining) : '—'}</td>
                       <td>{l.asOf ? formatDate(l.asOf) : '—'}</td>
