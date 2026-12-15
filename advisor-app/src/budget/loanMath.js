@@ -12,7 +12,7 @@ export function scheduledPayment(loan, key) {
   return Number(keys.length ? loan.schedule[keys[keys.length - 1]] : loan.monthly) || 0;
 }
 
-function walkLoan(loan, key) {
+export function loanAt(loan, key) {
   const asOf = String(loan?.asOf || '').slice(0, 7);
   const anchor = asOf > FIRST_ANCHOR ? asOf : FIRST_ANCHOR;
   const tracked = Number(loan?.remaining) > 0;
@@ -30,10 +30,9 @@ function walkLoan(loan, key) {
   return { monthly, remaining: balance, ended: tracked && before === 0 };
 }
 
-export function loanAt(loan, key) {
-  const result = walkLoan(loan, key);
+export function shownRemaining(loan, key) {
   const shown = loan?.deferShown?.[key];
-  return shown == null ? result : { ...result, remaining: shown };
+  return shown == null ? loanAt(loan, key).remaining : shown;
 }
 
 export function loanMoneyPatch(prior, form, todayISO) {
