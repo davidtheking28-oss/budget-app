@@ -12,7 +12,7 @@ import EditButton from '../components/EditButton.jsx';
 import { toast } from '../toast.js';
 import { addItem, updateItem, removeItem } from './itemHelpers.js';
 import { localISODate, formatDate, loansNow, mk, MONTH_NAMES } from './monthUtils.js';
-import { loanEditPatch, loanPayment, scheduledPayment, deferLoanPatch, shownRemaining } from './loanMath.js';
+import { loanEditPatch, loanPayment, scheduledPayment, deferLoanPatch } from './loanMath.js';
 import editStyles from '../components/EditButton.module.css';
 import CreditCards from './CreditCards.jsx';
 import CollapsibleSection from '../components/CollapsibleSection.jsx';
@@ -145,7 +145,7 @@ export default function Credit({ clientUserId, advisorId, focus, year, month }) 
   if (focus === 'cards') return <CreditCards settings={data.settings} save={save} />;
 
   const cards = data.settings?.creditCards || [];
-  const loans = loansNow((data.loans || []).filter(l => !l.closed && !isLoanEnded(l, editKey)), editKey).map(l => (data.loans || []).find(item => item.id === l.id)?.deferShown?.[editKey] == null ? l : { ...l, remaining: shownRemaining(data.loans.find(item => item.id === l.id), editKey) });
+  const loans = loansNow((data.loans || []).filter(l => !l.closed && !isLoanEnded(l, editKey)), editKey);
   const activeLoans = loans.filter(l => !l.hidden);
   const storedLoan = l => (data.loans || []).find(item => item.id === l.id) || l;
   const upcoming = l => Object.entries(l.schedule || {}).filter(([key]) => key > editKey).sort();

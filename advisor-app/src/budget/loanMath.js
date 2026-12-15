@@ -26,13 +26,10 @@ export function loanAt(loan, key) {
     const interest = balance * (Number(loan.rate) || 0) / 1200;
     monthly = balance > 0 ? round(Math.min(payment, balance + interest)) : 0;
     balance = round(Math.max(0, balance - Math.max(0, monthly - interest)));
+    const held = loan.deferShown?.[keyAt(i)];
+    if (held != null) balance = held;
   }
   return { monthly, remaining: balance, ended: tracked && before === 0 };
-}
-
-export function shownRemaining(loan, key) {
-  const shown = loan?.deferShown?.[key];
-  return shown == null ? loanAt(loan, key).remaining : shown;
 }
 
 export function loanMoneyPatch(prior, form, todayISO) {
@@ -86,6 +83,6 @@ export function deferLoanPatch(loan, key) {
   const next = keyAt(monthIndex(key) + 1);
   const schedule = { ...loan.schedule, [key]: 0 };
   if (!Object.hasOwn(schedule, next)) schedule[next] = payment;
-  const shown = loanAt(loan, keyAt(monthIndex(key) - 1)).remaining;
+  const shown = loanAt(loan, key).remaining;
   return { schedule, ...(shown == null ? {} : { deferShown: { ...loan.deferShown, [key]: shown } }) };
 }
