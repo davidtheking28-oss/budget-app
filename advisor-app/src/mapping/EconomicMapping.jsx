@@ -584,13 +584,6 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
   const frozenAuto = data?.auto_frozen || null;
   const autoFixedAmounts = budgetData && !data?.skip_auto ? (frozenAuto?.amounts || liveAuto.amounts) : {};
   const autoDetails = category => (frozenAuto ? frozenAuto.details?.[category] : linkedItems(budgetData, DETAIL_SOURCES[category]));
-  async function refreshFromBudget() {
-    if (resetting || !data || !liveAuto) return;
-    setResetting(true);
-    const ok = await save({ ...data, auto_frozen: { ...liveAuto, at: new Date().toISOString() } });
-    setResetting(false);
-    if (ok !== false) toast('הסכומים עודכנו מהתקציב', 'success');
-  }
   const autoFixedTx = Object.entries(autoFixedAmounts)
     .filter(([cat, amount]) => amount > 0 && set.fixedKeys.includes(cat) && !(data?.transactions || []).some(t => t.category === cat && !t.excluded))
     .map(([category, amount]) => ({ id: 'auto:' + category, auto: true, manual: true, type: 'expense', category, desc: '', amount, date: null, source_month: 'manual' }));
@@ -817,7 +810,6 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
 
       {((data?.transactions || []).length > 0 || autoFixedTx.length > 0) && (
         <div className={styles.resetRow}>
-          {frozenAuto && !data?.skip_auto && <Button variant="ghost" onClick={refreshFromBudget} disabled={resetting}>עדכן הסכומים מהתקציב</Button>}
           {((data?.transactions || []).length > 0 || autoFixedTx.length > 0) && <Button variant="ghost" onClick={resetMapping} disabled={resetting}>{resetting ? 'מאפס…' : 'איפוס המיפוי'}</Button>}
         </div>
       )}
