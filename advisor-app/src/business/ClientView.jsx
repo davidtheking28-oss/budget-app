@@ -12,6 +12,7 @@ import ObligationTiles from '../budget/ObligationTiles.jsx';
 import Crm from '../crm/Crm.jsx';
 import ClientDocuments from './ClientDocuments.jsx';
 import ClientAgreement from './ClientAgreement.jsx';
+import ClientHistory from './ClientHistory.jsx';
 import MonthNav from '../components/MonthNav.jsx';
 import CategorySelect from '../components/CategorySelect.jsx';
 import Button from '../components/Button.jsx';
@@ -29,7 +30,8 @@ const TABS = [
   { key: 'budget', label: 'תקציב' },
   { key: 'assets', label: 'שווי נקי' },
   { key: 'tasks', label: 'משימות' },
-  { key: 'documents', label: 'מסמכים' }
+  { key: 'documents', label: 'מסמכים' },
+  { key: 'history', label: 'היסטוריה' }
 ];
 
 export const CHIPS = [
@@ -247,6 +249,12 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
               <Heading title="מסמכים" text="דפי עו״ש וחיובי אשראי של שלושת החודשים האחרונים בתחילת הליווי." />
               <ClientDocuments key={clientIdOrNull} clientId={clientIdOrNull} client={client} advisorId={advisorId} onChanged={reload} />
               <ClientAgreement key={`agreement:${clientIdOrNull}`} clientId={clientIdOrNull} advisorId={advisorId} />
+            </div>
+          )}
+          {view === 'history' && (
+            <div className={styles.stack}>
+              <Heading title="היסטוריה" text="מה היה לפני כל שינוי במיפוי, בתקציב ובתיק הלקוח." />
+              <ClientHistory key={clientIdOrNull} clientId={clientIdOrNull} advisorId={advisorId} />
             </div>
           )}
           {view === 'credit' && <Credit key={`${chip}:${ym.year}:${ym.month}`} focus={CHIPS.find(c => c.key === chip)?.focus} clientUserId={clientIdOrNull} advisorId={advisorId} year={ym.year} month={ym.month} />}

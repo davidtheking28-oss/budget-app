@@ -81,6 +81,11 @@ Deno.serve(async (req) => {
       await del('advisors', 'user_id')
     }
 
+    {
+      const { error } = await admin.rpc('purge_user_history', { p_user: uid })
+      if (error) failed.push(`purge_user_history: ${error.message}`)
+    }
+
     if (failed.length) {
       console.error('delete-account partial failure', uid, failed)
       return json({ error: 'partial' }, 500)

@@ -141,6 +141,26 @@ export const SUPA_URL = 'https://mock.supabase.co';
 export const supabase = {
   from: table => builder(table),
   rpc: async (fn, params) => {
+    if (fn === 'advisor_client_history') {
+      const day = n => new Date(Date.now() - n * 86400000).toISOString();
+      return { data: {
+        mapping: [
+          { id: 3, saved_at: day(1), op: 'UPDATE', transactions: 125, frozen: { 'החזר הלוואות + חיוב קבוע': 3158 } },
+          { id: 2, saved_at: day(9), op: 'UPDATE', transactions: 125, frozen: null }
+        ],
+        budget: [
+          { id: 9, saved_at: day(1), op: 'UPDATE', loans: [{ name: 'בוריס', monthly: 2000, remaining: 4000 }, { name: 'יפלח', monthly: 500, remaining: 1000 }, { name: 'ישן', monthly: 90, closed: true }], payments: 2, subscriptions: 4, insurances: 2, assets: 3 },
+          { id: 8, saved_at: day(12), op: 'UPDATE', loans: [{ name: 'בוריס', monthly: 2500, remaining: 6000 }], payments: 2, subscriptions: 4, insurances: 2, assets: 3 }
+        ],
+        records: [
+          { id: 1, saved_at: day(2), op: 'UPDATE', table_name: 'advisor_tasks', label: 'לשלוח הצעת מחיר', price: null, payment_status: null },
+          { id: 2, saved_at: day(5), op: 'DELETE', table_name: 'advisor_notes', label: 'שיחת טלפון', price: null, payment_status: null }
+        ]
+      }, error: null };
+    }
+    if (fn === 'advisor_mapping_history_row') {
+      return { data: { advisor_id: 'a', client_id: params.p_client, period_start: '2026-11-01', period_end: '2026-11-01', transactions: [], skip_auto: false, auto_frozen: null }, error: null };
+    }
     if (fn === 'create_report_share') {
       const id = crypto.randomUUID();
       db.report_shares.push({ id, advisor_id: IDS.ADVISOR, client_id: params.p_client_id, year: params.p_year, month: params.p_month, budget_mode: params.p_mode, revoked_at: null, expires_at: new Date(Date.now() + 30 * 86400000).toISOString() });
