@@ -229,7 +229,7 @@ export function makeDb(mode) {
     client_documents: empty ? [] : [3, 2, 1].flatMap(back => {
       const m = new Date(Date.now() - 86400000);
       const month = `${new Date(m.getFullYear(), m.getMonth() - back, 1).getFullYear()}-${pad(new Date(m.getFullYear(), m.getMonth() - back, 1).getMonth() + 1)}-01`;
-      return back === 1 ? [] : [{ id: 'doc' + back, client_id: CLIENT_EMPTY, kind: 'bank', period_month: month, path: `${CLIENT_EMPTY}/bank/${month.slice(0, 7)}/a.pdf`, file_name: `עובר_ושב_${month.slice(0, 7)}.pdf`, created_at: iso(1) }];
+      return back === 1 ? [] : [{ id: 'doc' + back, client_id: CLIENT_EMPTY, kind: 'bank', period_month: month, path: `${CLIENT_EMPTY}/bank/${month.slice(0, 7)}/a.pdf`, file_name: `עובר_ושב_${month.slice(0, 7)}.pdf`, created_at: iso(1) }, ...(back === 2 ? [{ id: 'docRemoved', client_id: CLIENT_EMPTY, kind: 'credit', period_month: month, path: `${CLIENT_EMPTY}/credit/${month.slice(0, 7)}/b.pdf`, file_name: `אשראי_${month.slice(0, 7)}.pdf`, created_at: iso(2), removed_at: iso(1) }] : [])];
     }),
     advisor_invites: empty ? [] : [
       { id: 'inv1', advisor_id: ADVISOR, token: 'AbCdEfGhIjKlMn', name: 'יוחאי כהן', phone: '050-448-7878', client_id: null, signed_up_at: null, created_at: iso(2) },

@@ -12,7 +12,7 @@ const IMAGE = /\.(png|jpe?g|webp|gif)$/i;
 const countLabel = n => n === 1 ? 'קובץ אחד' : `${n} קבצים`;
 
 export default function ClientDocuments({ advisorId, clientId, client, onChanged }) {
-  const [rows, setRows] = useState(null);
+  const [all, setRows] = useState(null);
   const [previews, setPreviews] = useState({});
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -30,7 +30,7 @@ export default function ClientDocuments({ advisorId, clientId, client, onChanged
   useEffect(() => {
     let cancelled = false;
     setError(false);
-    supabase.from('client_documents').select('id, kind, period_month, path, file_name, size').eq('client_id', clientId).order('created_at')
+    supabase.from('client_documents').select('id, kind, period_month, path, file_name, size, removed_at').eq('client_id', clientId).order('created_at')
       .then(async ({ data, error: err }) => {
         if (cancelled) return;
         if (err) { setError(true); return; }
@@ -62,14 +62,29 @@ export default function ClientDocuments({ advisorId, clientId, client, onChanged
   }
 
   if (error) return <ErrorState onRetry={() => setAttempt(n => n + 1)} />;
-  if (!rows) return <Skeleton height="220px" radius="18px" />;
+  if (!all) return <Skeleton height="220px" radius="18px" />;
 
+  const rows = all.filter(r => !r.removed_at);
+  const removed = all.filter(r => r.removed_at);
+  const removedList = removed.length > 0 && (
+    <div className={docs.removed}>
+      <h3 className={docs.removedTitle}>קבצים שהלקוח הסיר</h3>
+      <ul className={docs.removedList}>
+        {removed.map(file => (
+          <li key={file.id}>
+            <button type="button" className={docs.removedFile} onClick={() => openFile(file)}>{file.file_name}</button>
+            <span>{DOC_KINDS.find(k => k.key === file.kind).label} {docsMonthLabel(file.period_month)} · הוסר ב־{new Date(file.removed_at).toLocaleDateString('he-IL')}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
   const required = docsRequired(client) ? docsMonths(client.created_at) : [];
   const waiveButton = docsRequired({ ...client, docs_waived: false }) && (
     <button type="button" className={styles.btnGhost} onClick={() => setWaived(!client.docs_waived)}>{client.docs_waived ? 'ביטול הסימון שקיבלתי' : 'קיבלתי את המסמכים'}</button>
   );
 
-  if (!required.length && !rows.length) {
+  if (!required.length && !all.length) {
     return (
       <section className={styles.card}>
         <div className={styles.emptyState}><span>{client?.docs_waived ? 'סימנת שקיבלת את המסמכים מהלקוח.' : 'הלקוח הזה לא נדרש להעלות מסמכי פתיחה.'}</span>{waiveButton}</div>
@@ -127,6 +142,7 @@ export default function ClientDocuments({ advisorId, clientId, client, onChanged
           })}
         </div>
       ))}
+      {removedList}
     </section>
   );
 }

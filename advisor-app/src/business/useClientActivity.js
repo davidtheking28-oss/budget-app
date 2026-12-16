@@ -18,7 +18,7 @@ export function useClientActivity(advisorId) {
       const names = new Map((clients || []).filter(c => c.client_id).map(c => [c.client_id, c.name || c.client_email]));
       if (!names.size) return;
       const [documents, tasks] = await Promise.all([
-        supabase.from('client_documents').select('client_id,created_at').in('client_id', [...names.keys()]).gt('created_at', since),
+        supabase.from('client_documents').select('client_id,created_at').in('client_id', [...names.keys()]).is('removed_at', null).gt('created_at', since),
         supabase.from('advisor_tasks').select('client_id,title,done_at').eq('advisor_id', advisorId).eq('done_by', 'client').gt('done_at', since)
       ]);
       if (documents.error || tasks.error) return;

@@ -31,7 +31,7 @@ export function docsMonthLabel(month) {
 export async function loadDocumentRows(db, clientIds) {
   const rows = [];
   for (;;) {
-    const { data, error } = await db.from('client_documents').select('client_id, kind, period_month').in('client_id', clientIds).order('id').range(rows.length, rows.length + 999);
+    const { data, error } = await db.from('client_documents').select('client_id, kind, period_month').in('client_id', clientIds).is('removed_at', null).order('id').range(rows.length, rows.length + 999);
     if (error) return null;
     rows.push(...(data || []));
     if (!data || data.length < 1000) return rows;
