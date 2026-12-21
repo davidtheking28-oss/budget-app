@@ -3580,6 +3580,7 @@ function _canWriteLocalData(){
 }
 let _activeMode = localStorage.getItem('budget_active_mode') || 'personal';
 function _modeKey(k){ return _activeMode==='personal'?k:k+'_'+_activeMode; }
+let _bizCloud=null;
 
 let transactions  = _readStored(_modeKey('budget_tx'),[]);
 let goals         = _readStored(_modeKey('budget_goals'),[]);
@@ -5401,6 +5402,7 @@ async function _doCloudSave(){
       if(selErr)throw selErr;
       if(_cloudUser?.id!==account||_activeMode!==mode||_getDataUserId()!==uid||localStorage.getItem('budget_local_owner')!==account)return;
       const bundle=(isBiz?row?.business:row)||{};
+      if(_keepBiz(uid,row?.business)&&!isBiz)changed=true;
       const cloudMeta=isBiz?bundle.sync_meta:row?.sync_meta;
       const localBu={...(_syncMeta.bu||{})};
       if(cloudMeta)_syncMeta=_mergeMeta(_syncMeta,cloudMeta);
@@ -5456,6 +5458,7 @@ async function _doCloudSave(){
       }
       if(conflict){if(attempt===3)throw new Error('sync conflict');continue;}
       if(error)throw error;
+      if(isBiz)_keepBiz(uid,payload.business);
       if(_cloudUser?.id!==account||_activeMode!==mode||_getDataUserId()!==uid)return;
       _saveSettingsBase(isBiz?payload.business.settings:payload.settings);
       if(_localSaveVersion!==savingVersion)_cloudSaveQueued=true;
@@ -5495,6 +5498,7 @@ async function _loadFromCloud(silent){
       const localBu={...(_syncMeta.bu||{})};
       if(cloudMeta)_syncMeta=_mergeMeta(_syncMeta,cloudMeta);
       let changed=_applyMerged(_buildMerged(bundle,localBu,cloudMeta&&cloudMeta.bu),bundle.settings);
+      if(_keepBiz(uid,data.business)&&!isBiz)changed=true;
       // read-only mirror of the advisor's asset list — never part of _collections()/_buildMerged,
       // so a client save can never touch or wipe what the advisor entered (see commit 4d0c8a8)
       _advisorAssets=bundle.assets||[];
@@ -8571,7 +8575,7 @@ let _sumBy='type',_sumPeriod='month';
 function setSumPeriod(p){_sumPeriod=p;renderBudget();}
 function _sumAddCats(a,b){const o={};[...a,...b].forEach(c=>{o[c.label]=(o[c.label]||0)+c.value;});return Object.entries(o).map(([label,value])=>({label,value}));}
 function _sumAddSide(a,b){return {...a,inc:a.inc+b.inc,fixed:a.fixed+b.fixed,vari:a.vari+b.vari,sav:a.sav+b.sav,fixedCats:_sumAddCats(a.fixedCats,b.fixedCats),varCats:_sumAddCats(a.varCats,b.varCats)};}
-function _sumFiguresYear(y,upTo){
+function _sumFiguresYear(y,upTo,months){
   const first=transactions.reduce((a,t)=>t.date&&t.date<a?t.date:a,'9999');
   const from=first.startsWith(String(y))?+first.slice(5,7)-1:first<String(y)?0:upTo;
   const planStart=transactions.filter(t=>t.fx&&t.date).map(t=>t.date.slice(0,7)).sort()[0]||'0000-00';
@@ -8579,6 +8583,7 @@ function _sumFiguresYear(y,upTo){
   for(let m=from;m<=upTo;m++){
     const f=_sumFigures(y,m);
     if(y+"-"+String(m+1).padStart(2,"0")<planStart){f.planInc=0;f.planExp=0;f.plan={...f.plan,inc:0,fixed:0,vari:0,sav:0,fixedCats:[],varCats:[]};}
+    if(months)months[m]=f;
     acc=acc?{planInc:acc.planInc+f.planInc,planExp:acc.planExp+f.planExp,actInc:acc.actInc+f.actInc,actExp:acc.actExp+f.actExp,plan:_sumAddSide(acc.plan,f.plan),actual:_sumAddSide(acc.actual,f.actual)}:f;
   }
   return acc;
@@ -8589,16 +8594,85 @@ function _sumToggleHtml(opts,cur,fn){
   return '<div class="sum-toggle" role="group">'+opts.map(o=>'<button type="button" aria-pressed="'+(o[0]===cur)+'" onclick="'+fn+'(\''+o[0]+'\')">'+o[1]+'</button>').join('')+'</div>';
 }
 function _sumFlowOf(d){const flowNoSav=Math.round(d.inc)-Math.round(d.fixed+d.vari);return {flow:flowNoSav-Math.round(d.sav),flowNoSav};}
-function _sumDetailHtml(tab,f){
+function _keepBiz(uid,data){
+  const next=data||null;
+  if(_bizCloud&&_bizCloud.uid===uid&&JSON.stringify(_bizCloud.data)===JSON.stringify(next))return false;
+  const first=!_bizCloud;
+  _bizCloud={uid,data:next&&JSON.parse(JSON.stringify(next))};
+  return !first||!!next;
+}
+function _bizData(){
+  if(_activeMode!=='personal'||!userSettings.businessMode)return null;
+  if(_bizCloud?.data&&_bizCloud.uid===_getDataUserId()&&localStorage.getItem('budget_sync_pending_business')!=='1')return JSON.parse(JSON.stringify(_bizCloud.data));
+  const read=(key,empty)=>_readStored('budget_'+key+'_business',empty);
+  return {transactions:read('tx',[]),budgets:read('limits',{}),fixed_expenses:read('fixed',[]),loans:read('loans',[]),payments:read('payments',[]),subscriptions:read('subs',[]),insurances:read('insurances',[]),settings:read('settings',{})};
+}
+function _withBiz(data,fn){
+  const keep=[_activeMode,transactions,budgets,fixedExpenses,loans,payments,subscriptions,insurances,userSettings];
+  try{
+    _activeMode='business';
+    transactions=data.transactions||[];budgets=data.budgets||{};fixedExpenses=data.fixed_expenses||[];
+    loans=data.loans||[];payments=data.payments||[];subscriptions=data.subscriptions||[];insurances=data.insurances||[];
+    userSettings={...data.settings};
+    _rollPlan();
+    return fn();
+  }finally{
+    [_activeMode,transactions,budgets,fixedExpenses,loans,payments,subscriptions,insurances,userSettings]=keep;
+  }
+}
+function _sumJoinMonth(home,work,sources,incomes){
+  const SALARY='משכורת לחשבון הבית';
+  const none={inc:0,fixed:0,vari:0,sav:0,fixedCats:[],varCats:[]};
+  const sideOf=(f,k)=>f?f[k]:none;
+  const same=(a,b)=>a>0&&Math.abs(a-b)<=1;
+  const total=list=>list.reduce((s,x)=>s+(parseFloat(x.amount)||0),0);
+  const salaryOf=k=>[...sideOf(work,k).fixedCats,...sideOf(work,k).varCats].filter(c=>c.label===SALARY).reduce((s,c)=>s+c.value,0);
+  const pays=salaryOf('plan')>0||salaryOf('actual')>0;
+  const passed=k=>pays?salaryOf(k):Math.max(0,_sumFlowOf(sideOf(work,k)).flow);
+  const fromWork=sources.filter(s=>s.fromBusiness||/עסק/.test(s.name||'')||same(parseFloat(s.amount)||0,passed('plan')));
+  const names=new Set(['משכורת מהעסק',...fromWork.map(s=>s.name)]);
+  const received=total(incomes.filter(t=>names.has(t.desc)));
+  const recorded={plan:sources.length?total(fromWork):received,actual:received};
+  const join=k=>{
+    const own=sideOf(home,k),firm=sideOf(work,k),ownInc=Math.round(own.inc);
+    const known=same(ownInc,passed(k))?ownInc:Math.min(ownInc,Math.round(recorded[k]));
+    const transfer=known||passed(k);
+    const d={workInc:Math.round(firm.inc),workExp:Math.round(firm.fixed+firm.vari)-salaryOf(k),workSav:Math.round(firm.sav),transfer,otherInc:ownInc-known,homeExp:Math.round(own.fixed+own.vari),homeSav:Math.round(own.sav)};
+    d.left=d.workInc-d.workExp-d.workSav-transfer;
+    d.end=transfer+d.otherInc-d.homeExp-d.homeSav+d.left;
+    return d;
+  };
+  return {plan:join('plan'),actual:join('actual')};
+}
+function _sumJoined(yearly,upTo){
+  const data=_bizData();
+  if(!data)return null;
+  const collect=()=>{const months={};if(yearly)_sumFiguresYear(currentYear,upTo,months);else months[currentMonth]=_sumFigures();return months;};
+  const home=collect(),work=_withBiz(data,collect);
+  if(!Object.values(work).some(f=>['plan','actual'].some(k=>Math.round(f[k].inc)||Math.round(f[k].fixed+f[k].vari)||Math.round(f[k].sav))))return null;
+  const out={plan:{},actual:{}};
+  new Set([...Object.keys(home),...Object.keys(work)]).forEach(m=>{
+    const joined=_sumJoinMonth(home[m],work[m],_incomeSourcesFor(currentYear,+m),getMonthTx(currentYear,+m).filter(t=>t.type==='income'));
+    for(const k of ['plan','actual'])Object.entries(joined[k]).forEach(([name,v])=>{out[k][name]=(out[k][name]||0)+v;});
+  });
+  return out;
+}
+function _sumDetailHtml(tab,f,joined){
   const d=tab==='plan'?f.plan:f.actual;
-  const cols=tab==='compare'?[['תקציב',f.plan],['בפועל',f.actual]]:[['',d]];
+  const flow=joined||f;
+  const cols=tab==='compare'?[['תקציב',flow.plan],['בפועל',flow.actual]]:[['',tab==='plan'?flow.plan:flow.actual]];
   const money=v=>'<bdi dir="ltr">'+(Math.round(v)<0?'-':'')+fmt(v)+'</bdi>';
   const row=(label,val,cls)=>'<tr'+(cls?' class="'+cls+'"':'')+'><th scope="row">'+label+'</th>'+cols.map(([,c])=>{const v=val(c);return '<td'+(cls?' class="'+(Math.round(v)<0?'neg':'pos')+'"':'')+'>'+money(v)+'</td>';}).join('')+'</tr>';
+  const extra=(label,val)=>cols.some(([,c])=>Math.round(val(c))!==0)?row(label,val):'';
   const flowRows='<table class="sum-flow">'+(tab==='compare'?'<thead><tr><td></td>'+cols.map(([n])=>'<th scope="col">'+n+'</th>').join('')+'</tr></thead>':'')+'<tbody>'
-    +row('הכנסות',c=>c.inc)+row('הוצאות',c=>-(c.fixed+c.vari))
-    +row('מה נכנס לחשבון בלי חיסכון',c=>_sumFlowOf(c).flowNoSav,'sub')
-    +row('חיסכון והשקעות',c=>-c.sav)
-    +row('מה נכנס לחשבון',c=>_sumFlowOf(c).flow,'total')+'</tbody></table>';
+    +(joined?row('הכנסות העסק',c=>c.workInc)+row('הוצאות העסק',c=>-c.workExp)+extra('חיסכון והשקעות בעסק',c=>-c.workSav)
+      +row('עובר מהעסק לבית',c=>c.transfer,'sub')
+      +extra('הכנסות נוספות בבית',c=>c.otherInc)+row('הוצאות הבית',c=>-c.homeExp)+extra('חיסכון והשקעות בבית',c=>-c.homeSav)+extra('נשאר בעסק',c=>c.left)
+      +row('נשאר בסוף',c=>c.end,'total')
+    :row('הכנסות',c=>c.inc)+row('הוצאות',c=>-(c.fixed+c.vari))
+      +row('מה נכנס לחשבון בלי חיסכון',c=>_sumFlowOf(c).flowNoSav,'sub')
+      +row('חיסכון והשקעות',c=>-c.sav)
+      +row('מה נכנס לחשבון',c=>_sumFlowOf(c).flow,'total'))+'</tbody></table>';
   const b=tab==='compare'?f.actual:d;
   const bFlow=_sumFlowOf(b).flow;
   const free=Math.max(0,bFlow);
@@ -8642,7 +8716,8 @@ function renderBudget(){
   tabsEl.innerHTML='<div class="sum-period">'+_sumToggleHtml([['month','חודשי'],['year','שנתי']],_sumPeriod,'setSumPeriod')+'</div><div class="task-tabs sum-tabs" role="group" aria-label="תצוגת סיכום">'+Object.keys(names).map(k=>
     '<button type="button" class="task-tab" aria-pressed="'+(k===tab)+'" onclick="setSumTab(\''+k+'\')">'+names[k]+'</button>').join('')+'</div>';
   const now=new Date();
-  const f=yearly?_sumFiguresYear(currentYear,currentYear===now.getFullYear()?now.getMonth():11):_sumFigures();
+  const upTo=currentYear===now.getFullYear()?now.getMonth():11;
+  const f=yearly?_sumFiguresYear(currentYear,upTo):_sumFigures();
   let title=names[tab]+(yearly?' · '+currentYear:''),sub,fig,figCls,groups;
   const noPlan=tab==='compare'&&f.planExp<=0;
   if(tab==='compare'){
@@ -8660,7 +8735,7 @@ function renderBudget(){
   const empty=maxVal<=0?'<div class="budget-tx-empty">'+(yearly?'אין עדיין נתונים לשנה זו':'אין עדיין נתונים לחודש זה')+'</div>':'';
   cardEl.innerHTML='<div class="sum-card"><div class="sum-title">'+title+'</div>'
     +'<div class="sum-fig-row"><span class="sum-sub">'+sub+'</span><span class="sum-fig '+figCls+'"><bdi dir="ltr">'+fig+'</bdi></span></div>'
-    +_sumChartHtml(groups,_sumNiceMax(maxVal))+empty+(noPlan&&!yearly?'<button type="button" class="btn btn-outline btn-full" onclick="openVariableBudgets()">הגדר תקציב +</button>':'')+'</div>'+_sumDetailHtml(tab,f);
+    +_sumChartHtml(groups,_sumNiceMax(maxVal))+empty+(noPlan&&!yearly?'<button type="button" class="btn btn-outline btn-full" onclick="openVariableBudgets()">הגדר תקציב +</button>':'')+'</div>'+_sumDetailHtml(tab,f,_sumJoined(yearly,upTo));
 }
 function openVariableBudgets(){
   showPage('transactions',document.getElementById('nav-transactions'));

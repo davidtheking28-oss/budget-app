@@ -14,7 +14,7 @@ function storage(values={}) {
   });
 }
 function functions(names,extra={}) {
-  const ctx=vm.createContext({localStorage:storage(),Date,JSON,Map,Set,...extra});
+  const ctx=vm.createContext({localStorage:storage(),Date,JSON,Map,Set,_keepBiz:()=>false,...extra});
   for(const name of names){
     const match=html.match(new RegExp('(?:async )?function '+name+'\\([^]*?\\n\\}'));
     assert.ok(match,'missing '+name);
@@ -917,6 +917,38 @@ test('yearly summary adds the months up to the cutoff and merges categories',()=
   assert.equal(y.actInc,30000);assert.equal(y.actExp,12600);
   assert.equal(y.actual.fixedCats.find(c=>c.label==='דיור').value,9000);
   assert.equal(y.plan.varCats.length,1);
+});
+const joinSide=(inc,fixed,sav=0,fixedCats=[])=>({inc,fixed,vari:0,sav,fixedCats,varCats:[]});
+test('the flow table passes what is left in the business home and counts it once',()=>{
+  const ctx=functions(['_sumJoinMonth','_sumFlowOf']);
+  const work={plan:joinSide(11000,1155,600),actual:joinSide(9860,655,600)};
+  const j=ctx._sumJoinMonth({plan:joinSide(9245,3205),actual:joinSide(0,2691)},work,[{name:'הכנסה',amount:9245}],[]);
+  assert.deepEqual({...j.plan},{workInc:11000,workExp:1155,workSav:600,transfer:9245,otherInc:0,homeExp:3205,homeSav:0,left:0,end:6040});
+  assert.equal(j.actual.transfer,8605);assert.equal(j.actual.end,5914);
+});
+test('the flow table keeps other home income, a fixed salary and a business loss balanced',()=>{
+  const ctx=functions(['_sumJoinMonth','_sumFlowOf']);
+  const salary=joinSide(30000,8000,0,[{label:'משכורת לחשבון הבית',value:8000}]);
+  const paid=ctx._sumJoinMonth({plan:joinSide(13000,4000),actual:joinSide(13000,4000)},{plan:salary,actual:salary},[{name:'משכורת מהעסק',amount:8000,fromBusiness:true},{name:'שכר',amount:5000}],[{desc:'משכורת מהעסק',amount:8000},{desc:'שכר',amount:5000}]);
+  for(const side of [paid.plan,paid.actual])assert.deepEqual([side.workExp,side.transfer,side.otherInc,side.left,side.end],[0,8000,5000,22000,31000]);
+  const loss=joinSide(1000,3000);
+  const lost=ctx._sumJoinMonth({plan:joinSide(5000,3205),actual:joinSide(5000,3205)},{plan:loss,actual:loss},[{name:'שכר',amount:5000}],[{desc:'שכר',amount:5000}]);
+  assert.deepEqual([lost.plan.transfer,lost.plan.otherInc,lost.plan.left,lost.plan.end],[0,5000,-2000,-205]);
+});
+test('reading the business budget restores the personal data even after an error',()=>{
+  const ctx=functions(['_withBiz'],{_rollPlan:()=>false});
+  vm.runInContext("var _activeMode='personal',transactions=['p'],budgets={p:1},fixedExpenses=['p'],loans=['p'],payments=['p'],subscriptions=['p'],insurances=['p'],userSettings={name:'p'}",ctx);
+  const seen=ctx._withBiz({transactions:['b'],settings:{name:'b'}},()=>[ctx._activeMode,ctx.transactions[0],ctx.userSettings.name]);
+  assert.deepEqual([...seen],['business','b','b']);
+  assert.throws(()=>ctx._withBiz({},()=>{throw new Error('x');}));
+  assert.deepEqual([ctx._activeMode,ctx.transactions[0],ctx.budgets.p,ctx.fixedExpenses[0],ctx.loans[0],ctx.payments[0],ctx.subscriptions[0],ctx.insurances[0],ctx.userSettings.name],['personal','p',1,'p','p','p','p','p','p']);
+});
+test('the kept business copy asks for a redraw only when it changed',()=>{
+  const ctx=functions(['_keepBiz'],{_bizCloud:null});
+  assert.equal(ctx._keepBiz('u',undefined),false);
+  assert.equal(ctx._keepBiz('u',{a:1}),true);
+  assert.equal(ctx._keepBiz('u',{a:1}),false);
+  assert.equal(ctx._keepBiz('v',{a:1}),true);
 });
 test('summary chart scale rounds the largest value up to a clean axis maximum',()=>{
   const ctx=functions(['_sumNiceMax'],{Math});
