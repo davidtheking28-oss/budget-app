@@ -3580,7 +3580,7 @@ function _canWriteLocalData(){
 }
 let _activeMode = localStorage.getItem('budget_active_mode') || 'personal';
 function _modeKey(k){ return _activeMode==='personal'?k:k+'_'+_activeMode; }
-let _bizCloud=null;
+let _sideCloud={};
 
 let transactions  = _readStored(_modeKey('budget_tx'),[]);
 let goals         = _readStored(_modeKey('budget_goals'),[]);
@@ -4951,8 +4951,8 @@ function _expIncomeSectionHtml(){
     (rows||'<div class="budget-tx-empty">אין מקורות הכנסה מוגדרים</div>')
     +(past?'':'<button type="button" class="exp-add-row" onclick="addIncomeSource()"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>הוסף מקור הכנסה</button>'));
 }
-function _incomeFields(src){return [{label:'שם המקור',value:src.name||'',placeholder:'משכורת'},{label:'סכום מתוכנן לחודש (₪)',type:'number',value:src.amount||''},{label:'יום קבלה בחודש',type:'number',value:src.day||''}];}
-function _incomeFromPrompt(v){return {name:v[0].trim(),amount:v[1],day:v[2]};}
+function _incomeFields(src){return [{label:'שם המקור',value:src.name||'',placeholder:'משכורת'},{label:'סכום מתוכנן לחודש (₪)',type:'number',value:src.amount||''},{label:'יום קבלה בחודש',type:'number',value:src.day||''},...(userSettings.businessMode&&_activeMode==='personal'?[{label:'הכסף מגיע מהעסק?',type:'select',value:src.ofBusiness?'yes':'',options:[['','לא'],['yes','כן']]}]:[])];}
+function _incomeFromPrompt(v,src){const of=v.length>3?v[3]==='yes':!!src?.ofBusiness;return {name:v[0].trim(),amount:v[1],day:v[2],...(of?{ofBusiness:true}:{})};}
 function _incomeDailyError(list,src,skip){
   const nm=(src.name||'').trim().toLowerCase();
   if(nm&&list.some((s,i)=>i!==skip&&(s.name||'').trim().toLowerCase()===nm))return 'כבר יש מקור הכנסה בשם הזה';
@@ -4980,7 +4980,7 @@ async function _addIncomeEntry(i){
   saveData();refreshAll();
   showToast('✓ נוסף '+fmt(amount));
 }
-function _cloneSources(a){return (a||[]).map(s=>({name:s.name||'',amount:s.amount||'',day:s.day||'',...(s.fromBusiness?{fromBusiness:true}:{})}));}
+function _cloneSources(a){return (a||[]).map(s=>({name:s.name||'',amount:s.amount||'',day:s.day||'',...(s.fromBusiness?{fromBusiness:true}:{}),...(s.ofBusiness?{ofBusiness:true}:{})}));}
 function _isBusinessSalary(s){
   return !!s&&(s.fromBusiness===true||s.name==='משכורת מהעסק');
 }
@@ -5004,7 +5004,7 @@ async function _expEditIncome(i){
   const v=await promptSheet({title:'עריכת תקציב הכנסה',fields:_incomeFields(src)});
   if(v===null)return;
   const oldName=(src.name||'').trim().toLowerCase();
-  const next=_incomeFromPrompt(v),bad=_incomeDailyError(list,next,i);
+  const next=_incomeFromPrompt(v,src),bad=_incomeDailyError(list,next,i);
   if(bad){showToast(bad);return;}
   list[i]=next;
   const amt=parseFloat(next.amount);
@@ -5402,7 +5402,7 @@ async function _doCloudSave(){
       if(selErr)throw selErr;
       if(_cloudUser?.id!==account||_activeMode!==mode||_getDataUserId()!==uid||localStorage.getItem('budget_local_owner')!==account)return;
       const bundle=(isBiz?row?.business:row)||{};
-      if(_keepBiz(uid,row?.business)&&!isBiz)changed=true;
+      if(_keepSides(uid,row))changed=true;
       const cloudMeta=isBiz?bundle.sync_meta:row?.sync_meta;
       const localBu={...(_syncMeta.bu||{})};
       if(cloudMeta)_syncMeta=_mergeMeta(_syncMeta,cloudMeta);
@@ -5458,7 +5458,7 @@ async function _doCloudSave(){
       }
       if(conflict){if(attempt===3)throw new Error('sync conflict');continue;}
       if(error)throw error;
-      if(isBiz)_keepBiz(uid,payload.business);
+      if(isBiz)_keepSide('business',uid,payload.business);
       if(_cloudUser?.id!==account||_activeMode!==mode||_getDataUserId()!==uid)return;
       _saveSettingsBase(isBiz?payload.business.settings:payload.settings);
       if(_localSaveVersion!==savingVersion)_cloudSaveQueued=true;
@@ -5498,7 +5498,7 @@ async function _loadFromCloud(silent){
       const localBu={...(_syncMeta.bu||{})};
       if(cloudMeta)_syncMeta=_mergeMeta(_syncMeta,cloudMeta);
       let changed=_applyMerged(_buildMerged(bundle,localBu,cloudMeta&&cloudMeta.bu),bundle.settings);
-      if(_keepBiz(uid,data.business)&&!isBiz)changed=true;
+      if(_keepSides(uid,data))changed=true;
       // read-only mirror of the advisor's asset list — never part of _collections()/_buildMerged,
       // so a client save can never touch or wipe what the advisor entered (see commit 4d0c8a8)
       _advisorAssets=bundle.assets||[];
@@ -8594,23 +8594,29 @@ function _sumToggleHtml(opts,cur,fn){
   return '<div class="sum-toggle" role="group">'+opts.map(o=>'<button type="button" aria-pressed="'+(o[0]===cur)+'" onclick="'+fn+'(\''+o[0]+'\')">'+o[1]+'</button>').join('')+'</div>';
 }
 function _sumFlowOf(d){const flowNoSav=Math.round(d.inc)-Math.round(d.fixed+d.vari);return {flow:flowNoSav-Math.round(d.sav),flowNoSav};}
-function _keepBiz(uid,data){
-  const next=data||null;
-  if(_bizCloud&&_bizCloud.uid===uid&&JSON.stringify(_bizCloud.data)===JSON.stringify(next))return false;
-  const first=!_bizCloud;
-  _bizCloud={uid,data:next&&JSON.parse(JSON.stringify(next))};
-  return !first||!!next;
+function _keepSide(side,uid,data){
+  const next=data||null,had=_sideCloud[side];
+  if(had&&had.uid===uid&&JSON.stringify(had.data)===JSON.stringify(next))return false;
+  _sideCloud[side]={uid,data:next&&JSON.parse(JSON.stringify(next))};
+  return !!had||!!next;
 }
-function _bizData(){
-  if(_activeMode!=='personal'||!userSettings.businessMode)return null;
-  if(_bizCloud?.data&&_bizCloud.uid===_getDataUserId()&&localStorage.getItem('budget_sync_pending_business')!=='1')return JSON.parse(JSON.stringify(_bizCloud.data));
-  const read=(key,empty)=>_readStored('budget_'+key+'_business',empty);
+function _keepSides(uid,row){
+  const home=row&&Object.fromEntries(['transactions','budgets','fixed_expenses','loans','payments','subscriptions','insurances','settings'].map(k=>[k,row[k]]));
+  const business=_keepSide('business',uid,row?.business),personal=_keepSide('personal',uid,home);
+  return _activeMode==='personal'?business:personal;
+}
+function _otherSide(){
+  const inHome=_activeMode==='personal';
+  if(inHome&&!userSettings.businessMode)return null;
+  const cloud=_sideCloud[inHome?'business':'personal'],suffix=inHome?'_business':'';
+  if(cloud?.data&&cloud.uid===_getDataUserId()&&localStorage.getItem('budget_sync_pending'+suffix)!=='1')return JSON.parse(JSON.stringify(cloud.data));
+  const read=(key,empty)=>_readStored('budget_'+key+suffix,empty);
   return {transactions:read('tx',[]),budgets:read('limits',{}),fixed_expenses:read('fixed',[]),loans:read('loans',[]),payments:read('payments',[]),subscriptions:read('subs',[]),insurances:read('insurances',[]),settings:read('settings',{})};
 }
-function _withBiz(data,fn){
+function _withSide(mode,data,fn){
   const keep=[_activeMode,transactions,budgets,fixedExpenses,loans,payments,subscriptions,insurances,userSettings];
   try{
-    _activeMode='business';
+    _activeMode=mode;
     transactions=data.transactions||[];budgets=data.budgets||{};fixedExpenses=data.fixed_expenses||[];
     loans=data.loans||[];payments=data.payments||[];subscriptions=data.subscriptions||[];insurances=data.insurances||[];
     userSettings={...data.settings};
@@ -8629,7 +8635,8 @@ function _sumJoinMonth(home,work,sources,incomes){
   const salaryOf=k=>[...sideOf(work,k).fixedCats,...sideOf(work,k).varCats].filter(c=>c.label===SALARY).reduce((s,c)=>s+c.value,0);
   const pays=salaryOf('plan')>0||salaryOf('actual')>0;
   const passed=k=>pays?salaryOf(k):Math.max(0,_sumFlowOf(sideOf(work,k)).flow);
-  const fromWork=sources.filter(s=>s.fromBusiness||/עסק/.test(s.name||'')||same(parseFloat(s.amount)||0,passed('plan')));
+  const marked=sources.some(s=>s.ofBusiness);
+  const fromWork=sources.filter(s=>s.fromBusiness||(marked?s.ofBusiness:/עסק/.test(s.name||'')||same(parseFloat(s.amount)||0,passed('plan'))));
   const names=new Set(['משכורת מהעסק',...fromWork.map(s=>s.name)]);
   const received=total(incomes.filter(t=>names.has(t.desc)));
   const recorded={plan:sources.length?total(fromWork):received,actual:received};
@@ -8645,14 +8652,18 @@ function _sumJoinMonth(home,work,sources,incomes){
   return {plan:join('plan'),actual:join('actual')};
 }
 function _sumJoined(yearly,upTo){
-  const data=_bizData();
+  const data=_otherSide();
   if(!data)return null;
+  const inBiz=_activeMode==='business';
   const collect=()=>{const months={};if(yearly)_sumFiguresYear(currentYear,upTo,months);else months[currentMonth]=_sumFigures();return months;};
-  const home=collect(),work=_withBiz(data,collect);
+  const own=collect(),other=_withSide(inBiz?'personal':'business',data,collect);
+  const home=inBiz?other:own,work=inBiz?own:other;
   if(!Object.values(work).some(f=>['plan','actual'].some(k=>Math.round(f[k].inc)||Math.round(f[k].fixed+f[k].vari)||Math.round(f[k].sav))))return null;
   const out={plan:{},actual:{}};
-  new Set([...Object.keys(home),...Object.keys(work)]).forEach(m=>{
-    const joined=_sumJoinMonth(home[m],work[m],_incomeSourcesFor(currentYear,+m),getMonthTx(currentYear,+m).filter(t=>t.type==='income'));
+  const months=[...new Set([...Object.keys(home),...Object.keys(work)])];
+  const readHome=()=>months.map(m=>[m,_incomeSourcesFor(currentYear,+m),getMonthTx(currentYear,+m).filter(t=>t.type==='income')]);
+  (inBiz?_withSide('personal',data,readHome):readHome()).forEach(([m,sources,incomes])=>{
+    const joined=_sumJoinMonth(home[m],work[m],sources,incomes);
     for(const k of ['plan','actual'])Object.entries(joined[k]).forEach(([name,v])=>{out[k][name]=(out[k][name]||0)+v;});
   });
   return out;

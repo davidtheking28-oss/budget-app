@@ -69,7 +69,8 @@ export function combinedFigures(personal, business, year, month, today = new Dat
   const paysSalary = salaryOf('plan') > 0 || salaryOf('actual') > 0;
   const passed = side => (paysSalary ? salaryOf(side) : Math.max(0, column(work[side]).balance));
   const sources = incomeSourcesFor(personal?.settings, year, month).map(s => ({ ...s, amount: parseFloat(s.amount) || 0 }));
-  const fromWork = sources.filter(s => s.fromBusiness || /עסק/.test(s.name || '') || sameAmount(s.amount, passed('plan')));
+  const marked = sources.some(s => s.ofBusiness);
+  const fromWork = sources.filter(s => s.fromBusiness || (marked ? s.ofBusiness : /עסק/.test(s.name || '') || sameAmount(s.amount, passed('plan'))));
   const names = new Set([SALARY_INCOME, ...fromWork.map(s => s.name)]);
   const received = sum(getMonthTx(personal?.transactions, year, month).filter(t => t.type === 'income' && names.has(t.desc)).map(t => t.amount));
   const recorded = { plan: sources.length ? sum(fromWork.map(s => s.amount)) : received, actual: received };

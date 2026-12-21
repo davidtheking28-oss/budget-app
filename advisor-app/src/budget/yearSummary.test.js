@@ -29,6 +29,12 @@ describe('yearSummary', () => {
 });
 
 describe('combinedFigures', () => {
+  it('counts an income marked as coming from the business once, whatever its name and amount', () => {
+    const home = { settings: { incomeSources: [{ name: 'משיכה', amount: 7000, ofBusiness: true }, { name: 'שכר', amount: 5000 }] }, transactions: [] };
+    const firm = { settings: { incomeSources: [{ name: 'לקוחות', amount: 11000 }] }, transactions: [] };
+    const { plan } = combinedFigures(home, firm, 2026, 11, new Date(2026, 11, 15));
+    expect([plan.transfer, plan.personal.income]).toEqual([7000, 12000]);
+  });
   const personal = { settings: { incomeSources: [{ name: 'משכורת מהעסק', amount: 8000, fromBusiness: true }, { name: 'שכר', amount: 5000 }] }, transactions: [] };
   const business = { settings: { incomeSources: [{ name: 'לקוחות', amount: 30000 }] }, fixed_expenses: [{ id: 'משכורת לחשבון הבית', amount: 8000 }], transactions: [] };
 
