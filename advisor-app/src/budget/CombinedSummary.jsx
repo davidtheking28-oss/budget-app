@@ -31,6 +31,7 @@ function Table({ clientUserId, advisorId, personal, year, month }) {
             ))}
           </tbody>
         </table>
+        {figures.unmarked && <p className={styles.note}>אם הכנסה בבית מגיעה מהעסק, סמן אותה בתקציב הפרטי כדי שלא תיספר פעמיים.</p>}
       </div>
     </section>
   );

@@ -3580,7 +3580,7 @@ function _canWriteLocalData(){
 }
 let _activeMode = localStorage.getItem('budget_active_mode') || 'personal';
 function _modeKey(k){ return _activeMode==='personal'?k:k+'_'+_activeMode; }
-let _sideCloud={};
+let _sideCloud={},_modeSwitching=false;
 
 let transactions  = _readStored(_modeKey('budget_tx'),[]);
 let goals         = _readStored(_modeKey('budget_goals'),[]);
@@ -5458,7 +5458,7 @@ async function _doCloudSave(){
       }
       if(conflict){if(attempt===3)throw new Error('sync conflict');continue;}
       if(error)throw error;
-      if(isBiz)_keepSide('business',uid,payload.business);
+      _keepSides(uid,{...row,...payload});
       if(_cloudUser?.id!==account||_activeMode!==mode||_getDataUserId()!==uid)return;
       _saveSettingsBase(isBiz?payload.business.settings:payload.settings);
       if(_localSaveVersion!==savingVersion)_cloudSaveQueued=true;
@@ -8601,7 +8601,7 @@ function _keepSide(side,uid,data){
   return !!had||!!next;
 }
 function _keepSides(uid,row){
-  const home=row&&Object.fromEntries(['transactions','budgets','fixed_expenses','loans','payments','subscriptions','insurances','settings'].map(k=>[k,row[k]]));
+  const home=row&&Object.fromEntries(['transactions','budgets','fixed_expenses','loans','payments','subscriptions','insurances','settings','sync_meta'].map(k=>[k,row[k]]));
   const business=_keepSide('business',uid,row?.business),personal=_keepSide('personal',uid,home);
   return _activeMode==='personal'?business:personal;
 }
@@ -8611,19 +8611,22 @@ function _otherSide(){
   const cloud=_sideCloud[inHome?'business':'personal'],suffix=inHome?'_business':'';
   if(cloud?.data&&cloud.uid===_getDataUserId()&&localStorage.getItem('budget_sync_pending'+suffix)!=='1')return JSON.parse(JSON.stringify(cloud.data));
   const read=(key,empty)=>_readStored('budget_'+key+suffix,empty);
-  return {transactions:read('tx',[]),budgets:read('limits',{}),fixed_expenses:read('fixed',[]),loans:read('loans',[]),payments:read('payments',[]),subscriptions:read('subs',[]),insurances:read('insurances',[]),settings:read('settings',{})};
+  return {transactions:read('tx',[]),budgets:read('limits',{}),fixed_expenses:read('fixed',[]),loans:read('loans',[]),payments:read('payments',[]),subscriptions:read('subs',[]),insurances:read('insurances',[]),settings:read('settings',{}),sync_meta:read('sync_meta',null)};
 }
 function _withSide(mode,data,fn){
-  const keep=[_activeMode,transactions,budgets,fixedExpenses,loans,payments,subscriptions,insurances,userSettings];
+  const keep=[_activeMode,transactions,budgets,fixedExpenses,loans,payments,subscriptions,insurances,userSettings,_syncMeta];
   try{
     _activeMode=mode;
     transactions=data.transactions||[];budgets=data.budgets||{};fixedExpenses=data.fixed_expenses||[];
     loans=data.loans||[];payments=data.payments||[];subscriptions=data.subscriptions||[];insurances=data.insurances||[];
     userSettings={...data.settings};
+    _syncMeta=data.sync_meta?.del?.tx?data.sync_meta:_emptyMeta();
+    data.transactions=transactions;
     _rollPlan();
+    _fxApply();
     return fn();
   }finally{
-    [_activeMode,transactions,budgets,fixedExpenses,loans,payments,subscriptions,insurances,userSettings]=keep;
+    [_activeMode,transactions,budgets,fixedExpenses,loans,payments,subscriptions,insurances,userSettings,_syncMeta]=keep;
   }
 }
 function _sumJoinMonth(home,work,sources,incomes){
@@ -8643,13 +8646,14 @@ function _sumJoinMonth(home,work,sources,incomes){
   const join=k=>{
     const own=sideOf(home,k),firm=sideOf(work,k),ownInc=Math.round(own.inc);
     const known=same(ownInc,passed(k))?ownInc:Math.min(ownInc,Math.round(recorded[k]));
-    const transfer=known||passed(k);
+    const transfer=known||(k==='actual'&&!pays&&marked?0:passed(k));
     const d={workInc:Math.round(firm.inc),workExp:Math.round(firm.fixed+firm.vari)-salaryOf(k),workSav:Math.round(firm.sav),transfer,otherInc:ownInc-known,homeExp:Math.round(own.fixed+own.vari),homeSav:Math.round(own.sav)};
     d.left=d.workInc-d.workExp-d.workSav-transfer;
     d.end=transfer+d.otherInc-d.homeExp-d.homeSav+d.left;
     return d;
   };
-  return {plan:join('plan'),actual:join('actual')};
+  const plan=join('plan');
+  return {plan,actual:join('actual'),unmarked:!fromWork.length&&plan.otherInc>0&&plan.transfer>0};
 }
 function _sumJoined(yearly,upTo){
   const data=_otherSide();
@@ -8661,9 +8665,14 @@ function _sumJoined(yearly,upTo){
   if(!Object.values(work).some(f=>['plan','actual'].some(k=>Math.round(f[k].inc)||Math.round(f[k].fixed+f[k].vari)||Math.round(f[k].sav))))return null;
   const out={plan:{},actual:{}};
   const months=[...new Set([...Object.keys(home),...Object.keys(work)])];
-  const readHome=()=>months.map(m=>[m,_incomeSourcesFor(currentYear,+m),getMonthTx(currentYear,+m).filter(t=>t.type==='income')]);
+  const readHome=()=>{
+    const now=new Date(),current=mk(now.getFullYear(),now.getMonth());
+    const tagged=new Set(_incomeSourcesFor(now.getFullYear(),now.getMonth()).filter(s=>s.ofBusiness).map(s=>s.name));
+    return months.map(m=>[m,_incomeSourcesFor(currentYear,+m).map(s=>mk(currentYear,+m)<current&&tagged.has(s.name)?{...s,ofBusiness:true}:s),getMonthTx(currentYear,+m).filter(t=>t.type==='income')]);
+  };
   (inBiz?_withSide('personal',data,readHome):readHome()).forEach(([m,sources,incomes])=>{
     const joined=_sumJoinMonth(home[m],work[m],sources,incomes);
+    if(joined.unmarked)out.unmarked=true;
     for(const k of ['plan','actual'])Object.entries(joined[k]).forEach(([name,v])=>{out[k][name]=(out[k][name]||0)+v;});
   });
   return out;
@@ -8702,7 +8711,8 @@ function _sumDetailHtml(tab,f,joined){
   const breakdown=items.length?'<div class="sum-box"><div class="sum-box-head"><span class="sum-box-title">לאן הולך הכסף'+(tab==='compare'?' · בפועל':'')+'</span>'+_sumToggleHtml([['type','לפי סוג'],['category','לפי קטגוריה']],_sumBy,'setSumBy')+'</div>'
     +'<div class="sum-stack" aria-hidden="true">'+items.map(x=>'<span style="width:'+(x.value/total*100)+'%;background:'+x.color+'" title="'+esc(x.label)+'"></span>').join('')+'</div>'
     +'<div class="sum-legend-list">'+items.map(x=>'<div class="sum-lrow"><i class="sum-ldot" style="background:'+x.color+'"></i><span class="sum-llabel">'+esc(x.label)+'</span><bdi dir="ltr" class="sum-lval">'+fmt(x.value)+'</bdi><span class="sum-pct">'+Math.round(x.value/total*100)+'%</span></div>').join('')+'</div></div>':'';
-  return '<div class="sum-box"><div class="sum-box-head"><span class="sum-box-title">תזרים</span>'+'</div>'+flowRows+'</div>'+breakdown;
+  const note=joined?.unmarked?'<p style="margin:8px 0 0;font-size:13px;color:var(--text2)">יש הכנסה בבית שמגיעה מהעסק? סמן אותה בתזרים, בעריכת ההכנסה, כדי שלא תיספר פעמיים.</p>':'';
+  return '<div class="sum-box"><div class="sum-box-head"><span class="sum-box-title">תזרים</span>'+'</div>'+flowRows+note+'</div>'+breakdown;
 }
 function _sumNiceMax(v){
   if(v<=0)return 100;
@@ -10720,11 +10730,14 @@ function _proceedToApp(){
   updateModeSwitcher();
 }
 function switchMode(mode){
+  if(_modeSwitching)return;
   _planCloudReady=false;
   if(mode===_activeMode)return;
   _flushLocalSave();
   clearTimeout(_cloudSaveTimer);
-  if(_syncPending&&_cloudUser&&_sb&&navigator.onLine)_doCloudSave();
+  const apply=()=>{
+  _flushLocalSave();
+  clearTimeout(_cloudSaveTimer);
   _cloudSaveQueued=false;
   _activeMode=mode;
   localStorage.setItem('budget_active_mode',mode);
@@ -10754,6 +10767,13 @@ function switchMode(mode){
   if(_syncPending)scheduleCloudSave();
   _renderSyncStatus();
   showToast(mode==='business'?'💼 מצב עסקי פעיל':'🏠 מצב פרטי פעיל');
+  };
+  const push=(_syncPending||_cloudSaveInFlight)&&_cloudUser&&_sb&&navigator.onLine
+    ?(_cloudSaveInFlight?(async()=>{while(_cloudSaveInFlight)await new Promise(r=>setTimeout(r,100));await _doCloudSave();})():_doCloudSave())
+    :null;
+  if(!push?.then)return apply();
+  _modeSwitching=true;
+  Promise.race([push,new Promise(r=>setTimeout(r,4000))]).finally(()=>{_modeSwitching=false;apply();});
 }
 function toggleBusinessMode(on){
   userSettings.businessMode=!!on;

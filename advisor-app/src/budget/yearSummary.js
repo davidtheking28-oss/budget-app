@@ -68,17 +68,21 @@ export function combinedFigures(personal, business, year, month, today = new Dat
   const salaryOf = side => work[side].categories[SALARY_EXPENSE] || 0;
   const paysSalary = salaryOf('plan') > 0 || salaryOf('actual') > 0;
   const passed = side => (paysSalary ? salaryOf(side) : Math.max(0, column(work[side]).balance));
-  const sources = incomeSourcesFor(personal?.settings, year, month).map(s => ({ ...s, amount: parseFloat(s.amount) || 0 }));
+  const current = monthKeyOf(today.getFullYear(), today.getMonth());
+  const tagged = new Set(incomeSourcesFor(personal?.settings, today.getFullYear(), today.getMonth()).filter(s => s.ofBusiness).map(s => s.name));
+  const past = monthKeyOf(year, month) < current;
+  const sources = incomeSourcesFor(personal?.settings, year, month)
+    .map(s => ({ ...s, amount: parseFloat(s.amount) || 0, ofBusiness: s.ofBusiness || (past && tagged.has(s.name)) }));
   const marked = sources.some(s => s.ofBusiness);
   const fromWork = sources.filter(s => s.fromBusiness || (marked ? s.ofBusiness : /עסק/.test(s.name || '') || sameAmount(s.amount, passed('plan'))));
   const names = new Set([SALARY_INCOME, ...fromWork.map(s => s.name)]);
   const received = sum(getMonthTx(personal?.transactions, year, month).filter(t => t.type === 'income' && names.has(t.desc)).map(t => t.amount));
   const recorded = { plan: sources.length ? sum(fromWork.map(s => s.amount)) : received, actual: received };
-  return Object.fromEntries(['plan', 'actual'].map(side => {
+  const figures = Object.fromEntries(['plan', 'actual'].map(side => {
     const own = column(home[side]);
     const firm = column(work[side]);
     const known = sameAmount(own.income, passed(side)) ? own.income : recorded[side];
-    const transfer = known || passed(side);
+    const transfer = known || (side === 'actual' && !paysSalary && marked ? 0 : passed(side));
     const otherIncome = own.income - known;
     const income = otherIncome + transfer;
     const both = { income: otherIncome + firm.income, expenses: own.expenses + firm.expenses - salaryOf(side), savings: own.savings + firm.savings };
@@ -89,6 +93,8 @@ export function combinedFigures(personal, business, year, month, today = new Dat
       transfer
     }];
   }));
+  const { plan } = figures;
+  return { ...figures, unmarked: !fromWork.length && plan.personal.income - plan.transfer > 0 && plan.transfer > 0 };
 }
 
 export function combinedRows(figures) {

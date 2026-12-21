@@ -14,7 +14,7 @@ function storage(values={}) {
   });
 }
 function functions(names,extra={}) {
-  const ctx=vm.createContext({localStorage:storage(),Date,JSON,Map,Set,_keepSides:()=>false,_keepSide:()=>false,...extra});
+  const ctx=vm.createContext({localStorage:storage(),Date,JSON,Map,Set,_keepSides:()=>false,_keepSide:()=>false,_fxApply:()=>false,_emptyMeta:()=>({del:{tx:{}},bu:{}}),_syncMeta:null,_modeSwitching:false,_cloudSaveInFlight:false,...extra});
   for(const name of names){
     const match=html.match(new RegExp('(?:async )?function '+name+'\\([^]*?\\n\\}'));
     assert.ok(match,'missing '+name);
@@ -935,6 +935,24 @@ test('the flow table keeps other home income, a fixed salary and a business loss
   const lost=ctx._sumJoinMonth({plan:joinSide(5000,3205),actual:joinSide(5000,3205)},{plan:loss,actual:loss},[{name:'שכר',amount:5000}],[{desc:'שכר',amount:5000}]);
   assert.deepEqual([lost.plan.transfer,lost.plan.otherInc,lost.plan.left,lost.plan.end],[0,5000,-2000,-205]);
 });
+test('a marked income that has not arrived yet is not counted as moved home',()=>{
+  const ctx=functions(['_sumJoinMonth','_sumFlowOf']);
+  const work={plan:joinSide(11000,500),actual:joinSide(11000,500)};
+  const j=ctx._sumJoinMonth({plan:joinSide(3000,0),actual:joinSide(0,0)},work,[{name:'משיכה',amount:3000,ofBusiness:true}],[]);
+  assert.deepEqual([j.plan.transfer,j.actual.transfer,j.actual.left,j.actual.end,j.unmarked],[3000,0,10500,10500,false]);
+  assert.equal(ctx._sumJoinMonth({plan:joinSide(5000,0),actual:joinSide(5000,0)},work,[{name:'שכר',amount:5000}],[]).unmarked,true);
+});
+test('switching modes waits for the upload of the old mode to finish',async()=>{
+  const {ctx}=switchContext({});
+  let done;
+  ctx._doCloudSave=()=>new Promise(r=>{done=r;});
+  ctx._syncPending=true;
+  ctx.switchMode('business');
+  assert.equal(ctx._activeMode,'personal');
+  done();
+  await new Promise(r=>setImmediate(r));
+  assert.equal(ctx._activeMode,'business');
+});
 test('reading the business budget restores the personal data even after an error',()=>{
   const ctx=functions(['_withSide'],{_rollPlan:()=>false});
   vm.runInContext("var _activeMode='personal',transactions=['p'],budgets={p:1},fixedExpenses=['p'],loans=['p'],payments=['p'],subscriptions=['p'],insurances=['p'],userSettings={name:'p'}",ctx);
@@ -955,7 +973,7 @@ test('the kept copy of the other side asks for a redraw only when it changed',()
 test('the flow table reads the same from the home side and from the business side',()=>{
   const side=(inc,fixed)=>({plan:joinSide(inc,fixed),actual:joinSide(inc,fixed)});
   const run=mode=>{
-    const ctx=functions(['_sumJoined','_sumJoinMonth','_sumFlowOf','_withSide'],{_rollPlan:()=>false,currentYear:2026,currentMonth:11,
+    const ctx=functions(['_sumJoined','_sumJoinMonth','_sumFlowOf','_withSide','mk'],{_rollPlan:()=>false,currentYear:2026,currentMonth:11,
       _sumFigures:()=>null,_incomeSourcesFor:()=>null,getMonthTx:()=>null});
     vm.runInContext("var _activeMode,transactions=[],budgets={},fixedExpenses=[],loans=[],payments=[],subscriptions=[],insurances=[],userSettings={}",ctx);
     const data={personal:{settings:{side:side(9245,3205),sources:[{name:'הכנסה',amount:9245,ofBusiness:true}]}},business:{settings:{side:side(11000,1155)}}};
@@ -2351,7 +2369,7 @@ function switchContext(stored,over={}){
   const ctx=functions(['_modeKey','switchMode'],{
     localStorage:storage(stored),_activeMode:'personal',_syncPending:false,_cloudSaveTimer:null,_cloudSaveQueued:true,
     _cloudUser:{id:'u'},_sb:{},navigator:{onLine:true},transactions:[],goals:[],subscriptions:[],budgets:{},loans:[],payments:[],fixedExpenses:[],insurances:[],
-    userSettings:{},_syncMeta:{},_planCloudReady:true,clearTimeout(){},
+    userSettings:{},_syncMeta:{},_planCloudReady:true,clearTimeout(){},setTimeout:()=>0,Promise,
     _flushLocalSave(){},_doCloudSave(){calls.save++;},_loadFromCloud(){calls.cloud++;},scheduleCloudSave(){calls.sched++;},
     _readStored:(key,fallback)=>JSON.parse(storage(stored).getItem(key)||'null')??fallback,
     _seedIncomeHistory(){},_syncCurrentIncome(){},_loadSyncMeta:()=>({}),_rebuildShadow(){},_canWriteLocalData:()=>false,

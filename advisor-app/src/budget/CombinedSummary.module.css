@@ -12,3 +12,4 @@
 .table .total th, .table .total td { font-weight: 700; color: var(--text); }
 .table .positive { color: var(--green); }
 .table .negative { color: var(--red); }
+.note { margin: var(--space-3) 0 0; font-size: var(--text-sm); color: var(--text2); }
