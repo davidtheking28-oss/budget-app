@@ -55,3 +55,24 @@ export function yearFigures(data, year, mode, current, today = new Date()) {
   });
   return total;
 }
+
+const SALARY_EXPENSE = 'משכורת לחשבון הבית';
+const SALARY_INCOME = 'משכורת מהעסק';
+
+export function combinedFigures(personal, business, year, month, today = new Date()) {
+  const sides = { personal: monthFigures(personal, year, month, 'personal', today), business: monthFigures(business, year, month, 'business', today) };
+  const sources = incomeSourcesFor(personal?.settings, year, month);
+  const names = new Set([SALARY_INCOME, ...sources.filter(s => s.fromBusiness).map(s => s.name)]);
+  const salary = {
+    plan: sum(sources.filter(s => names.has(s.name)).map(s => s.amount)),
+    actual: sum(getMonthTx(personal?.transactions, year, month).filter(t => t.type === 'income' && names.has(t.desc)).map(t => t.amount))
+  };
+  const column = f => ({ income: f.income, expenses: f.fixed + f.variable - f.savings, savings: f.savings, balance: f.income - f.fixed - f.variable });
+  return Object.fromEntries(['plan', 'actual'].map(side => {
+    const own = column(sides.personal[side]);
+    const work = column(sides.business[side]);
+    const transfer = Math.min(sides.business[side].categories[SALARY_EXPENSE] || 0, salary[side]);
+    const both = { income: own.income + work.income - transfer, expenses: own.expenses + work.expenses - transfer, savings: own.savings + work.savings, balance: own.balance + work.balance };
+    return [side, { personal: own, business: work, both, transfer }];
+  }));
+}

@@ -410,7 +410,7 @@ async function doSave(k, clientUserId, mode, advisorId, patchOrFn) {
   return true;
 }
 
-export function useClientBudget(clientUserId, advisorId) {
+export function useClientBudget(clientUserId, advisorId, readOnly = false) {
   const [, rerender] = useReducer(n => n + 1, 0);
   const mode = useContext(BudgetModeContext);
   const mapping = useEconomicMapping(clientUserId, advisorId, mode);
@@ -452,7 +452,7 @@ export function useClientBudget(clientUserId, advisorId) {
   const rolled = sourceData ? rollPlan(sourceData) : null;
   const rolledData = rolled ? { ...sourceData, ...rolled } : sourceData;
   const linkedPatch = rolledData ? linkedFixedBudgetPatch(rolledData, mappingData) : null;
-  const syncSignature = linkedPatch || rolled ? JSON.stringify([key, sourceData.loans, sourceData.insurances, linkedPatch, rolled?.settings.planApplied]) : null;
+  const syncSignature = !readOnly && (linkedPatch || rolled) ? JSON.stringify([key, sourceData.loans, sourceData.insurances, linkedPatch, rolled?.settings.planApplied]) : null;
   useEffect(() => {
     if (!syncSignature || syncAttempt.current === syncSignature) return;
     syncAttempt.current = syncSignature;

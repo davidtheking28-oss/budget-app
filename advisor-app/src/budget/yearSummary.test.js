@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { yearFigures, yearMonths, monthFigures } from './yearSummary.js';
+import { yearFigures, yearMonths, monthFigures, combinedFigures } from './yearSummary.js';
 
 const today = new Date(2026, 10, 29);
 const data = {
@@ -25,5 +25,18 @@ describe('yearSummary', () => {
     const month = monthFigures(data, 2026, 10, 'personal', today);
     expect(month.plan.fixed).toBe(0);
     expect(month.plan.savings).toBe(0);
+  });
+});
+
+describe('combinedFigures', () => {
+  const personal = { settings: { incomeSources: [{ name: 'משכורת מהעסק', amount: 8000, fromBusiness: true }, { name: 'שכר', amount: 5000 }] }, transactions: [] };
+  const business = { settings: { incomeSources: [{ name: 'לקוחות', amount: 30000 }] }, fixed_expenses: [{ id: 'משכורת לחשבון הבית', amount: 8000 }], transactions: [] };
+
+  it('counts the salary passed from the business only once', () => {
+    const { plan } = combinedFigures(personal, business, 2026, 10, new Date(2026, 10, 15));
+    expect(plan.transfer).toBe(8000);
+    expect(plan.both.income).toBe(35000);
+    expect(plan.both.expenses).toBe(plan.personal.expenses + plan.business.expenses - 8000);
+    expect(plan.both.balance).toBe(plan.personal.balance + plan.business.balance);
   });
 });

@@ -7,6 +7,7 @@ import { useClientList } from '../clients/useClientList.js';
 import { BudgetModeContext } from '../budget/useClientBudget.js';
 import { addMonths } from '../budget/monthUtils.js';
 import Budget from '../budget/Budget.jsx';
+import CombinedSummary from '../budget/CombinedSummary.jsx';
 import Credit from '../budget/Credit.jsx';
 import ObligationTiles from '../budget/ObligationTiles.jsx';
 import Crm from '../crm/Crm.jsx';
@@ -229,6 +230,7 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
           {view === 'budget' && (
             <>
               <Budget onEditLinkedExpense={editLinkedExpense} key={`${clientIdOrNull}:${mode}:${ym.year}:${ym.month}`} period={period} actionsHost={period === 'avg' ? avgActionsHost : null} onPeriodChange={changePeriod} onDirtyChange={setDirty} focusCategory={null} clientUserId={clientIdOrNull} advisorId={advisorId} year={ym.year} month={ym.month} />
+              {period === 'month' && <CombinedSummary key={`${clientIdOrNull}:${ym.year}:${ym.month}`} clientUserId={clientIdOrNull} advisorId={advisorId} year={ym.year} month={ym.month} />}
             </>
           )}
           {view === 'assets' && (

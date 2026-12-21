@@ -1,0 +1,10 @@
+.card { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); padding: 16px; }
+.title { margin: 0 0 12px; font-size: var(--text-base); font-weight: 700; color: var(--text); }
+.table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); color: var(--text); font-variant-numeric: tabular-nums; }
+.table th, .table td { padding: 8px; text-align: start; }
+.table thead th { font-weight: 600; color: var(--text2); }
+.table tbody th { font-weight: 400; color: var(--text2); }
+.table tbody tr + tr { border-top: 1px solid var(--border); }
+.table .side { padding-top: 16px; font-weight: 700; color: var(--text); }
+.table .both { font-weight: 700; color: var(--text); background: var(--surface2); }
+.note { margin: 8px 0 0; font-size: var(--text-sm); color: var(--text2); }
