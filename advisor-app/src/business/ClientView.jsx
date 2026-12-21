@@ -230,7 +230,7 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
           {view === 'budget' && (
             <>
               <Budget onEditLinkedExpense={editLinkedExpense} key={`${clientIdOrNull}:${mode}:${ym.year}:${ym.month}`} period={period} actionsHost={period === 'avg' ? avgActionsHost : null} onPeriodChange={changePeriod} onDirtyChange={setDirty} focusCategory={null} clientUserId={clientIdOrNull} advisorId={advisorId} year={ym.year} month={ym.month} />
-              {period === 'month' && <CombinedSummary key={`${clientIdOrNull}:${ym.year}:${ym.month}`} clientUserId={clientIdOrNull} advisorId={advisorId} year={ym.year} month={ym.month} />}
+              {(period === 'month' || period === 'year') && <CombinedSummary yearly={period === 'year'} key={`${clientIdOrNull}:${ym.year}:${ym.month}`} clientUserId={clientIdOrNull} advisorId={advisorId} year={ym.year} month={ym.month} />}
             </>
           )}
           {view === 'assets' && (

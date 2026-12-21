@@ -100,7 +100,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
 
   const [incomes, setIncomes] = useState(() => {
     const existing = incomeSourcesFor(data?.settings, year, month);
-    return (existing.length ? existing.map(s => ({ name: s.name || '', amount: s.amount ?? '', day: s.day ?? '', ...(s.fromBusiness ? { fromBusiness: true } : {}), ...(s.ofBusiness ? { ofBusiness: true } : {}) })) : (mode === 'business' ? INCOME_CATS_BUSINESS.slice(0, -1) : ['שכר']).map(name => ({ name, amount: '', day: '' }))).map(trackRow);
+    return (existing.length ? existing.map(s => ({ name: s.name || '', amount: s.amount ?? '', day: s.day ?? '', ...(s.fromBusiness ? { fromBusiness: true } : {}), ...('ofBusiness' in s ? { ofBusiness: !!s.ofBusiness } : {}) })) : (mode === 'business' ? INCOME_CATS_BUSINESS.slice(0, -1) : ['שכר']).map(name => ({ name, amount: '', day: '' }))).map(trackRow);
   });
   const [fixed, setFixed] = useState(() => {
     const existing = Object.fromEntries((data?.fixed_expenses || []).map(f => [f.id, f.amount ?? '']));
@@ -316,7 +316,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
       return false;
     }
     const cleanIncomes = incomes.filter(r => r.name.trim() && String(r.amount).trim() !== '' && Number.isFinite(Number(r.amount)) && Number(r.amount) >= 0)
-      .map(r => ({ name: r.name.trim(), amount: parseFloat(r.amount) || 0, day: parseInt(r.day, 10) || undefined, ...(r.fromBusiness ? { fromBusiness: true } : {}), ...(r.ofBusiness ? { ofBusiness: true } : {}) }));
+      .map(r => ({ name: r.name.trim(), amount: parseFloat(r.amount) || 0, day: parseInt(r.day, 10) || undefined, ...(r.fromBusiness ? { fromBusiness: true } : {}), ...('ofBusiness' in r ? { ofBusiness: !!r.ofBusiness } : {}) }));
     const existingFunds = new Set((data?.fixed_expenses || []).filter(row => row.savings).map(row => row.id));
     const cleanFixed = fixed.filter(r => r.name.trim() && (parseFloat(r.amount) > 0 || existingFunds.has(r._before?.name)))
       .map(r => ({ id: r.name.trim(), amount: parseFloat(r.amount) || 0, ...(r.savings ? { savings: true } : {}) }));

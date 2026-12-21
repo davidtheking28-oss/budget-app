@@ -4952,7 +4952,7 @@ function _expIncomeSectionHtml(){
     +(past?'':'<button type="button" class="exp-add-row" onclick="addIncomeSource()"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>הוסף מקור הכנסה</button>'));
 }
 function _incomeFields(src){return [{label:'שם המקור',value:src.name||'',placeholder:'משכורת'},{label:'סכום מתוכנן לחודש (₪)',type:'number',value:src.amount||''},{label:'יום קבלה בחודש',type:'number',value:src.day||''},...(userSettings.businessMode&&_activeMode==='personal'?[{label:'הכסף מגיע מהעסק?',type:'select',value:src.ofBusiness?'yes':'',options:[['','לא'],['yes','כן']]}]:[])];}
-function _incomeFromPrompt(v,src){const of=v.length>3?v[3]==='yes':!!src?.ofBusiness;return {name:v[0].trim(),amount:v[1],day:v[2],...(of?{ofBusiness:true}:{})};}
+function _incomeFromPrompt(v,src){const of=v.length>3?{ofBusiness:v[3]==='yes'}:src&&'ofBusiness' in src?{ofBusiness:!!src.ofBusiness}:{};return {name:v[0].trim(),amount:v[1],day:v[2],...of};}
 function _incomeDailyError(list,src,skip){
   const nm=(src.name||'').trim().toLowerCase();
   if(nm&&list.some((s,i)=>i!==skip&&(s.name||'').trim().toLowerCase()===nm))return 'כבר יש מקור הכנסה בשם הזה';
@@ -4980,7 +4980,7 @@ async function _addIncomeEntry(i){
   saveData();refreshAll();
   showToast('✓ נוסף '+fmt(amount));
 }
-function _cloneSources(a){return (a||[]).map(s=>({name:s.name||'',amount:s.amount||'',day:s.day||'',...(s.fromBusiness?{fromBusiness:true}:{}),...(s.ofBusiness?{ofBusiness:true}:{})}));}
+function _cloneSources(a){return (a||[]).map(s=>({name:s.name||'',amount:s.amount||'',day:s.day||'',...(s.fromBusiness?{fromBusiness:true}:{}),...('ofBusiness' in s?{ofBusiness:!!s.ofBusiness}:{})}));}
 function _isBusinessSalary(s){
   return !!s&&(s.fromBusiness===true||s.name==='משכורת מהעסק');
 }

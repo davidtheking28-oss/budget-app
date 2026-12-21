@@ -1,14 +1,15 @@
 import { BudgetModeContext, useClientBudget } from './useClientBudget.js';
-import { combinedFigures, combinedRows } from './yearSummary.js';
+import { combinedFigures, combinedRows, combinedYearFigures } from './yearSummary.js';
 import styles from './CombinedSummary.module.css';
 
 const SIDES = [{ key: 'plan', label: 'תקציב' }, { key: 'actual', label: 'בפועל' }];
 const money = value => (Math.round(value) < 0 ? '-' : '') + '₪' + Math.abs(Math.round(value)).toLocaleString('he-IL');
 
-function Table({ clientUserId, advisorId, personal, year, month }) {
+function Table({ clientUserId, advisorId, personal, year, month, yearly }) {
   const { data: business } = useClientBudget(clientUserId, advisorId, true);
   if (!business) return null;
-  const figures = combinedFigures(personal, business, year, month);
+  const figures = yearly ? combinedYearFigures(personal, business, year) : combinedFigures(personal, business, year, month);
+  if (!figures) return null;
   if (SIDES.every(side => ['income', 'expenses', 'savings'].every(key => !Math.round(figures[side.key].business[key])))) return null;
   return (
     <section className={styles.section}>
@@ -39,7 +40,7 @@ function Table({ clientUserId, advisorId, personal, year, month }) {
 
 function Personal(props) {
   const { data } = useClientBudget(props.clientUserId, props.advisorId, true);
-  if (!data) return null;
+  if (!data?.settings?.businessMode) return null;
   return (
     <BudgetModeContext.Provider value="business">
       <Table {...props} personal={data} />

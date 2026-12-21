@@ -62,8 +62,29 @@ const SALARY_INCOME = 'משכורת מהעסק';
 const sameAmount = (a, b) => a > 0 && Math.abs(a - b) <= 1;
 
 export function combinedFigures(personal, business, year, month, today = new Date()) {
-  const home = monthFigures(personal, year, month, 'personal', today);
-  const work = monthFigures(business, year, month, 'business', today);
+  return joinMonth(personal, monthFigures(personal, year, month, 'personal', today), monthFigures(business, year, month, 'business', today), year, month, today);
+}
+
+function yearSide(data, year, month, mode, months, today) {
+  const empty = () => ({ income: 0, fixed: 0, variable: 0, savings: 0, categories: {} });
+  if (!months.includes(month)) return { plan: empty(), actual: empty() };
+  const figures = monthFigures(data, year, month, mode, today);
+  const planStart = (data?.transactions || []).filter(t => t.fx && t.date).map(t => t.date.slice(0, 7)).sort()[0] || '0000-00';
+  return monthKeyOf(year, month) < planStart ? { ...figures, plan: empty() } : figures;
+}
+
+const addDeep = (a, b) => (typeof b === 'number' ? (a || 0) + b : Object.fromEntries(Object.keys(b).map(key => [key, addDeep(a?.[key], b[key])])));
+
+export function combinedYearFigures(personal, business, year, today = new Date()) {
+  const homeMonths = yearMonths(personal?.transactions, year, today);
+  const workMonths = yearMonths(business?.transactions, year, today);
+  return [...new Set([...homeMonths, ...workMonths])].reduce((total, month) => {
+    const { unmarked, ...figures } = joinMonth(personal, yearSide(personal, year, month, 'personal', homeMonths, today), yearSide(business, year, month, 'business', workMonths, today), year, month, today);
+    return { ...addDeep(total, figures), unmarked: !!total?.unmarked || unmarked };
+  }, null);
+}
+
+function joinMonth(personal, home, work, year, month, today) {
   const column = f => ({ income: f.income, expenses: f.fixed + f.variable - f.savings, savings: f.savings, balance: f.income - f.fixed - f.variable });
   const salaryOf = side => work[side].categories[SALARY_EXPENSE] || 0;
   const paysSalary = salaryOf('plan') > 0 || salaryOf('actual') > 0;
@@ -81,7 +102,7 @@ export function combinedFigures(personal, business, year, month, today = new Dat
   const figures = Object.fromEntries(['plan', 'actual'].map(side => {
     const own = column(home[side]);
     const firm = column(work[side]);
-    const known = sameAmount(own.income, passed(side)) ? own.income : recorded[side];
+    const known = sameAmount(own.income, passed(side)) ? own.income : Math.min(own.income, recorded[side]);
     const transfer = known || (side === 'actual' && !paysSalary && marked ? 0 : passed(side));
     const otherIncome = own.income - known;
     const income = otherIncome + transfer;

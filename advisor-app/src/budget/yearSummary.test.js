@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { yearFigures, yearMonths, monthFigures, combinedFigures, combinedRows } from './yearSummary.js';
+import { yearFigures, yearMonths, monthFigures, combinedFigures, combinedYearFigures, combinedRows } from './yearSummary.js';
 
 const today = new Date(2026, 10, 29);
 const data = {
@@ -104,5 +104,21 @@ describe('combinedFigures', () => {
         expect(at('transfer', side) + at('otherIncome', side) + at('homeExpenses', side) + at('homeSavings', side) + at('workLeft', side)).toBeCloseTo(at('balance', side));
       }
     }
+  });
+});
+
+describe('combinedYearFigures', () => {
+  it('adds the months of both sides into one year', () => {
+    const today = new Date(2026, 11, 21);
+    const home = { settings: { incomeSources: [{ name: 'שכר', amount: 5000 }] }, transactions: [{ type: 'income', desc: 'שכר', amount: 5000, date: '2026-11-10' }] };
+    const work = { settings: { incomeSources: [{ name: 'לקוחות', amount: 9000 }] }, transactions: [{ type: 'income', desc: 'לקוחות', amount: 8000, date: '2026-12-03' }] };
+    const year = combinedYearFigures(home, work, 2026, today);
+    const months = [10, 11].map(m => combinedFigures(home, work, 2026, m, today));
+    expect(year.actual.both.income).toBe(months[1].actual.both.income + 5000);
+    expect(year.plan.both.balance).toBe(5000 + months[1].plan.both.balance);
+  });
+
+  it('has nothing to show for a future year', () => {
+    expect(combinedYearFigures({}, {}, 2028, new Date(2026, 11, 21))?.plan.both.income || 0).toBe(0);
   });
 });

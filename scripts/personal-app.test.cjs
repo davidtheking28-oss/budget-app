@@ -2410,3 +2410,9 @@ test('switching to the mode that is already active does nothing',()=>{
   assert.equal(calls.save,0);
   assert.equal(ctx._syncPending,true);
 });
+test('removing the business mark is saved as an explicit no, so an older copy cannot bring it back',()=>{
+  const ctx=functions(['_incomeFromPrompt','_cloneSources']);
+  assert.equal(ctx._incomeFromPrompt(['משיכה','7000','1',''],{ofBusiness:true}).ofBusiness,false);
+  assert.equal(ctx._cloneSources([{name:'a',ofBusiness:false}])[0].ofBusiness,false);
+  assert.equal('ofBusiness' in ctx._cloneSources([{name:'a'}])[0],false);
+});
