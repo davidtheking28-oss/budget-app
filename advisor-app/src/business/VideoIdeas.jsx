@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useBizRecords } from './useBizRecords.js';
 import { IDEA_POOL, IDEA_TOPICS } from './videoIdeasPool.js';
+import { todayIso } from './bizMath.js';
 import HeaderAction from './HeaderAction.jsx';
 import Modal from './Modal.jsx';
 import Skeleton from '../components/Skeleton.jsx';
@@ -14,7 +15,7 @@ import layout from './VideoIdeas.module.css';
 const STATUSES = [
   { key: 'idea', label: 'רעיון', dot: 'var(--text3)', hint: 'עוד אין כאן רעיונות. אפשר לקחת אחד מהמאגר למטה בלחיצה.' },
   { key: 'filmed', label: 'בצילום', dot: 'var(--accent)', hint: 'אין כרגע סרטונים בצילום. כשמתחילים לעבוד על רעיון, מעדכנים את הסטטוס שלו.' },
-  { key: 'published', label: 'פורסם', dot: 'var(--green)', hint: 'סרטונים שסומנו כפורסמו יופיעו כאן.' }
+  { key: 'published', label: 'פורסם', dot: 'var(--green)', hint: 'סרטונים שסומנו כפורסמו יופיעו כאן, וגם במסך "סרטונים" עם המספרים שלהם.' }
 ];
 
 export default function VideoIdeas({ advisorId }) {
@@ -84,7 +85,7 @@ export default function VideoIdeas({ advisorId }) {
                       <div className={styles.rowMain}>
                         <div className={styles.rowTitle}>{i.text}</div>
                         <div className={styles.toolbar} style={{ marginTop: 6 }}>
-                          <select className={styles.select} aria-label={'סטטוס: ' + i.text} value={i.status} onChange={e => update(i.id, { status: e.target.value })}>
+                          <select className={styles.select} aria-label={'סטטוס: ' + i.text} value={i.status} onChange={e => update(i.id, { status: e.target.value, ...(e.target.value === 'published' && !i.publishedAt && { publishedAt: todayIso() }) })}>
                             {STATUSES.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
                           </select>
                           {i.topic && <span className={styles.tag}>{i.topic}</span>}

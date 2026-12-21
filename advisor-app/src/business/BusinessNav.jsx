@@ -49,6 +49,7 @@ export const DEPARTMENTS = [
     items: [
       { key: 'marketing', label: 'שיווק ראשי', icon: icons.tasks },
       { key: 'ideas', label: 'רעיונות לסרטונים', icon: icons.bulb },
+      { key: 'videos', label: 'סרטונים', icon: icons.eye, description: 'כל סרטון שפורסם, והמספרים שלו שבוע אחרי.' },
       { key: 'content-plan', label: 'לוח תוכן', icon: icons.calendar },
       { key: 'marketing-month', label: 'מדדים', icon: icons.table, period: 'חודשי' },
       { key: 'marketing-year', label: 'מדדים', period: 'שנתי', parent: 'marketing-month' },

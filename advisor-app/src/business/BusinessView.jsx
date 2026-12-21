@@ -8,6 +8,7 @@ const BizTasks = lazyScreen(() => import('./BizTasks.jsx'));
 const Planner = lazyScreen(() => import('./Planner.jsx'));
 const MarketingPlan = lazyScreen(() => import('./MarketingPlan.jsx'));
 const VideoIdeas = lazyScreen(() => import('./VideoIdeas.jsx'));
+const Videos = lazyScreen(() => import('./Videos.jsx'));
 const ContentPlan = lazyScreen(() => import('./ContentPlan.jsx'));
 const MetricsView = lazyScreen(() => import('./MetricsView.jsx'));
 const Finance = lazyScreen(() => import('./Finance.jsx'));
@@ -23,6 +24,7 @@ function BusinessPage({ view, advisorId, onNavigate, viewClientId, viewTab, onVi
   if (view === 'client-view') return <ClientView advisorId={advisorId} clientId={viewClientId} initialTab={viewTab} onClientChange={onViewClient} onTabChange={onViewTab} />;
   if (view === 'marketing') return <MarketingPlan advisorId={advisorId} onNavigate={onNavigate} />;
   if (view === 'ideas') return <VideoIdeas advisorId={advisorId} />;
+  if (view === 'videos') return <Videos advisorId={advisorId} />;
   if (view === 'content-plan') return <ContentPlan advisorId={advisorId} />;
   if (view.startsWith('marketing-')) return <MetricsView advisorId={advisorId} kind="marketing" scope={view.slice(10)} />;
   if (view.startsWith('sales-')) return <MetricsView advisorId={advisorId} kind="sales" scope={view.slice(6)} />;
