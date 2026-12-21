@@ -59,20 +59,33 @@ export function yearFigures(data, year, mode, current, today = new Date()) {
 const SALARY_EXPENSE = 'משכורת לחשבון הבית';
 const SALARY_INCOME = 'משכורת מהעסק';
 
+const sameAmount = (a, b) => a > 0 && Math.abs(a - b) <= 1;
+
 export function combinedFigures(personal, business, year, month, today = new Date()) {
-  const sides = { personal: monthFigures(personal, year, month, 'personal', today), business: monthFigures(business, year, month, 'business', today) };
-  const sources = incomeSourcesFor(personal?.settings, year, month);
-  const names = new Set([SALARY_INCOME, ...sources.filter(s => s.fromBusiness).map(s => s.name)]);
-  const salary = {
-    plan: sum(sources.filter(s => names.has(s.name)).map(s => s.amount)),
-    actual: sum(getMonthTx(personal?.transactions, year, month).filter(t => t.type === 'income' && names.has(t.desc)).map(t => t.amount))
-  };
+  const home = monthFigures(personal, year, month, 'personal', today);
+  const work = monthFigures(business, year, month, 'business', today);
   const column = f => ({ income: f.income, expenses: f.fixed + f.variable - f.savings, savings: f.savings, balance: f.income - f.fixed - f.variable });
+  const salaryOf = side => work[side].categories[SALARY_EXPENSE] || 0;
+  const paysSalary = salaryOf('plan') > 0 || salaryOf('actual') > 0;
+  const passed = side => (paysSalary ? salaryOf(side) : Math.max(0, column(work[side]).balance));
+  const sources = incomeSourcesFor(personal?.settings, year, month).map(s => ({ ...s, amount: parseFloat(s.amount) || 0 }));
+  const fromWork = sources.filter(s => s.fromBusiness || /עסק/.test(s.name || '') || sameAmount(s.amount, passed('plan')));
+  const names = new Set([SALARY_INCOME, ...fromWork.map(s => s.name)]);
+  const received = sum(getMonthTx(personal?.transactions, year, month).filter(t => t.type === 'income' && names.has(t.desc)).map(t => t.amount));
+  const recorded = { plan: sources.length ? sum(fromWork.map(s => s.amount)) : received, actual: received };
   return Object.fromEntries(['plan', 'actual'].map(side => {
-    const own = column(sides.personal[side]);
-    const work = column(sides.business[side]);
-    const transfer = Math.min(sides.business[side].categories[SALARY_EXPENSE] || 0, salary[side]);
-    const both = { income: own.income + work.income - transfer, expenses: own.expenses + work.expenses - transfer, savings: own.savings + work.savings, balance: own.balance + work.balance };
-    return [side, { personal: own, business: work, both, transfer }];
+    const own = column(home[side]);
+    const firm = column(work[side]);
+    const known = sameAmount(own.income, passed(side)) ? own.income : recorded[side];
+    const transfer = known || passed(side);
+    const otherIncome = own.income - known;
+    const income = otherIncome + transfer;
+    const both = { income: otherIncome + firm.income, expenses: own.expenses + firm.expenses - salaryOf(side), savings: own.savings + firm.savings };
+    return [side, {
+      personal: { ...own, income, balance: income - own.expenses - own.savings },
+      business: firm,
+      both: { ...both, balance: both.income - both.expenses - both.savings },
+      transfer
+    }];
   }));
 }

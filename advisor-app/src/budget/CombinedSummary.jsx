@@ -43,7 +43,7 @@ function Table({ clientUserId, advisorId, personal, year, month }) {
           );
         })}
       </div>
-      {SIDES.some(side => figures[side.key].transfer > 0) && <p className={styles.note}>המשכורת שעוברת מהעסק לבית לא נספרת פעמיים בעמודת "ביחד".</p>}
+      {SIDES.some(side => figures[side.key].transfer > 0) && <p className={styles.note}>הכסף שעובר מהעסק לבית נכלל בהכנסות של "פרטי". בעמודת "ביחד" הוא נספר פעם אחת בלבד.</p>}
     </section>
   );
 }

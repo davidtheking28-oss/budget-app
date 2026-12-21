@@ -39,4 +39,43 @@ describe('combinedFigures', () => {
     expect(plan.both.expenses).toBe(plan.personal.expenses + plan.business.expenses - 8000);
     expect(plan.both.balance).toBe(plan.personal.balance + plan.business.balance);
   });
+
+  const day = new Date(2026, 11, 21);
+  const firm = {
+    settings: { incomeSources: [{ name: 'לקוחות', amount: 11000 }], customFixedCats: ['פנסיה'] },
+    fixed_expenses: [{ id: 'שכירות', amount: 1155 }, { id: 'פנסיה', amount: 600, savings: true }],
+    transactions: [{ type: 'income', desc: 'לקוחות', amount: 9860, date: '2026-12-03' }]
+  };
+  const house = (incomeSources, transactions = []) => ({ settings: { incomeSources }, fixed_expenses: [{ id: 'שכירות', amount: 3205 }], transactions });
+
+  it('treats what is left in the business as the home income and counts it once', () => {
+    const { plan } = combinedFigures(house([{ name: 'הכנסה', amount: 9245 }]), firm, 2026, 11, day);
+    expect(plan.personal).toMatchObject({ income: 9245, expenses: 3205, balance: 6040 });
+    expect(plan.business.balance).toBe(9245);
+    expect(plan.both).toEqual({ income: 11000, expenses: 4360, savings: 600, balance: 6040 });
+  });
+
+  it('passes the actual business remainder home when nothing was recorded there yet', () => {
+    const { actual } = combinedFigures(house([{ name: 'הכנסה', amount: 9245 }]), firm, 2026, 11, day);
+    expect(actual.personal.income).toBe(actual.business.balance);
+    expect(actual.both.income).toBe(9860);
+    expect(actual.both.balance).toBe(actual.personal.balance);
+  });
+
+  it('keeps other home income and does not add a recorded transfer again', () => {
+    const { plan, actual } = combinedFigures(house([{ name: 'שכר', amount: 5000 }, { name: 'הכנסה מהעסק', amount: 9000 }], [
+      { type: 'income', desc: 'הכנסה מהעסק', amount: 8000, date: '2026-12-10' }, { type: 'income', desc: 'שכר', amount: 5000, date: '2026-12-10' }
+    ]), firm, 2026, 11, day);
+    expect(plan.personal.income).toBe(14000);
+    expect(plan.both.income).toBe(16000);
+    expect(actual.personal.income).toBe(13000);
+    expect(actual.both.income).toBe(14860);
+  });
+
+  it('does not pass a business loss home as income', () => {
+    const loss = { settings: { incomeSources: [{ name: 'לקוחות', amount: 1000 }] }, fixed_expenses: [{ id: 'שכירות', amount: 3000 }], transactions: [] };
+    const { plan } = combinedFigures(house([{ name: 'שכר', amount: 5000 }]), loss, 2026, 11, day);
+    expect(plan.personal.income).toBe(5000);
+    expect(plan.both.balance).toBe(5000 - 3205 - 2000);
+  });
 });
