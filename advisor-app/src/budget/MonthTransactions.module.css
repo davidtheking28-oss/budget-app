@@ -43,6 +43,20 @@
   font-size: var(--text-xs);
 }
 
+.compactRow {
+  display: grid;
+  grid-template-columns: minmax(0, auto) 1fr auto auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 40px;
+  font-size: var(--text-sm);
+}
+
+.compactRow + .compactRow { border-top: 1px solid var(--border); }
+.compactName { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+.compactDate { color: var(--text3); font-size: var(--text-xs); }
+.compactAmount { color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
+
 .editForm {
   display: flex;
   flex-wrap: wrap;

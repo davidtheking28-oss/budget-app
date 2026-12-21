@@ -559,8 +559,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
     return (
       <details className={styles.transactionDetails} data-budget-transactions>
         <summary aria-label={'העסקאות שנרשמו · ' + (name || 'שורה חדשה')}>העסקאות שנרשמו · {count}</summary>
-        <div className={styles.transactionPanel}>
-          <p className={styles.incomeHint}>העסקאות שנרשמו בחודש הנבחר עבור {name}. שינויים בסכום בפועל שטרם נשמרו אינם כלולים.</p>
+        <div className={styles.txPanel}>
           <MonthTransactions data={data} save={save} mode={mode} year={year} month={month} transactionFilter={matches} embedded />
         </div>
       </details>

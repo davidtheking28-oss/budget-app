@@ -99,16 +99,33 @@ export default function MonthTransactions({ data, save, mode, year, month, trans
             );
           }
           const isIncome = t.type === 'income';
+          const actions = (
+            <>
+              <EditButton title={`ערוך עסקה · ${t.desc || t.cat}`} data-edit-tx={t.id} onClick={() => startEdit(t.id)} />
+              <DeleteButton title={`מחק עסקה · ${t.desc || t.cat}`} onClick={() => removeItem(save, 'transactions', t.id, 'העסקה נמחקה')} />
+            </>
+          );
+          const amount = (isIncome ? '+' : '') + fmt(t.amount);
+          const tag = t.recurring && <span className={styles.tag}>חוזרת</span>;
+          if (embedded) {
+            return (
+              <div key={t.id} className={styles.compactRow}>
+                <span className={styles.compactName}>{t.desc || catLabel(row.cat)}</span>
+                <span className={styles.compactDate}>{formatDate(t.date)}{tag}</span>
+                <bdi className={styles.compactAmount}>{amount}</bdi>
+                {actions}
+              </div>
+            );
+          }
           return (
             <Row
               key={t.id}
               name={t.desc || t.cat}
-              sub={<>{catLabel(row.cat)} · {formatDate(t.date)}{t.recurring && <span className={styles.tag}>חוזרת</span>}</>}
-              amount={(isIncome ? '+' : '') + fmt(t.amount)}
+              sub={<>{catLabel(row.cat)} · {formatDate(t.date)}{tag}</>}
+              amount={amount}
               amountTone={isIncome ? 'pos' : undefined}
             >
-              <EditButton title={`ערוך עסקה · ${t.desc || t.cat}`} data-edit-tx={t.id} onClick={() => startEdit(t.id)} />
-              <DeleteButton title={`מחק עסקה · ${t.desc || t.cat}`} onClick={() => removeItem(save, 'transactions', t.id, 'העסקה נמחקה')} />
+              {actions}
             </Row>
           );
         })}</div>
