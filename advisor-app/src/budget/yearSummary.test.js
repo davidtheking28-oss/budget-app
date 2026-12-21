@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { yearFigures, yearMonths, monthFigures, combinedFigures } from './yearSummary.js';
+import { yearFigures, yearMonths, monthFigures, combinedFigures, combinedRows } from './yearSummary.js';
 
 const today = new Date(2026, 10, 29);
 const data = {
@@ -77,5 +77,26 @@ describe('combinedFigures', () => {
     const { plan } = combinedFigures(house([{ name: 'שכר', amount: 5000 }]), loss, 2026, 11, day);
     expect(plan.personal.income).toBe(5000);
     expect(plan.both.balance).toBe(5000 - 3205 - 2000);
+  });
+
+  const shown = figures => Object.fromEntries(combinedRows(figures).map(r => [r.key, [r.plan, r.actual]]));
+
+  it('follows the money from the business to what is left', () => {
+    const figures = combinedFigures(house([{ name: 'הכנסה', amount: 9245 }]), firm, 2026, 11, day);
+    const rows = shown(figures);
+    expect(Object.keys(rows)).toEqual(['workIncome', 'workExpenses', 'workSavings', 'transfer', 'homeExpenses', 'balance']);
+    expect(Object.values(rows).map(r => r[0])).toEqual([11000, -1155, -600, 9245, -3205, 6040]);
+  });
+
+  it('adds up in every case, including a salary, extra income and a loss', () => {
+    const loss = { settings: { incomeSources: [{ name: 'לקוחות', amount: 1000 }] }, fixed_expenses: [{ id: 'שכירות', amount: 3000 }], transactions: [] };
+    for (const [home, work] of [[personal, business], [house([{ name: 'שכר', amount: 5000 }, { name: 'הכנסה מהעסק', amount: 9000 }]), firm], [house([{ name: 'שכר', amount: 5000 }]), loss]]) {
+      const rows = shown(combinedFigures(home, work, 2026, 11, day));
+      const at = (key, side) => rows[key]?.[side] || 0;
+      for (const side of [0, 1]) {
+        expect(at('workIncome', side) + at('workExpenses', side) + at('workSavings', side) - at('transfer', side)).toBeCloseTo(at('workLeft', side));
+        expect(at('transfer', side) + at('otherIncome', side) + at('homeExpenses', side) + at('homeSavings', side) + at('workLeft', side)).toBeCloseTo(at('balance', side));
+      }
+    }
   });
 });

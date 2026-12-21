@@ -89,3 +89,18 @@ export function combinedFigures(personal, business, year, month, today = new Dat
     }];
   }));
 }
+
+export function combinedRows(figures) {
+  const row = (key, label, value, optional) => ({ key, label, optional, plan: value(figures.plan), actual: value(figures.actual) });
+  return [
+    row('workIncome', 'הכנסות העסק', f => f.business.income),
+    row('workExpenses', 'הוצאות העסק', f => f.personal.expenses - f.both.expenses),
+    row('workSavings', 'חיסכון והשקעות בעסק', f => -f.business.savings, true),
+    row('transfer', 'עובר מהעסק לבית', f => f.transfer),
+    row('otherIncome', 'הכנסות נוספות בבית', f => f.personal.income - f.transfer, true),
+    row('homeExpenses', 'הוצאות הבית', f => -f.personal.expenses),
+    row('homeSavings', 'חיסכון והשקעות בבית', f => -f.personal.savings, true),
+    row('workLeft', 'נשאר בעסק', f => f.both.balance - f.personal.balance, true),
+    row('balance', 'נשאר בסוף', f => f.both.balance)
+  ].filter(r => !r.optional || Math.round(r.plan) !== 0 || Math.round(r.actual) !== 0);
+}
