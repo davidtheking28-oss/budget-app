@@ -4,7 +4,7 @@ import { lazyScreen } from '../lazyRetry.js';
 import { createPortal } from 'react-dom';
 import { requestNavigation } from '../navigationGuard.js';
 import { useClientList } from '../clients/useClientList.js';
-import { BudgetModeContext } from '../budget/useClientBudget.js';
+import { BudgetModeContext, prefetchClientBudget } from '../budget/useClientBudget.js';
 import { addMonths } from '../budget/monthUtils.js';
 import Budget from '../budget/Budget.jsx';
 import CombinedSummary from '../budget/CombinedSummary.jsx';
@@ -60,6 +60,8 @@ export function Heading({ title, text }) {
 export default function ClientView({ advisorId, clientId, initialTab, onClientChange, onTabChange }) {
   const { clients, loading, error, reload } = useClientList(advisorId);
   const now = new Date();
+  const [prefetchMode] = useState(() => new URLSearchParams(window.location.search).get('mode') === 'business' ? 'business' : 'personal');
+  useEffect(() => { prefetchClientBudget(clientId, prefetchMode); }, [clientId, prefetchMode]);
   const [tab, setTab] = useState(TABS.some(t => t.key === initialTab) ? initialTab : 'mapping');
   const [chip, setChip] = useState(() => {
     const detail = new URLSearchParams(window.location.search).get('detail');

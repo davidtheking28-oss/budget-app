@@ -410,6 +410,12 @@ async function doSave(k, clientUserId, mode, advisorId, patchOrFn) {
   return true;
 }
 
+export function prefetchClientBudget(clientUserId, mode = 'personal') {
+  if (!clientUserId) return;
+  const cached = cache.get(keyOf(clientUserId, mode));
+  if (!cached || Date.now() - cached.ts > STALE_MS) fetchEntry(clientUserId, mode);
+}
+
 export function useClientBudget(clientUserId, advisorId, readOnly = false) {
   const [, rerender] = useReducer(n => n + 1, 0);
   const mode = useContext(BudgetModeContext);
