@@ -1435,7 +1435,7 @@ test('a client over the upcoming-meeting limit gets a clear message and keeps th
   const {ctx,fields}=clientMeetingContext(async()=>({error:{code:'53400'}}));
   await ctx.requestClientMeeting();
   assert.equal(fields.clientMeetingError.hidden,false);
-  assert.match(fields.clientMeetingError.textContent,/3 פגישות קרובות/);
+  assert.match(fields.clientMeetingError.textContent,/כל הפגישות שבתהליך כבר נקבעו/);
   assert.equal(ctx.reloaded,undefined);
   assert.equal(ctx._advisorMeetings.length,0);
 });
