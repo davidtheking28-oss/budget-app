@@ -1953,7 +1953,6 @@
         <input type="text" id="txDesc" enterkeyhint="next" class="wiz-pill" placeholder="קפה, סופר, דלק..." oninput="wizDescNlp(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();wizNext();}" onfocus="this.select()" aria-label="תיאור הוצאה" autocomplete="off" autocorrect="off" spellcheck="false"/>
         <button class="wiz-next-inline" onclick="wizNext()">הבא</button>
       </div>
-      <input type="file" id="receiptFileInput" accept="image/*" capture="environment" style="display:none" onchange="_onReceiptPicked(this)"/>
     </div>
     <div id="txDraftNotice" role="status" style="display:none;padding:8px 20px;color:var(--text2);font-size:0.875rem;"><span>הטיוטה הקודמת שוחזרה</span> <button type="button" class="btn btn-outline" onclick="discardTxDraft()">התחל מחדש</button></div>
     <div class="nlp-hint" id="nlpHint"></div>
@@ -2451,8 +2450,7 @@
           <div id="txOverflowMenu" style="display:none;position:absolute;top:calc(100% + 6px);left:0;background:var(--surface);border:1.5px solid var(--border);border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.18);z-index:250;width:max-content;min-width:180px;overflow:hidden;">
             <button onclick="toggleTxSearchPanel();toggleTxOverflow()" style="display:flex;align-items:center;gap:10px;width:100%;padding:13px 16px;background:none;border:none;color:var(--text);font-size:0.87rem;font-weight:600;cursor:pointer;font-family:inherit;text-align:right;border-bottom:1px solid var(--border)">🔍 חיפוש וסינון תאריכים</button>
             <button onclick="exportCSV();toggleTxOverflow()" style="display:flex;align-items:center;gap:10px;width:100%;padding:13px 16px;background:none;border:none;color:var(--text);font-size:0.87rem;font-weight:600;cursor:pointer;font-family:inherit;text-align:right;border-bottom:1px solid var(--border)">📥 ייצוא CSV</button>
-            <button onclick="toggleCalendarView();toggleTxOverflow()" id="calToggleBtn" style="display:flex;align-items:center;gap:10px;width:100%;padding:13px 16px;background:none;border:none;color:var(--text);font-size:0.87rem;font-weight:600;cursor:pointer;font-family:inherit;text-align:right;border-bottom:1px solid var(--border)">📅 לוח שנה</button>
-            <button onclick="scanReceipt();toggleTxOverflow()" style="display:flex;align-items:center;gap:10px;width:100%;padding:13px 16px;background:none;border:none;color:var(--text);font-size:0.87rem;font-weight:600;cursor:pointer;font-family:inherit;text-align:right;">📷 סרוק קבלה</button>
+            <button onclick="toggleCalendarView();toggleTxOverflow()" id="calToggleBtn" style="display:flex;align-items:center;gap:10px;width:100%;padding:13px 16px;background:none;border:none;color:var(--text);font-size:0.87rem;font-weight:600;cursor:pointer;font-family:inherit;text-align:right;">📅 לוח שנה</button>
           </div>
         </div>
       </div>
@@ -3065,7 +3063,7 @@
       <div>
         <strong style="color:var(--text);display:block;margin-bottom:5px">7. מסמכים וקבצים</strong>
         <p style="margin:0 0 6px">אפשר להעלות דפי חשבון וקבצי אשראי בפורמטים שהמערכת מאפשרת, עד 10 מגה לקובץ. לוגו של יועץ מוגבל ל-2 מגה ונשמר במקום שכל מי שמחזיק בכתובת שלו יכול לצפות בו.</p>
-        <p style="margin:0 0 6px">אין להעלות קבצים שאין לך זכות להעלות, או קבצים עם מידע על אחרים שלא הסכימו לכך. צילום קבלה שנשלח לקריאה אוטומטית אינו נשמר. השירות אינו מחליף שמירה מסודרת של מסמכים מקוריים.</p>
+        <p style="margin:0 0 6px">אין להעלות קבצים שאין לך זכות להעלות, או קבצים עם מידע על אחרים שלא הסכימו לכך. השירות אינו מחליף שמירה מסודרת של מסמכים מקוריים.</p>
       </div>
       <div>
         <strong style="color:var(--text);display:block;margin-bottom:5px">8. מחיקה, איפוס וייצוא</strong>
@@ -3135,7 +3133,7 @@
         <p style="margin:0 0 6px">המפעיל רשאי להעביר את זכויותיו וחובותיו לפי התנאים לגוף אחר שימשיך להפעיל את השירות, בתנאי שזכויותיך לפי התנאים ומדיניות הפרטיות לא ייפגעו.</p>
         <p style="margin:0 0 6px">הודעות יימסרו בשירות או לדוא״ל של החשבון. פניות אלינו: davidtheking27@gmail.com או 052-6465128.</p>
       </div>
-      <div style="color:var(--text3);font-size:0.78rem;padding-top:4px;border-top:1px solid var(--border)">עודכן לאחרונה: 8.12.2026</div>
+      <div style="color:var(--text3);font-size:0.78rem;padding-top:4px;border-top:1px solid var(--border)">עודכן לאחרונה: 22.12.2026</div>
     </div>
   </div>
 </div>
@@ -3170,7 +3168,7 @@
         <p style="margin:0 0 6px">פתיחת חשבון, זיהוי והרשאות; שמירה וסנכרון בין מכשירים; הצגת תקציב, ניתוחים ודוחות; ניהול הלקוחות והמתעניינים של היועץ ומתן הליווי; משימות, פגישות, מסמכים, שיתוף משפחתי והתראות; תמיכה, תחזוקה, אבטחה, מניעת שימוש לא מורשה וטיפול בתקלות; עמידה בחובות שבדין וטיפול בבקשות ובמחלוקות.</p>
         <p style="margin:0 0 6px">עותק של ההסכם החתום נשלח לדוא״ל של הלקוח לבקשתו, דרך שרת הדואר של גוגל (Gmail).</p>
         <p style="margin:0 0 6px">איננו שולחים דיוור שיווקי, איננו מוכרים מידע ואיננו משתמשים בו לפרסום.</p>
-        <p style="margin:0 0 6px">עיבוד בבינה מלאכותית: קבלות, דפי חשבון, טקסט חופשי של הוצאה, שמות בתי עסק לסיווג וסיכומי פגישות נשלחים לספק חיצוני (Groq, ארה״ב) כדי לחלץ הוצאות, לסווג או לסכם. אין להעלות מידע שאין הסכמה לשלוח. איננו שומרים את התוכן ששלחת, מלבד התוצאה שאישרת.</p>
+        <p style="margin:0 0 6px">עיבוד בבינה מלאכותית: דפי חשבון, טקסט חופשי של הוצאה, שמות בתי עסק לסיווג וסיכומי פגישות נשלחים לספק חיצוני (Groq, ארה״ב) כדי לחלץ הוצאות, לסווג או לסכם. אין להעלות מידע שאין הסכמה לשלוח. איננו שומרים את התוכן ששלחת, מלבד התוצאה שאישרת.</p>
         <p style="margin:0 0 6px">סיווג בתי עסק משותף: כשהוצאה נקלטת מדף חשבון או מהטלפון, שם בית העסק והקטגוריה שנבחרה נשמרים. קטגוריה שנבחרה על ידי שני משתמשים לפחות, ועל ידי רוב הבוחרים, מוצעת לאחרים. לאחרים לא מוצגים זהות, סכום או מועד.</p>
       </div>
       <div>
@@ -3218,7 +3216,7 @@
         <strong style="color:var(--text);display:block;margin-bottom:5px">10. שינויים במדיניות</strong>
         <p style="margin:0 0 6px">המדיניות תתעדכן כשהשירות, הספקים או הדין ישתנו. הנוסח העדכני ותאריכו מוצגים בשירות. כשהדין או השירות מחייבים הודעה או הסכמה, הן יינתנו לפני שהשינוי ייכנס לתוקף.</p>
       </div>
-      <div style="color:var(--text3);font-size:0.78rem;padding-top:4px;border-top:1px solid var(--border)">עודכן לאחרונה: 8.12.2026 · בהתאם לחוק הגנת הפרטיות, תשמ"א-1981</div>
+      <div style="color:var(--text3);font-size:0.78rem;padding-top:4px;border-top:1px solid var(--border)">עודכן לאחרונה: 22.12.2026 · בהתאם לחוק הגנת הפרטיות, תשמ"א-1981</div>
     </div>
   </div>
 </div>
@@ -7696,55 +7694,6 @@ function showWizSuggestion(cat){
     if(m&&changed){r.classList.remove('wiz-just-matched');void r.offsetWidth;r.classList.add('wiz-just-matched');r.scrollIntoView({block:'nearest',behavior:'smooth'});}
   });
 }
-// ── Receipt scan (Claude vision via edge function) ────────────────
-function scanReceipt(){document.getElementById('receiptFileInput')?.click();}
-function _resizeImage(file,maxDim){
-  return new Promise((resolve,reject)=>{
-    const url=URL.createObjectURL(file);
-    const img=new Image();
-    img.onload=()=>{
-      URL.revokeObjectURL(url);
-      const scale=Math.min(1,maxDim/Math.max(img.width,img.height));
-      const c=document.createElement('canvas');
-      c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);
-      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-      const dataUrl=c.toDataURL('image/jpeg',0.82);
-      resolve({data:dataUrl.split(',')[1],type:'image/jpeg'});
-    };
-    img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('bad image'));};
-    img.src=url;
-  });
-}
-async function _onReceiptPicked(input){
-  const file=input.files&&input.files[0];
-  input.value='';
-  if(!file)return;
-  const {data:{session}}=_sb?await _sb.auth.getSession():{data:{session:null}};
-  if(!session){showToast('יש להתחבר כדי להשתמש בתכונה הזו');return;}
-  showToast('📷 קורא את הקבלה...');
-  try{
-    const img=await _resizeImage(file,1200);
-    const res=await fetch(SUPA_URL+'/functions/v1/parse-receipt',{
-      method:'POST',
-      headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token,'apikey':SUPA_ANON},
-      body:JSON.stringify({image:img.data,mediaType:img.type,customCats:userSettings.customCats||[]})
-    });
-    const data=await res.json().catch(()=>({}));
-    if(data.error==='not_configured'){showToast('❌ סריקת קבלות לא מוגדרת בשרת');return;}
-    if(!res.ok||data.error||!data.amount){showToast('❌ לא הצלחתי לקרוא את הקבלה — נסה תמונה ברורה יותר');return;}
-    openAddTx();
-    setTxType('expense');
-    document.getElementById('txDesc').value=data.description||'';
-    document.getElementById('txAmount').value=data.amount;
-    if(data.date&&/^\d{4}-\d{2}-\d{2}$/.test(data.date)){document.getElementById('txDate').value=data.date;wizUpdateDate();}
-    const cats=wizCats('expense');
-    txSelectedCat=(data.category&&cats.includes(data.category))?data.category:(categorize(data.description||'','expense')||'שונות');
-    wizStep=2;wizRender();
-    haptic(6);
-    showToast('✓ הקבלה נקראה — בדוק ואשר');
-  }catch(e){showToast('❌ סריקת הקבלה נכשלה');}
-}
-
 async function callAiCategorize(val){
   const requestType=txTypeFilter;
   try{
