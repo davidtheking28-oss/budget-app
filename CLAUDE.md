@@ -24,15 +24,15 @@ production build. See the `verify` skill for how to drive both apps.
 **The Supabase project is shared with the trading-journal app.** Budget owns
 `budget_data`, `households`, `push_subscriptions`, `push_log`, `ai_requests`,
 `support_messages`, `client_errors`, `incoming_expenses`, `expense_hooks`,
-`economic_mappings`, `report_shares`, `merchant_votes` (crowd merchant categories), `budget_history` and `budget_data_history` (trigger backups of `budget_data`, 30 days), every `advisor*` table, and these edge
-functions: `parse-receipt`, `parse-expense`, `parse-statement` (statement
+`economic_mappings`, `report_shares`, `merchant_votes` (crowd merchant categories), `budget_history` and `budget_data_history` (trigger backups of `budget_data`, 180 days), every `advisor*` table, and these edge
+functions: `parse-expense`, `parse-statement` (statement
 pages → transactions), `summarize-meeting` (advisor meeting summaries),
 `apple-pay-ingest` (token-authenticated expense webhook), `delete-account`
 (uses the service role; deletes only budget-owned rows) and `budget-push`
 (renamed from `push-daily`, which the trading-journal CI redeploys over with its own stale copy). Everything else
 (`trades`, `screener_*`, `investments`, `market_cache`, `app_secrets`, `flex_*`)
 belongs to the trading journal — leave it alone. Edge-function secrets are shared;
-`parse-expense`/`parse-receipt`/`parse-statement`/`summarize-meeting` use `GROQ_API_KEY` (Groq's free tier — text +
+`parse-expense`/`parse-statement`/`summarize-meeting` use `GROQ_API_KEY` (Groq's free tier — text +
 vision via the OpenAI-compatible `/openai/v1/chat/completions` endpoint). The
 `GEMINI_API_KEY` path was dropped after the key turned out to have zero free-tier
 quota on every model. The separate `inrmnhjxrwlrttbfhbly` project is named
