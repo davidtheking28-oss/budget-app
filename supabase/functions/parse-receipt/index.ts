@@ -8,6 +8,16 @@ const CORS = {
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000
 const DAILY_LIMIT_MAX = 300
 const RATE_LIMIT_MAX = 20
+const MAX_IMAGE_CHARS = 4_000_000
+
+function cleanCats(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter((c): c is string => typeof c === 'string')
+    .map((c) => c.replace(/[\[\],\r\n]/g, ' ').trim())
+    .filter((c) => c.length > 0 && c.length <= 30)
+    .slice(0, 30)
+}
 
 async function checkRateLimit(req: Request): Promise<boolean> {
   try {
@@ -91,9 +101,11 @@ Deno.serve(async (req) => {
 
     const { image, mediaType, customCats } = await req.json()
     if (!image) return json({ error: 'missing_image' }, 400)
+    if (typeof image !== 'string' || image.length > MAX_IMAGE_CHARS) return json({ error: 'too_large' }, 413)
 
-    const cats = customCats?.length
-      ? [...CATEGORIES.slice(0, -1), ...customCats, 'שונות']
+    const extra = cleanCats(customCats)
+    const cats = extra.length
+      ? [...CATEGORIES.slice(0, -1), ...extra, 'שונות']
       : CATEGORIES
 
     const system = `You read receipt and invoice photos (printed or handwritten, Hebrew or English) for a Hebrew budget app. Extract:

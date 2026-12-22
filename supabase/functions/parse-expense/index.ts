@@ -8,6 +8,16 @@ const CORS = {
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000
 const DAILY_LIMIT_MAX = 300
 const RATE_LIMIT_MAX = 60
+const MAX_MESSAGE_CHARS = 1000
+
+function cleanCats(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter((c): c is string => typeof c === 'string')
+    .map((c) => c.replace(/[\[\],\r\n]/g, ' ').trim())
+    .filter((c) => c.length > 0 && c.length <= 30)
+    .slice(0, 30)
+}
 
 async function checkRateLimit(req: Request): Promise<boolean> {
   try {
@@ -111,10 +121,12 @@ Deno.serve(async (req) => {
 
     const { message, customCats, business } = await req.json()
     if (!message) return json({ error: 'missing_message' }, 400)
+    if (String(message).length > MAX_MESSAGE_CHARS) return json({ error: 'too_long' }, 413)
 
     const base = business === true ? BUSINESS_CATEGORIES : CATEGORIES
-    const cats = customCats?.length
-      ? [...base.slice(0, -1), ...customCats, 'שונות']
+    const extra = cleanCats(customCats)
+    const cats = extra.length
+      ? [...base.slice(0, -1), ...extra, 'שונות']
       : base
 
     const system = `You are a budget categorization assistant for a Hebrew personal finance app.

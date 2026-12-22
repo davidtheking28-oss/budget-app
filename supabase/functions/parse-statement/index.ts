@@ -10,6 +10,7 @@ const DAILY_LIMIT_MAX = 300
 // A statement upload fires one call per page/photo at client concurrency ~3, not one
 // call per "process" click — a legitimate 15-page upload must never trip this mid-run.
 const RATE_LIMIT_MAX = 40
+const MAX_IMAGE_CHARS = 4_000_000
 
 async function checkRateLimit(req: Request): Promise<boolean> {
   try {
@@ -128,6 +129,7 @@ Deno.serve(async (req) => {
     const incomeCategories = business === true ? BUSINESS_INCOME_CATEGORIES : INCOME_CATEGORIES
     const expenseCategories = business === true ? [...BUSINESS_EXPENSE_CATEGORIES, SAVINGS_CATEGORY] : ALL_EXPENSE_CATEGORIES
     if (!image) return json({ error: 'missing_image' }, 400)
+    if (typeof image !== 'string' || image.length > MAX_IMAGE_CHARS) return json({ error: 'too_large' }, 413)
 
     const system = `You read a single page of a credit-card/bank statement (photo or scanned PDF page, Hebrew or English) for a Hebrew budget app. Extract every individual transaction line — skip running balances, subtotals, page headers/footers, and the statement's own summary rows.
 
