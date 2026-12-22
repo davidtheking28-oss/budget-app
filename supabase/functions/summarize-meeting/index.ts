@@ -7,6 +7,8 @@ const CORS = {
 
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000
 const RATE_LIMIT_MAX = 60
+const DAILY_LIMIT_MAX = 150
+const MAX_SUMMARY_CHARS = 8000
 
 async function checkRateLimit(req: Request): Promise<boolean> {
   try {
@@ -28,6 +30,13 @@ async function checkRateLimit(req: Request): Promise<boolean> {
       .eq('user_id', user.id)
       .gte('created_at', since)
     if ((count ?? 0) >= RATE_LIMIT_MAX) return false
+    const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+    const { count: dayCount } = await supabase
+      .from('ai_requests')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', user.id)
+      .gte('created_at', dayAgo)
+    if ((dayCount ?? 0) >= DAILY_LIMIT_MAX) return false
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
     const { error: capErr } = await admin.from('ai_requests').insert({ user_id: user.id })
     if (capErr) return false
@@ -75,6 +84,7 @@ Deno.serve(async (req) => {
 
     const { summary } = await req.json()
     if (!summary) return json({ error: 'missing_summary' }, 400)
+    if (String(summary).length > MAX_SUMMARY_CHARS) return json({ error: 'too_long' }, 413)
 
     const system = `You are an assistant for a financial advisor working in Hebrew.
 Given a meeting summary written by the advisor about a client meeting, suggest a short list of
