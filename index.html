@@ -809,7 +809,7 @@
     .wiz-pill-outer:focus-within{background:rgba(255,255,255,0.22);}
     .wiz-pill{flex:1;min-width:0;padding:13px 16px;background:transparent!important;border:none;font-size:1rem;font-family:inherit;color:white!important;box-shadow:none!important;direction:rtl;display:block;text-align:right;outline:none;}
     .wiz-pill::placeholder{color:rgba(255,255,255,0.85)!important;}
-    .wiz-next-inline{flex-shrink:0;background:white;color:var(--accent);border:none;border-radius:50px;padding:12px 20px;font-size:0.92rem;font-weight:700;font-family:inherit;cursor:pointer;white-space:nowrap;min-height:44px;-webkit-tap-highlight-color:transparent;}
+    .wiz-next-inline{flex-shrink:0;background:white;color:var(--accent-text);border:none;border-radius:50px;padding:12px 20px;font-size:0.92rem;font-weight:700;font-family:inherit;cursor:pointer;white-space:nowrap;min-height:44px;-webkit-tap-highlight-color:transparent;}
     .wiz-next-inline:active{opacity:0.75;}
     .wiz-pill[type=number]{font-family:var(--font-num);font-variant-numeric:tabular-nums;font-weight:700;font-size:1.4rem;letter-spacing:-0.5px;text-align:center;}
     .wiz-pill[type=number]::placeholder{font-family:var(--font-sans);font-weight:400;font-size:1.05rem;text-align:center;}
@@ -2125,7 +2125,7 @@
         <div class="form-field">
           <label for="editSubNextDate" style="display:flex;justify-content:space-between;align-items:center">
             תאריך הבא
-            <button type="button" onclick="subCycleChanged(document.getElementById('editSubCycle').value,'editSubNextDate')" style="background:none;border:none;color:var(--accent);font-size:0.75rem;font-weight:700;cursor:pointer;font-family:inherit">חשב מחדש</button>
+            <button type="button" onclick="subCycleChanged(document.getElementById('editSubCycle').value,'editSubNextDate')" style="background:none;border:none;color:var(--accent-text);font-size:0.75rem;font-weight:700;cursor:pointer;font-family:inherit">חשב מחדש</button>
           </label>
           <input type="date" id="editSubNextDate"/>
         </div>
@@ -3043,7 +3043,7 @@
         <strong style="color:var(--text);display:block;margin-bottom:5px">4. מה השירות נותן ומה לא</strong>
         <p style="margin:0 0 6px">השירות הוא כלי טכנולוגי לניהול תקציב, מעקב הוצאות, מיפוי כלכלי וניהול ליווי. הוא אינו ייעוץ השקעות, ייעוץ פנסיוני, ייעוץ מס, ייעוץ משפטי או שיווק ביטוח, ואינו מחליף בעל מקצוע מוסמך.</p>
         <p style="margin:0 0 6px">החישובים, התחזיות, היעדים וההמלצות האוטומטיות הם כלי עזר. ההחלטות הכלכליות שלך, והתוצאות שלהן, הן באחריותך.</p>
-        <p style="margin:0 0 6px">חלק מהתכונות נעזרות בבינה מלאכותית: קריאת קבלות ודפי חשבון, סיווג הוצאות וסיכום פגישות. התוצאות עלולות להיות שגויות, ויש לבדוק אותן לפני שמסתמכים עליהן.</p>
+        <p style="margin:0 0 6px">חלק מהתכונות נעזרות בבינה מלאכותית: קריאת דפי חשבון, סיווג הוצאות וסיכום פגישות. התוצאות עלולות להיות שגויות, ויש לבדוק אותן לפני שמסתמכים עליהן.</p>
         <p style="margin:0 0 6px">סיווג בית עסק שמוצע על סמך בחירות של משתמשים אחרים הוא הצעה בלבד, ואפשר לשנות אותו.</p>
       </div>
       <div>
@@ -10285,7 +10285,7 @@ function renderOnboardStep(){
       el.innerHTML='<div class="onboard-title">☁️ כניסה לחשבון</div><div class="onboard-sub" style="margin-bottom:18px">קוד נשלח ל-<strong>'+esc(_obEmailVal)+'</strong></div><input id="obOtpInput" type="text" inputmode="numeric" placeholder="קוד 6 ספרות" maxlength="6" style="width:100%;box-sizing:border-box;padding:14px 16px;border:2px solid var(--accent);border-radius:14px;font-size:1.6rem;font-family:var(--font-num);color:var(--text);background:var(--surface);outline:none;text-align:center;font-weight:700;letter-spacing:8px" oninput="if(this.value.length===6)obVerifyOtp()"/><button id="obVerifyOtpBtn" class="btn btn-primary btn-full" style="margin-top:10px" onclick="obVerifyOtp()">אמת קוד</button><button style="background:none;border:none;color:var(--text3);font-size:0.8rem;cursor:pointer;margin-top:10px;width:100%;text-align:center;font-family:inherit" onclick="_obOtpSent=false;renderOnboardStep()">שנה מייל</button>';
       setTimeout(()=>document.getElementById('obOtpInput')?.focus(),200);
     } else {
-      el.innerHTML='<div class="onboard-title">☁️ כניסה לחשבון</div><div class="onboard-sub" style="margin-bottom:18px">הזן מייל כדי לשמור את הנתונים בענן ולגשת מכל מכשיר.</div><input id="obEmailInput" type="email" inputmode="email" enterkeyhint="next" autocomplete="email" placeholder="כתובת מייל" style="width:100%;box-sizing:border-box;padding:14px 16px;border:2px solid var(--accent);border-radius:14px;font-size:1rem;font-family:inherit;color:var(--text);background:var(--surface);outline:none;text-align:center;font-weight:600" value="'+(_obEmailVal||'')+'"/><button id="obSendEmailBtn" class="btn btn-primary btn-full" style="margin-top:10px" onclick="obSendEmail()">שלח קוד אימות</button><div style="text-align:center;margin-top:10px;font-size:0.75rem;color:var(--text3)">בלחיצה על שלח אתה מסכים ל<button onclick="openSheet(\'privacySheet\')" style="background:none;border:none;color:var(--accent);font-size:0.75rem;cursor:pointer;font-family:inherit;padding:0;text-decoration:underline">מדיניות הפרטיות</button></div>';
+      el.innerHTML='<div class="onboard-title">☁️ כניסה לחשבון</div><div class="onboard-sub" style="margin-bottom:18px">הזן מייל כדי לשמור את הנתונים בענן ולגשת מכל מכשיר.</div><input id="obEmailInput" type="email" inputmode="email" enterkeyhint="next" autocomplete="email" placeholder="כתובת מייל" style="width:100%;box-sizing:border-box;padding:14px 16px;border:2px solid var(--accent);border-radius:14px;font-size:1rem;font-family:inherit;color:var(--text);background:var(--surface);outline:none;text-align:center;font-weight:600" value="'+(_obEmailVal||'')+'"/><button id="obSendEmailBtn" class="btn btn-primary btn-full" style="margin-top:10px" onclick="obSendEmail()">שלח קוד אימות</button><div style="text-align:center;margin-top:10px;font-size:0.75rem;color:var(--text3)">בלחיצה על שלח אתה מסכים ל<button onclick="openSheet(\'privacySheet\')" style="background:none;border:none;color:var(--accent-text);font-size:0.75rem;cursor:pointer;font-family:inherit;padding:0;text-decoration:underline">מדיניות הפרטיות</button></div>';
       setTimeout(()=>document.getElementById('obEmailInput')?.focus(),200);
     }
   } else if(onboardStep===2){

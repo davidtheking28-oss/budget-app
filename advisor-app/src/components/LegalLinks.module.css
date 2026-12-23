@@ -3,6 +3,7 @@
 .link:hover { color: var(--workspace-text); text-decoration: underline; }
 .link:focus-visible { outline: 2px solid var(--workspace-mint); outline-offset: 2px; }
 .body { display: flex; flex-direction: column; gap: 14px; color: var(--text); line-height: 1.6; }
+.body:focus-visible { outline: 2px solid var(--workspace-mint); outline-offset: 2px; }
 .body h4 { margin: 0 0 2px; font-size: var(--text-base); font-weight: 700; }
 .body p { margin: 0 0 6px; color: var(--text2); font-size: var(--text-base); }
 .light .link, .light .link:hover { color: var(--text2); }

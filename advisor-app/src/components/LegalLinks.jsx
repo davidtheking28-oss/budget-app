@@ -220,7 +220,7 @@ export function LegalPage({ name, onClose }) {
   const page = PAGES[name];
   return (
     <Modal title={page.label} onClose={onClose}>
-      <div className={styles.body}>
+      <div className={styles.body} tabIndex={0} role="region" aria-label={page.label}>
         {page.sections.map(([title, text]) => <section key={title}><h4>{title}</h4>{[].concat(text).map(t => <p key={t}>{t}</p>)}</section>)}
       </div>
     </Modal>
