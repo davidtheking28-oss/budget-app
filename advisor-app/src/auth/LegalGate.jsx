@@ -12,7 +12,7 @@ export default function LegalGate({ onAccepted }) {
 
   async function accept() {
     setSaving(true);
-    const { error } = await supabase.rpc('accept_legal_documents', { p_terms_version: LEGAL_VERSION, p_privacy_version: LEGAL_VERSION, p_age_18: true });
+    const { error } = await supabase.rpc('accept_legal_documents', { p_terms_version: LEGAL_VERSION, p_privacy_version: LEGAL_VERSION, p_age_18: true, p_method: 'gate_checkbox' });
     setSaving(false);
     if (error) { toast('שגיאה בשמירת ההסכמה, נסה שוב', 'error'); return; }
     onAccepted();

@@ -45,7 +45,7 @@ export function useLegalConsent(userId) {
       markPendingConsent(false);
       if (data?.length) { rememberAccepted(); setAccepted(true); return; }
       if (pending) {
-        const { error: acceptError } = await supabase.rpc('accept_legal_documents', { p_terms_version: LEGAL_VERSION, p_privacy_version: LEGAL_VERSION, p_age_18: true });
+        const { error: acceptError } = await supabase.rpc('accept_legal_documents', { p_terms_version: LEGAL_VERSION, p_privacy_version: LEGAL_VERSION, p_age_18: true, p_method: 'signup_checkbox' });
         if (cancelled) return;
         if (!acceptError) { rememberAccepted(); setAccepted(true); return; }
       }
