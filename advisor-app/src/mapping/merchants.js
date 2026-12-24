@@ -13,7 +13,7 @@ export const MERCHANTS_EXPENSE={
 'תספורת וקוסמטיקה':'תספורת|מספרה|מספרת|barber|קוסמטיקה|קוסמטיק|קוסמטיקאית|מניקור|פדיקור|סלון יופי|ספא|spa|קרליטה|לק גל|ספורה|sephora|sabon|לאליין|laline|קיקו|kiko|mac cosmetics|lush|kiehls|hair salon|salon|nails|beauty|cosmetics|ציפורניים|bath & body works|bath and body works|barbershop|מספרת גברים',
 'סיגריות':'סיגריות|טבק|עישון|איקוס|iqos|vape|ויפ|tobacco',
 'תיקוני רכב':'מוסך|צמיגים|צמיגי|פנצר|פנצריה|פנצרייה|חלפים|טסט|רישוי|טיפול רכב|טיפול לרכב|איתוראן|ituran|פוינטר|pointer|שטיפת רכב|פחחות|car wash|garage|tires|tyres',
-'מתנות לאירועים ולשמחות':'מתנה|מתנות|חנות מתנות|פרחים|פרחי|בלונים|יום הולדת|חתונה|בר מצווה|בת מצווה|ברית|buyme|ביי מי|flowers|florist',
+'מתנות לאירועים ולשמחות':'מתנה|מתנות|חנות מתנות|בלונים|יום הולדת|חתונה|בר מצווה|בת מצווה|ברית|buyme|ביי מי',
 'עזרת/שמרטף':'שמרטף|בייביסיטר|babysitter|מטפלת|עוזרת|מנקה',
 'דמי כיס/ילדים':'דמי כיס|ילדים|צעצועים|toys|טויס|toys r us|טויס אר אס|kfar hashaashuim|כפר השעשועים|red pirate|הפיראט האדום',
 'יהדות/חגים':'בית כנסת|מזוזה|תפילין|אתרוג|לולב|ארבעת המינים|סידור|ציצית|נרות שבת|מעשר|צדקה|תרומה|כשרות|חג|פסח|חנוכה',
@@ -34,7 +34,7 @@ export const MERCHANTS_EXPENSE={
 'ריבית על המינוס':'ריבית חובה|ריבית על חריגה',
 'דמי כרטיס אשראי':'דמי כרטיס|דמי כרטיס אשראי',
 'הזמנות מחו״ל':'aliexpress|ali express|alibaba|temu|shein|ebay|amazon|amzn|asos|iherb|etsy|wish com|taobao|עלי אקספרס',
-'שונות':'מחסני חשמל|mahsanei hashmal|machsanei hashmal|mahsanei chashmal|ksp|איקאה|ikea|הום סנטר|home center|ace|אייס|באג|bug|אמזון|facebook|paybox|פייבוקס|ביט|bit|photo center|אינטרנט|בזק|bezeq|hot|הוט|חשמלאי|אינסטלטור|שיפוץ|ריהוט|מקרר|מזגן|תיקון|קורס|לימודים|אוניברסיטה|מכללה|שכר לימוד|בית ספר|צהרון|גן ילדים|שיעור|ספרים|ספר|הפניקס|הראל|מנורה|הכשרה|כלל ביטוח|עמלת בנק|ריבית|istore|מקס סטוק|max stock|office depot|אופיס דיפו|fox home|פוקס הום|hardware|ivory|איבורי|shekem electric|שקם אלקטריק|naaman|נעמן|kitan|כיתן|lilit|לילית|zara home|golf&co|גולף אנד קו|כלבו|kolbo|electronics|appliances|nespresso|נספרסו'
+'שונות':'פרחים|פרחי|תמונה ממוסגרת|מסגור|flowers|florist|מחסני חשמל|mahsanei hashmal|machsanei hashmal|mahsanei chashmal|ksp|איקאה|ikea|הום סנטר|home center|ace|אייס|באג|bug|אמזון|facebook|paybox|פייבוקס|ביט|bit|photo center|אינטרנט|בזק|bezeq|hot|הוט|חשמלאי|אינסטלטור|שיפוץ|ריהוט|מקרר|מזגן|תיקון|קורס|לימודים|אוניברסיטה|מכללה|שכר לימוד|בית ספר|צהרון|גן ילדים|שיעור|ספרים|ספר|הפניקס|הראל|מנורה|הכשרה|כלל ביטוח|עמלת בנק|ריבית|istore|מקס סטוק|max stock|office depot|אופיס דיפו|fox home|פוקס הום|hardware|ivory|איבורי|shekem electric|שקם אלקטריק|naaman|נעמן|kitan|כיתן|lilit|לילית|zara home|golf&co|גולף אנד קו|כלבו|kolbo|electronics|appliances|nespresso|נספרסו'
 };
 export const MERCHANTS_BUSINESS={
 'קידום ממומן':'ממומן|פייסבוק אדס|facebook ads|facebk|facebook|meta ads|meta platforms|גוגל אדס|google ads|adwords|טאבולה|taboola|outbrain|אאוטבריין|tiktok ads|גוגל תקציב',
