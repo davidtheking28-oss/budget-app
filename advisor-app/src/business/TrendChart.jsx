@@ -29,12 +29,14 @@ export default function TrendChart({ title = 'מגמות לאורך הזמן', l
     <section className={styles.card + (compact ? ' ' + layout.compact : '')}>
       <div className={layout.toolbar}>
       <div className={styles.cardHead}><h3 className={styles.cardTitle}>{title}</h3>{controls}</div>
+      {metrics.length > 1 && (
       <label className={layout.metricPicker}>
         <span>מדד להצגה בגרף</span>
         <select className={styles.select} value={metric.key} onChange={e => setActive(e.target.value)}>
           {metrics.map(m => <option key={m.key} value={m.key}>{m.label}</option>)}
         </select>
       </label>
+      )}
       </div>
       {hasValues ? <div className={styles.chartBox}><Line aria-label={`${title} · ${metric.label}: ${labels.map((label, i) => `${label}: ${metric.format(metric.values[i])}`).join(' · ')}`} data={data} options={options} /></div> : <div className={styles.chartEmpty + ' ' + layout.empty}><strong>כל הערכים במדד זה הם 0</strong><span>אפשר לבחור מדד אחר או לעדכן את נתוני התקופה.</span></div>}
       {footnote && <p className={styles.note}>{footnote}</p>}

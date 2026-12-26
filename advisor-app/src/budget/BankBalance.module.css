@@ -1,0 +1,9 @@
+.stack { display: flex; flex-direction: column; gap: var(--space-4); }
+.balance { margin: 0; font-size: var(--text-2xl, 2rem); font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
+.facts { display: flex; flex-wrap: wrap; gap: 12px 40px; margin: var(--space-3) 0 0; }
+.facts dt { color: var(--text2); font-size: var(--text-sm); }
+.facts dd { margin: 4px 0 0; font-size: var(--text-lg); font-weight: 800; font-variant-numeric: tabular-nums; }
+.positive { color: var(--green); }
+.negative, .balance.negative { color: var(--red); }
+.form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); margin-block-start: var(--space-3); }
+.field { display: flex; flex-direction: column; gap: 6px; color: var(--text2); font-size: var(--text-sm); font-weight: 600; }

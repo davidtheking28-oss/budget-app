@@ -10,6 +10,7 @@ import Budget from '../budget/Budget.jsx';
 import CombinedSummary from '../budget/CombinedSummary.jsx';
 import Credit from '../budget/Credit.jsx';
 import ObligationTiles from '../budget/ObligationTiles.jsx';
+import BankBalance from '../budget/BankBalance.jsx';
 import Crm from '../crm/Crm.jsx';
 import ClientDocuments from './ClientDocuments.jsx';
 import ClientAgreement from './ClientAgreement.jsx';
@@ -27,12 +28,12 @@ const Mortgage = lazyScreen(() => import('../budget/Mortgage.jsx'));
 const EconomicMapping = lazyScreen(() => import('../mapping/EconomicMapping.jsx'));
 
 const TABS = [
-  { key: 'mapping', label: 'מיפוי' },
-  { key: 'budget', label: 'תקציב' },
-  { key: 'assets', label: 'שווי נקי' },
-  { key: 'tasks', label: 'משימות' },
-  { key: 'documents', label: 'מסמכים' },
-  { key: 'history', label: 'היסטוריה' }
+  { key: 'mapping', label: 'מיפוי', icon: <><path d="M3 3v18h18" /><path d="M7 16v-5M12 16V7M17 16v-8" /></> },
+  { key: 'budget', label: 'תקציב', icon: <><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></> },
+  { key: 'assets', label: 'שווי נקי', icon: <><path d="M3 21h18M6 18v-7M10 18v-7M14 18v-7M18 18v-7M12 3l9 5H3z" /></> },
+  { key: 'tasks', label: 'משימות', icon: <><path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8" /></> },
+  { key: 'documents', label: 'מסמכים', icon: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M8 13h8M8 17h8" /></> },
+  { key: 'history', label: 'היסטוריה', icon: <><path d="M3 3v5h5" /><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8M12 7v5l4 2" /></> }
 ];
 
 export const CHIPS = [
@@ -196,7 +197,7 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
       <div className={navigation.navigation}>
         <div className={navigation.tabs} role="group" aria-label="אזור בכרטיס הלקוח">
           {TABS.map(t => (
-            <button key={t.key} type="button" className={tab === t.key ? navigation.tabActive : navigation.tab} aria-pressed={tab === t.key} onClick={() => changeTab(t.key)}>{t.label}</button>
+            <button key={t.key} type="button" className={tab === t.key ? navigation.tabActive : navigation.tab} aria-pressed={tab === t.key} onClick={() => changeTab(t.key)}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{t.icon}</svg>{t.label}</button>
           ))}
         </div>
         {client && <Button variant="ghost" onClick={openInNewWindow}>פתיחה בחלון חדש</Button>}
@@ -231,6 +232,7 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
           {view === 'mapping' && suspense(<EconomicMapping key={`${clientIdOrNull}:${mode}`} clientUserId={clientIdOrNull} advisorId={advisorId} />)}
           {view === 'budget' && (
             <>
+              {period === 'month' && <BankBalance key={`bank:${clientIdOrNull}:${mode}`} clientUserId={clientIdOrNull} advisorId={advisorId} />}
               <Budget onEditLinkedExpense={editLinkedExpense} key={`${clientIdOrNull}:${mode}:${ym.year}:${ym.month}`} period={period} actionsHost={period === 'avg' ? avgActionsHost : null} onPeriodChange={changePeriod} onDirtyChange={setDirty} focusCategory={null} clientUserId={clientIdOrNull} advisorId={advisorId} year={ym.year} month={ym.month} />
               {(period === 'month' || period === 'year') && <CombinedSummary yearly={period === 'year'} key={`${clientIdOrNull}:${ym.year}:${ym.month}`} clientUserId={clientIdOrNull} advisorId={advisorId} year={ym.year} month={ym.month} />}
             </>

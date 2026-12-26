@@ -115,6 +115,7 @@ const full = {
     { id: 'a5', name: 'תיק מניות IBKR', category: 'תיק השקעות', amount: 96000 }
   ],
   settings: { incomeSources: [{ name: 'משכורת', amount: 18400 }, { name: 'שיעורים פרטיים', amount: 450, daily: true }] },
+  bank_start: { amount: 8000, month: `${prev.getFullYear()}-${pad(prev.getMonth() + 1)}` },
   updated_at: iso(2),
   updated_by: CLIENT_A
 };
