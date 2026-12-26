@@ -254,8 +254,8 @@
 .flowToggle button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .flowToggleActive {
-  background: var(--accent) !important;
-  color: var(--accent-ink) !important;
+  background: var(--text) !important;
+  color: var(--surface) !important;
 }
 
 .breakdownBlock {
@@ -506,7 +506,7 @@
   font-weight: 700;
   cursor: pointer;
 }
-.viewPillOn { background: var(--accent); border-color: var(--accent); color: var(--primary-ink, #fff); }
+.viewPillOn { background: var(--text); border-color: var(--text); color: var(--surface); }
 .viewPill:focus-visible, .viewPillOn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 @media (min-width: 861px) {

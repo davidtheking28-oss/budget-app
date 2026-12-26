@@ -3,12 +3,13 @@ import { useBizRecords } from './useBizRecords.js';
 import { useProspects } from '../clients/useProspects.js';
 import { marketingMetrics, sumMarketing, funnelStats, monthFunnel, sumFunnel, leadMonthKey, percentLabel, periodsFor, shortLabel } from './bizMath.js';
 import MonthPicker, { monthName } from './MonthPicker.jsx';
+import HeaderAction from './HeaderAction.jsx';
+import metrics from './MetricsView.module.css';
 import TrendChart from './TrendChart.jsx';
 import Skeleton from '../components/Skeleton.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import { fmt } from '../format.js';
 import styles from './Business.module.css';
-import metrics from './MetricsView.module.css';
 
 const cost = value => (value === null ? 'לא זמין' : fmt(value));
 const count = value => value ?? 0;
@@ -184,16 +185,13 @@ function SalesBody({ advisorId, ym, scope }) {
 export default function MetricsView({ advisorId, kind, scope }) {
   const now = new Date();
   const [ym, setYm] = useState({ year: now.getFullYear(), month: now.getMonth() });
-  const subject = kind === 'marketing' ? 'שיווק' : 'מכירות';
-  const heading = scope === 'month' ? `${subject}: ${monthName(ym.month)} ${ym.year}` : scope === 'year' ? `${subject}: שנת ${ym.year}` : `${subject}: כל התקופה`;
   return (
     <div className={styles.stack}>
-      <section className={styles.card + ' ' + metrics.periodHeader}>
-        <div className={styles.cardHead} style={{ marginBottom: 0 }}>
-          <h3 className={styles.cardTitle}>{heading}</h3>
-          {scope !== 'full' && <MonthPicker year={ym.year} month={ym.month} withMonth={scope === 'month'} onChange={(year, month) => setYm({ year, month })} />}
-        </div>
-      </section>
+      {scope !== 'full' && (
+        <HeaderAction targetId="header-period-actions">
+          <MonthPicker year={ym.year} month={ym.month} withMonth={scope === 'month'} onChange={(year, month) => setYm({ year, month })} />
+        </HeaderAction>
+      )}
       {kind === 'marketing' ? <MarketingBody advisorId={advisorId} ym={ym} scope={scope} /> : <SalesBody advisorId={advisorId} ym={ym} scope={scope} />}
     </div>
   );

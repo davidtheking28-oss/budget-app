@@ -5,6 +5,7 @@ import { chartTheme } from '../categories.js';
 import { useBizRecords } from './useBizRecords.js';
 import { BUSINESS_TYPES, EXPENSE_CATEGORIES, financeMonth, financeRange, expenseBreakdown, percentLabel, ymKey, todayIso, num, previousPeriod, VAT_RATE, INCOME_TAX_RATE, NATIONAL_INSURANCE_RATE } from './bizMath.js';
 import MonthPicker, { monthName, MONTH_NAMES, yearOptions } from './MonthPicker.jsx';
+import HeaderAction from './HeaderAction.jsx';
 import Modal from './Modal.jsx';
 import Skeleton from '../components/Skeleton.jsx';
 import ErrorState from '../components/ErrorState.jsx';
@@ -254,7 +255,9 @@ function MonthView({ entries, ops, businessType, ym, onYm, initialModal }) {
     <div className={styles.stack}>
       <div className={layout.monthControls}>
         <BusinessTypeBar value={businessType} onChange={ops.setBusinessType} />
-        <MonthPicker year={ym.year} month={ym.month} onChange={(year, month) => onYm({ year, month })} />
+        <HeaderAction targetId="header-period-actions">
+          <MonthPicker year={ym.year} month={ym.month} onChange={(year, month) => onYm({ year, month })} />
+        </HeaderAction>
       </div>
       <section className={layout.monthSummary} aria-label="סיכום החודש">
         <div className={layout.netFact}>
@@ -460,7 +463,7 @@ export default function Finance({ advisorId, scope, onNavigate }) {
 
   if (scope === 'year') {
     const to = `${year}-12`;
-    return <RangeView key="year" entries={entries} ops={ops} businessType={businessType} scope={scope} onNavigate={onNavigate} from={`${year}-01`} to={to} title={String(year)} controls={<MonthPicker year={year} month={0} withMonth={false} onChange={y => setYear(y)} />} />;
+    return <RangeView key="year" entries={entries} ops={ops} businessType={businessType} scope={scope} onNavigate={onNavigate} from={`${year}-01`} to={to} title={String(year)} controls={<HeaderAction targetId="header-period-actions"><MonthPicker year={year} month={0} withMonth={false} onChange={y => setYear(y)} /></HeaderAction>} />;
   }
 
   if (scope === 'full') {

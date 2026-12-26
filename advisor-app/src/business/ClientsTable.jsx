@@ -171,7 +171,7 @@ export default function ClientsTable({ advisorId, clients, onOpen, onRemove }) {
           <option value="">כל הסטטוסים</option>
           {SERVICE_STATUSES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
         </select>
-        <button type="button" className={attentionOnly ? styles.btn : styles.btnGhost} aria-pressed={attentionOnly} onClick={() => setAttentionOnly(v => !v)}>דורשים טיפול {needing.length}</button>
+        <button type="button" className={attentionOnly ? styles.pillOn : styles.pill} aria-pressed={attentionOnly} onClick={() => setAttentionOnly(v => !v)}>דורשים טיפול {needing.length}</button>
         <span className={workspace.resultCount} role="status">{visible.length} מתוך {rows.length} לקוחות</span>
       </div>
       <section className={workspace.roster} aria-label="רשימת לקוחות">

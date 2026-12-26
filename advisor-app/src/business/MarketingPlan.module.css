@@ -11,7 +11,6 @@
 .emptyTasks { margin: 0; padding-block: var(--space-4); font-size: var(--text-sm); color: var(--text2); line-height: 1.6; }
 @media (max-width: 500px) { .networkForm { grid-template-columns: minmax(0, 1fr); } }
 
-.pageHeader { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 .monthOverview { padding: 16px 20px; }
 .monthOverview > div:first-child > div:first-child { margin-top: 0; }
 .monthMetrics .metric { border: 0; border-inline-start: 1px solid var(--border); border-radius: 0; background: transparent; padding: 10px 16px; }

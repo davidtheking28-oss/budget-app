@@ -3,6 +3,7 @@ import { useBizRecords } from './useBizRecords.js';
 import { marketingMetrics, planProgress, ymKey, periodsFor, shortLabel, followerTimeline } from './bizMath.js';
 import TrendChart from './TrendChart.jsx';
 import MonthPicker, { monthName } from './MonthPicker.jsx';
+import HeaderAction from './HeaderAction.jsx';
 import Modal from './Modal.jsx';
 import Skeleton from '../components/Skeleton.jsx';
 import ErrorState from '../components/ErrorState.jsx';
@@ -279,10 +280,9 @@ export default function MarketingPlan({ advisorId, onNavigate }) {
       monthLabel={`${monthName(ym.month)} ${ym.year}`}
       onNavigate={onNavigate}
       header={(
-        <div className={layout.pageHeader}>
-          <h3 className={styles.cardTitle}>שיווק: {monthName(ym.month)} {ym.year}</h3>
+        <HeaderAction targetId="header-period-actions">
           <MonthPicker year={ym.year} month={ym.month} onChange={(year, month) => setYm({ year, month })} />
-        </div>
+        </HeaderAction>
       )}
     />
   );
