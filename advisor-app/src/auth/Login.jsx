@@ -61,7 +61,7 @@ export default function Login({ recovery, onRecoveryDone }) {
     if (sending) return;
     setError('');
     if (!email.trim() || !password) { setError('הזן אימייל וסיסמה'); return; }
-    if (password.length < 6) { setError('הסיסמה חייבת להיות באורך 6 תווים לפחות'); return; }
+    if (password.length < 8) { setError('הסיסמה חייבת להיות באורך 8 תווים לפחות'); return; }
     if (!consentOk()) return;
     setSending(true);
     let created = false;
@@ -100,7 +100,7 @@ export default function Login({ recovery, onRecoveryDone }) {
   async function setNewPassword() {
     if (sending) return;
     setError('');
-    if (!password || password.length < 6) { setError('הסיסמה חייבת להיות באורך 6 תווים לפחות'); return; }
+    if (!password || password.length < 8) { setError('הסיסמה חייבת להיות באורך 8 תווים לפחות'); return; }
     setSending(true);
     try {
       const { error } = await supabase.auth.updateUser({ password });
