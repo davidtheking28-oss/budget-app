@@ -30,7 +30,7 @@ export default function SideNav({ nav, depts, activeNav, onNavChange, footer, lo
           const open = d.open && closed !== d.key;
           return (
           <div key={d.key}>
-            <button type="button" className={styles.dept + (open ? ' ' + styles.deptOpen : '')} onClick={() => toggle(d)} aria-expanded={open}>
+            <button type="button" className={styles.dept + (open ? ' ' + styles.deptOpen : '') + (d.open ? ' ' + styles.deptOn : '')} onClick={() => toggle(d)} aria-expanded={open}>
               <span className={styles.icon} aria-hidden="true">{d.icon}</span>
               <span>{d.label}</span>
               {!open && d.badge > 0 && <span className={styles.badge} aria-label={`${d.badge} ממתינים`}>{d.badge}</span>}

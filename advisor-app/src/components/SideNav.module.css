@@ -76,6 +76,7 @@ button.modeOn, button.modeOn:hover { background: var(--accent); color: var(--acc
 .item { transition: color .15s ease, background-color .15s ease, border-color .15s ease; }
 .dept { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 44px; padding: 10px 14px; border: none; border-radius: var(--radius-md); background: transparent; color: var(--workspace-text); font-family: inherit; font-size: var(--text-md); font-weight: 800; text-align: start; cursor: pointer; transition: background-color .15s ease; }
 .dept:hover { background: var(--workspace-glass); }
+.deptOn, .deptOn:hover { background: rgba(var(--accent-rgb), 0.22); color: var(--workspace-mint); }
 .dept:focus-visible { outline: 2px solid var(--workspace-mint); outline-offset: -2px; }
 .dept .badge + .chevron { margin-inline-start: 0; }
 .chevron { flex: none; margin-inline-start: auto; color: var(--workspace-muted); transform: rotate(90deg); }
