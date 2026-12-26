@@ -294,6 +294,32 @@ Deno.serve(async (req) => {
     vapidKeys,
   })
 
+  if (url.searchParams.get('action') === 'notify-support') {
+    const { id, to } = await req.json().catch(() => ({}))
+    const { data: message } = await admin.from('support_messages').select('topic,email,body').eq('id', id).maybeSingle()
+    if (!message || !to) return new Response(JSON.stringify({ sent: 0 }), { headers: CORS })
+    const { data: mine } = await admin.from('push_subscriptions').select('*').eq('user_id', to)
+    const payload = JSON.stringify({
+      title: `פניית תמיכה: ${message.topic || 'כללי'}`,
+      body: `${message.email ? `${message.email} · ` : ''}${message.body}`.slice(0, 400),
+      url: './',
+    })
+    let sent = 0
+    for (const sub of mine || []) {
+      try {
+        const subscriber = appServer.subscribe({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } })
+        await subscriber.pushTextMessage(payload, {})
+        sent++
+      } catch (err) {
+        const status = (err as { response?: Response })?.response?.status
+        if (status === 404 || status === 410) {
+          await admin.from('push_subscriptions').delete().eq('endpoint', sub.endpoint)
+        }
+      }
+    }
+    return new Response(JSON.stringify({ sent }), { headers: { ...CORS, 'Content-Type': 'application/json' } })
+  }
+
   const { data: subs } = await admin.from('push_subscriptions').select('*')
   if (!subs?.length) return new Response(JSON.stringify({ sent: 0 }), { headers: CORS })
 
