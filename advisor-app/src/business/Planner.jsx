@@ -396,7 +396,7 @@ export default function Planner({ advisorId }) {
 
         {meetingError && <p className={business.fieldError} role="alert">לא ניתן לעדכן כרגע את פגישות הלקוחות. יתבצע ניסיון נוסף אוטומטית.</p>}
         <p className={business.note + ' ' + styles.calendarHint}>לחיצה על משבצת ריקה מוסיפה אירוע. לחיצה על אירוע פותחת אותו לעריכה. פגישה עם לקוח קובעים דרך ״אירוע חדש״ ובחירת לקוח; לשינוי המועד נכנסים לכרטיס הלקוח.</p>
-        <div className={styles.scroll} tabIndex={0} role="region" aria-label="יומן שעות — גלילה לצפייה בכל השעות והימים">
+        <div className={styles.scroll} tabIndex={0} role="region" aria-label="יומן שעות">
           <div className={view === 'week' ? styles.wide : undefined}>
             <div className={styles.head} style={{ '--n': columns.length }}>
               <div />
