@@ -14,3 +14,5 @@ skills-lock.json
 *.pem
 *.key
 !.env.example
+.claude/skills/cc-design
+.claude/skills/gstack
