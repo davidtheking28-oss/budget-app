@@ -87,17 +87,26 @@ button.modeOn, button.modeOn:hover { background: var(--accent); color: var(--acc
 .resize:hover { background: var(--workspace-glass); color: var(--workspace-text); }
 .resize:focus-visible { outline: 2px solid var(--workspace-mint); outline-offset: 2px; }
 
-div:has(> .compact) { --side-w: 96px; }
-.compact { padding-inline: 8px; overflow: visible; }
-.compact .brand { flex-direction: column; gap: 8px; padding-inline: 0; }
+div:has(> .compact) { --side-w: 88px; }
+.compact { padding: 16px 8px 12px; overflow: visible; }
+.compact .brand { flex-direction: column; gap: 10px; padding: 0 0 14px; }
 .compact .brand > span { display: none; }
-.compact .resize { margin-inline-start: 0; }
-.compact .modes { flex-direction: column; }
+.compact .brand > img { width: 42px; height: 42px; }
+.compact .resize { width: 28px; height: 28px; margin-inline-start: 0; border: none; border-radius: 999px; background: var(--workspace-glass); }
+.compact .modes { flex-direction: column; gap: 2px; margin-block: 12px 6px; padding: 3px; }
+.compact .mode { padding: 6px 0; font-size: var(--text-xs); }
 .compact .group { display: none; }
-.compact .dept, .compact .item { position: relative; flex-direction: column; justify-content: center; gap: 4px; min-height: 58px; padding: 8px 2px; font-size: var(--text-xs); text-align: center; }
+.compact .nav { gap: 2px; }
+.compact .dept, .compact .item { position: relative; flex-direction: column; justify-content: center; gap: 4px; min-height: 62px; padding: 6px 0; color: var(--workspace-muted); font-size: var(--text-xs); font-weight: 700; text-align: center; }
+.compact .dept:hover, .compact .item:hover { background: transparent; color: var(--workspace-text); }
+.compact .deptOn, .compact .deptOn:hover, .compact .itemOn, .compact .itemOn:hover { background: transparent; color: var(--workspace-mint); }
+.compact .icon { width: 48px; height: 32px; border-radius: 999px; opacity: 1; transition: background-color .15s ease; }
+.compact .icon svg { width: 21px; height: 21px; }
+.compact .dept:hover .icon, .compact .item:hover .icon { background: var(--workspace-glass); }
+.compact .deptOn .icon, .compact .itemOn .icon { background: rgba(var(--accent-rgb), 0.26); }
 .compact .chevron { display: none; }
-.compact .badge { position: absolute; top: 2px; inset-inline-end: 8px; margin: 0; }
+.compact .badge { position: absolute; top: 2px; inset-inline-end: 8px; min-width: 18px; height: 18px; margin: 0; padding: 0 5px; border: 2px solid var(--workspace-rail); font-size: 11px; line-height: 14px; }
 .compact .footer > div > button { justify-content: center; padding-inline: 0; }
 .compact .footer > div > button > span + span, .compact .footer > div > button > svg { display: none; }
 .compact .footer > div > div { width: 220px; }
-.compact .legal > div:first-child { flex-direction: column; align-items: center; gap: 4px; padding-inline: 0; }
+.compact .legal > div:first-child { flex-direction: column; align-items: center; gap: 2px; padding-inline: 0; font-size: 11px; opacity: 0.8; }
