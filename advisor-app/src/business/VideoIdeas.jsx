@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import { useBizRecords } from './useBizRecords.js';
 import { IDEA_POOL, IDEA_TOPICS } from './videoIdeasPool.js';
-import { todayIso } from './bizMath.js';
 import HeaderAction from './HeaderAction.jsx';
 import Modal from './Modal.jsx';
 import IdeaDialog, { STATUSES, ideaTitle } from './IdeaDialog.jsx';
