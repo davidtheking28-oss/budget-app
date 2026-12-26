@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../supabaseClient.js';
 import { toast } from '../toast.js';
+import { screenCache } from '../screenCache.js';
 import Skeleton from '../components/Skeleton.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import styles from './Business.module.css';
@@ -12,7 +13,8 @@ const IMAGE = /\.(png|jpe?g|webp|gif)$/i;
 const countLabel = n => n === 1 ? 'קובץ אחד' : `${n} קבצים`;
 
 export default function ClientDocuments({ advisorId, clientId, client, onChanged }) {
-  const [all, setRows] = useState(null);
+  const cacheKey = 'documents|' + clientId;
+  const [all, setRows] = useState(screenCache.get(cacheKey) || null);
   const [previews, setPreviews] = useState({});
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -25,7 +27,7 @@ export default function ClientDocuments({ advisorId, clientId, client, onChanged
     return () => { window.removeEventListener('focus', refresh); window.clearInterval(timer); };
   }, []);
 
-  useEffect(() => { setRows(null); setPreviews({}); }, [clientId, attempt]);
+  useEffect(() => { setRows(screenCache.get(cacheKey) || null); setPreviews({}); }, [clientId, attempt, cacheKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -34,6 +36,7 @@ export default function ClientDocuments({ advisorId, clientId, client, onChanged
       .then(async ({ data, error: err }) => {
         if (cancelled) return;
         if (err) { setError(true); return; }
+        screenCache.set(cacheKey, data || []);
         setRows(data || []);
         const images = (data || []).filter(r => IMAGE.test(r.file_name)).map(r => r.path);
         if (!images.length) return;
@@ -41,7 +44,7 @@ export default function ClientDocuments({ advisorId, clientId, client, onChanged
         if (!cancelled && signed.data) setPreviews(Object.fromEntries(signed.data.filter(item => item.signedUrl).map(item => [item.path, item.signedUrl])));
       });
     return () => { cancelled = true; };
-  }, [clientId, attempt, refreshed]);
+  }, [clientId, attempt, refreshed, cacheKey]);
 
   async function setWaived(docs_waived) {
     const { error: err } = await supabase.from('advisor_clients').update({ docs_waived }).eq('id', client.id).eq('advisor_id', advisorId);

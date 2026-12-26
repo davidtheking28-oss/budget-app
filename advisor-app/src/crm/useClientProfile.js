@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../supabaseClient.js';
 import { toast } from '../toast.js';
+import { screenCache } from '../screenCache.js';
 
 export function useClientProfile(advisorId, clientId) {
-  const [profile, setProfile] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const key = 'profile|' + advisorId + '|' + clientId;
+  const [profile, setProfile] = useState(screenCache.get(key) || null);
+  const [loading, setLoading] = useState(!screenCache.has(key));
+  const loadedKey = useRef(screenCache.has(key) ? key : null);
   const [error, setError] = useState(null);
   const requestIdRef = useRef(0);
 
   const reload = useCallback(async () => {
     if (!advisorId || !clientId) return;
     const requestId = ++requestIdRef.current;
-    setLoading(true);
+    setLoading(!screenCache.has(key));
     const { data: base, error } = await supabase
       .from('advisor_clients')
       .select('id, name, phone, created_at')
@@ -32,10 +35,12 @@ export function useClientProfile(advisorId, clientId) {
     if (requestId !== requestIdRef.current) return;
     if (error || noteError) { setError(error || noteError); setLoading(false); return; }
     setError(null);
+    loadedKey.current = key;
     setProfile(data);
     setLoading(false);
-  }, [advisorId, clientId]);
+  }, [advisorId, clientId, key]);
 
+  useEffect(() => { if (loadedKey.current === key) screenCache.set(key, profile); }, [key, profile]);
   useEffect(() => { reload(); }, [reload]);
 
   async function save({ name, phone, background }) {

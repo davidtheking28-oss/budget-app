@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase, SUPA_URL } from '../supabaseClient.js';
 import { toast } from '../toast.js';
+import { screenCache } from '../screenCache.js';
 
 // Fire-and-forget: tells the client right away instead of waiting for the daily
 // push cron to pick the meeting up (up to 24h later). A network hiccup here is
@@ -55,9 +56,12 @@ export async function suggestTasksFromSummary(summary) {
 }
 
 export function useClientCrm(advisorId, clientId, onRestore) {
-  const [tasks, setTasks] = useState([]);
-  const [meetings, setMeetings] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const key = 'crm|' + advisorId + '|' + clientId;
+  const hit = screenCache.get(key);
+  const [tasks, setTasks] = useState(hit?.tasks || []);
+  const [meetings, setMeetings] = useState(hit?.meetings || []);
+  const [loading, setLoading] = useState(!hit);
+  const loadedKey = useRef(hit ? key : null);
   const [error, setError] = useState(null);
   const requestIdRef = useRef(0);
   const activeRef = useRef(false);
@@ -66,7 +70,7 @@ export function useClientCrm(advisorId, clientId, onRestore) {
   const reload = useCallback(async (background = false) => {
     if (!advisorId || !clientId) return;
     const requestId = ++requestIdRef.current;
-    if (!background) setLoading(true);
+    if (!background) setLoading(!screenCache.has(key));
     try {
       const [tasksRes, meetingsRes] = await Promise.all([
         supabase.from('advisor_tasks').select('*').eq('advisor_id', advisorId).eq('client_id', clientId).order('created_at', { ascending: false }),
@@ -76,6 +80,7 @@ export function useClientCrm(advisorId, clientId, onRestore) {
       const firstError = tasksRes.error || meetingsRes.error;
       if (firstError) throw firstError;
       setError(null);
+      loadedKey.current = key;
       setTasks((tasksRes.data || []).sort((a, b) => (a.done === b.done ? 0 : a.done ? 1 : -1)));
       setMeetings(meetingsRes.data || []);
     } catch (err) {
@@ -83,8 +88,9 @@ export function useClientCrm(advisorId, clientId, onRestore) {
     } finally {
       if (requestId === requestIdRef.current) setLoading(false);
     }
-  }, [advisorId, clientId]);
+  }, [advisorId, clientId, key]);
 
+  useEffect(() => { if (loadedKey.current === key) screenCache.set(key, { tasks, meetings }); }, [key, tasks, meetings]);
   useEffect(() => { const requests = requestIdRef; reload(); return () => { requests.current++; }; }, [reload]);
   useEffect(() => {
     const refresh = () => { if (!document.hidden) reload(true); };

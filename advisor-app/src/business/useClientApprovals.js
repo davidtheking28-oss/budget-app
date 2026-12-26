@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../supabaseClient.js';
+import { screenCache } from '../screenCache.js';
 
 const TRASH_DAYS = 30;
 
 export function useClientApprovals(advisorId) {
-  const [links, setLinks] = useState([]);
-  const [archive, setArchive] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const key = 'approvals|' + advisorId;
+  const [links, setLinks] = useState(screenCache.get(key)?.links || []);
+  const [archive, setArchive] = useState(screenCache.get(key)?.archive || []);
+  const [loading, setLoading] = useState(!screenCache.has(key));
   const [error, setError] = useState(null);
 
   const load = useCallback(async () => {
     if (!advisorId) return;
-    setLoading(true);
+    setLoading(!screenCache.has(key));
     setError(null);
     try {
       const [{ data: baseRows, error: linkError }, { data: archiveRows, error: archiveError }, { data: noteRows, error: noteError }] = await Promise.all([
@@ -25,14 +27,16 @@ export function useClientApprovals(advisorId) {
       const cutoff = Date.now() - TRASH_DAYS * 86400000;
       const expired = (archiveRows || []).filter(r => r.state === 'trashed' && new Date(r.created_at).getTime() < cutoff);
       if (expired.length) await supabase.from('advisor_client_archive').delete().eq('advisor_id', advisorId).in('id', expired.map(r => r.id));
-      setLinks(linkRows || []);
-      setArchive((archiveRows || []).filter(r => !expired.includes(r)));
+      const kept = (archiveRows || []).filter(r => !expired.includes(r));
+      screenCache.set(key, { links: linkRows, archive: kept });
+      setLinks(linkRows);
+      setArchive(kept);
     } catch (err) {
       setError(err);
     } finally {
       setLoading(false);
     }
-  }, [advisorId]);
+  }, [advisorId, key]);
 
   useEffect(() => { load(); }, [load]);
 

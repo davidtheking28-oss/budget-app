@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../supabaseClient.js';
 import { toast } from '../toast.js';
+import { screenCache } from '../screenCache.js';
 import Skeleton from '../components/Skeleton.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import Button from '../components/Button.jsx';
@@ -10,18 +11,20 @@ import { AGREEMENTS_CHANGED } from './useAgreementSigns.js';
 import { agreementPrintHtml, formatAuditEvents, formatBirthDate, whenImagesLoaded } from './agreementAudit.js';
 
 export default function ClientAgreement({ clientId, advisorId }) {
-  const [record, setRecord] = useState(undefined);
+  const cacheKey = 'agreement|' + clientId;
+  const [record, setRecord] = useState(screenCache.get(cacheKey));
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    setRecord(undefined);
+    setRecord(screenCache.get(cacheKey));
     setError(false);
     supabase.from('client_agreements').select('*').eq('user_id', clientId).order('signed_at', { ascending: false }).limit(1).maybeSingle()
       .then(({ data, error: err }) => {
         if (cancelled) return;
         if (err) { setError(true); return; }
+        screenCache.set(cacheKey, data || null);
         setRecord(data || null);
         if (data && advisorId) {
           supabase.from('client_agreement_views').upsert({ advisor_id: advisorId, agreement_id: data.id }, { onConflict: 'advisor_id,agreement_id', ignoreDuplicates: true })
@@ -29,7 +32,7 @@ export default function ClientAgreement({ clientId, advisorId }) {
         }
       });
     return () => { cancelled = true; };
-  }, [clientId, advisorId, attempt]);
+  }, [clientId, advisorId, attempt, cacheKey]);
 
   async function print() {
     const win = window.open('', '_blank');

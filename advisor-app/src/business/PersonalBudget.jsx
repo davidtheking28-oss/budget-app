@@ -1,5 +1,5 @@
 import { Suspense, useRef, useState } from 'react';
-import { lazyRetry } from '../lazyRetry.js';
+import { lazyScreen } from '../lazyRetry.js';
 import { useEnter } from '../motion.js';
 import { BudgetModeContext } from '../budget/useClientBudget.js';
 import { addMonths } from '../budget/monthUtils.js';
@@ -13,8 +13,8 @@ import Skeleton from '../components/Skeleton.jsx';
 import { CHIPS, TABS } from './ClientView.jsx';
 import styles from './Business.module.css';
 
-const Mortgage = lazyRetry(() => import('../budget/Mortgage.jsx'));
-const EconomicMapping = lazyRetry(() => import('../mapping/EconomicMapping.jsx'));
+const Mortgage = lazyScreen(() => import('../budget/Mortgage.jsx'));
+const EconomicMapping = lazyScreen(() => import('../mapping/EconomicMapping.jsx'));
 
 const PERIODS = [
   { key: 'month', label: 'חודשי' },

@@ -6,6 +6,7 @@ import { netWorthFigures } from '../budget/netWorth.js';
 import { MONTH_NAMES, mk } from '../budget/monthUtils.js';
 import { meetingPosition, meetingsOf, nextMeeting, readJourney, syncJourneyMeetings, meetingStatusLabel } from './journeyMath.js';
 import { fmt } from '../format.js';
+import { screenCache } from '../screenCache.js';
 import Skeleton from '../components/Skeleton.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import shared from './Business.module.css';
@@ -14,7 +15,8 @@ import styles from './ClientOverview.module.css';
 const formatDay = iso => iso.slice(0, 10).split('-').reverse().join('/');
 
 function useFollowUp(advisorId, clientId, linkId) {
-  const [state, setState] = useState(null);
+  const key = 'followup|' + advisorId + '|' + clientId + '|' + linkId;
+  const [state, setState] = useState(screenCache.get(key) || null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true, request = 0;
@@ -27,18 +29,20 @@ function useFollowUp(advisorId, clientId, linkId) {
       ]);
       if (!alive || current !== request) return;
       if (tasks.error || meetings.error || deal.error) { setState(prev => prev || { error: true }); return; }
-      setState({
+      const next = {
         tasks: (tasks.data || []).filter(t => !t.done).sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999')),
         journey: syncJourneyMeetings(deal.data?.[0]?.journey, meetings.data || [])
-      });
+      };
+      screenCache.set(key, next);
+      setState(next);
     };
     refresh();
     const onFocus = () => { if (!document.hidden) refresh(); };
     const timer = window.setInterval(onFocus, 15000);
     window.addEventListener('focus', onFocus);
     return () => { alive = false; window.clearInterval(timer); window.removeEventListener('focus', onFocus); };
-  }, [advisorId, clientId, linkId, attempt]);
-  return [state, () => { setState(null); setAttempt(n => n + 1); }];
+  }, [advisorId, clientId, linkId, attempt, key]);
+  return [state, () => { screenCache.delete(key); setState(null); setAttempt(n => n + 1); }];
 }
 
 function Card({ label, value, tone, note, onOpen }) {

@@ -29,7 +29,7 @@ beforeEach(() => {
   const window = new EventTarget(); window.setInterval = vi.fn(() => 1); window.clearInterval = vi.fn();
   vi.stubGlobal('window', window); const document = new EventTarget(); document.hidden = false; vi.stubGlobal('document', document);
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(async () => { vi.unstubAllGlobals(); (await import('../screenCache.js')).screenCache.clear(); });
 async function setup() {
   const { useClientCrm: readCrm } = await import('./useClientCrm.js');
   const render = () => { state.si = 0; state.ri = 0; return readCrm('advisor', 'client'); };
