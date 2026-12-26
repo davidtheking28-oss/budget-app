@@ -15,6 +15,7 @@ import Crm from '../crm/Crm.jsx';
 import ClientDocuments from './ClientDocuments.jsx';
 import ClientAgreement from './ClientAgreement.jsx';
 import ClientHistory from './ClientHistory.jsx';
+import StartSummary from './StartSummary.jsx';
 import HeaderMonthNav from '../components/HeaderMonthNav.jsx';
 import HeaderTabs from '../components/HeaderTabs.jsx';
 import ClientOverview from './ClientOverview.jsx';
@@ -36,7 +37,7 @@ export const TABS = [
   { key: 'assets', label: 'שווי נקי', icon: <><path d="M3 21h18M6 18v-7M10 18v-7M14 18v-7M18 18v-7M12 3l9 5H3z" /></> },
   { key: 'tasks', label: 'משימות', icon: <><path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8" /></> },
   { key: 'documents', label: 'מסמכים', icon: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M8 13h8M8 17h8" /></> },
-  { key: 'history', label: 'היסטוריה', icon: <><path d="M3 3v5h5" /><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8M12 7v5l4 2" /></> }
+  { key: 'summary', label: 'סיכום', icon: <><path d="M3 17l6-6 4 4 8-8" /><path d="M15 7h6v6" /></> }
 ];
 
 export const CHIPS = [
@@ -269,10 +270,12 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
               <ClientAgreement key={`agreement:${clientIdOrNull}`} clientId={clientIdOrNull} advisorId={advisorId} />
             </div>
           )}
-          {view === 'history' && (
+          {view === 'summary' && (
             <div className={styles.stack}>
-              <Heading title="היסטוריה" text="מה היה לפני כל שינוי במיפוי, בתקציב ובתיק הלקוח." />
-              <ClientHistory key={clientIdOrNull} clientId={clientIdOrNull} advisorId={advisorId} />
+              <Heading title="סיכום" text="איך התחלנו את הליווי ואיפה אנחנו היום." />
+              <div className={styles.toolbar}>{modeToggle}</div>
+              <StartSummary key={`${clientIdOrNull}:${mode}`} clientUserId={clientIdOrNull} advisorId={advisorId} />
+              {mode === 'personal' && <ClientHistory key={clientIdOrNull} clientId={clientIdOrNull} advisorId={advisorId} />}
             </div>
           )}
           {view === 'credit' && <Credit key={`${chip}:${ym.year}:${ym.month}`} focus={CHIPS.find(c => c.key === chip)?.focus} clientUserId={clientIdOrNull} advisorId={advisorId} year={ym.year} month={ym.month} />}

@@ -1,0 +1,12 @@
+.table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.table th, .table td { padding: 12px 8px; border-bottom: 1px solid var(--border); text-align: start; vertical-align: middle; }
+.table thead th { color: var(--text2); font-size: var(--text-sm); font-weight: 700; }
+.table tbody th { color: var(--text); font-size: var(--text-sm); font-weight: 600; width: 34%; }
+.table td { color: var(--text); font-size: var(--text-lg); font-weight: 800; width: 22%; }
+.table small { display: inline-block; margin-inline-start: 8px; color: var(--text2); font-size: var(--text-xs); font-weight: 600; }
+.table td.good { color: var(--green); }
+.table td.bad { color: var(--red); }
+.input { max-width: 160px; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); margin-block-start: var(--space-3); }
+.date { display: flex; flex-direction: column; gap: 6px; color: var(--text2); font-size: var(--text-sm); font-weight: 600; }
