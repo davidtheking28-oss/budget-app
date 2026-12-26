@@ -1,4 +1,4 @@
-.stateCard { padding: 28px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-card); }
+.stateCard { padding: 28px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-card); }
 .emptyHeading { display: flex; align-items: center; gap: 16px; }
 .emptyHeading h2 { margin: 0; color: var(--text); font-size: var(--text-lg); font-weight: 800; }
 .emptyHeading p { margin: 4px 0 0; color: var(--text2); font-size: var(--text-sm); }

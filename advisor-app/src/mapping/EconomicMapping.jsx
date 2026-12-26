@@ -229,9 +229,10 @@ function addFiles(setQueue, fileList, defaultMonth, onDropped) {
   });
 }
 
-// One teal family, darkest for the largest slice and lighter down the ranks, so the ring
+// One blue family, darkest for the largest slice and lighter down the ranks, so the ring
 // reads as an ordered list. The catch-all "אחר" slice is neutral grey, never a hue.
-const DONUT_RAMP = ['#0b665d', '#157e73', '#2a978b', '#4aaea2', '#72c3b8', '#9bd5cc', '#bfe5df'];
+const DONUT_RAMP = ['#063a75', '#0a55ab', '#0a72de', '#3d92f0', '#6fb0f6', '#9ecbfa', '#cce3fd'];
+const DONUT_RAMP_DARK = ['#d6e8fe', '#a9d0fb', '#7db8f8', '#529ff3', '#2b86ea', '#1f6fca', '#1d5cab'];
 const DONUT_OTHER = '#8b95a1';
 function isDarkSurface(color) {
   const m = String(color).match(/#([0-9a-f]{6})/i);
@@ -243,7 +244,7 @@ function donutColor(items, i, dark) {
   const ranked = items.filter(x => x.name !== 'אחר').length;
   const step = ranked <= 3 ? 2 : 1;
   const at = Math.min(i * step, DONUT_RAMP.length - 1);
-  return dark ? DONUT_RAMP[DONUT_RAMP.length - 1 - at] : DONUT_RAMP[at];
+  return dark ? DONUT_RAMP_DARK[at] : DONUT_RAMP[at];
 }
 
 const monthsLabel = n => (n === 1 ? 'חודש אחד' : `${n} חודשים`);

@@ -1,6 +1,6 @@
 .section { display: flex; flex-direction: column; gap: var(--space-3); }
 .title { margin: 0; font-family: var(--font-display); font-size: var(--text-lg); font-weight: 700; color: var(--text); }
-.card { max-width: 760px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-5); }
+.card { max-width: 760px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-5); }
 .table { width: 100%; border-collapse: collapse; font-size: var(--text-base); color: var(--text); font-variant-numeric: tabular-nums; }
 .table th, .table td { padding: 12px 8px; text-align: start; white-space: nowrap; }
 .table thead th, .table thead td { padding-block: 8px; background: none; font-size: var(--text-sm); font-weight: 600; color: var(--text2); }

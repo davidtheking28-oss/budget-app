@@ -10,6 +10,7 @@ import { formatDate, getMonthTx } from './monthUtils.js';
 import { updateItem, removeItem } from './itemHelpers.js';
 import { filterMonthTx, txPatchFromForm } from './txHelpers.js';
 import styles from './MonthTransactions.module.css';
+import controls from '../business/Business.module.css';
 import { listMotion } from '../motion.js';
 
 const FILTERS = [
@@ -66,12 +67,12 @@ export default function MonthTransactions({ data, save, mode, year, month, trans
 
   const content = (
     <>
-        {!transactionFilter && <div className={styles.filters} role="group" aria-label="סינון עסקאות">
+        {!transactionFilter && <div className={controls.segment + ' ' + styles.filters} role="group" aria-label="סינון עסקאות">
           {FILTERS.map(f => (
             <button
               key={f.key}
               type="button"
-              className={styles.filter + (filter === f.key ? ' ' + styles.active : '')}
+              className={filter === f.key ? controls.segBtnOn : controls.segBtn}
               aria-pressed={filter === f.key}
               onClick={() => setFilter(f.key)}
             >

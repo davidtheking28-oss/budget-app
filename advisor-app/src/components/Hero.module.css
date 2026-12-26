@@ -101,7 +101,7 @@
 
 .neutral { color: var(--text); }
 
-.hero { border-radius: var(--radius-lg); }
+.hero { border-radius: var(--radius-md); }
 .hero .note { line-height: 1.6; }
 .hero .sideItem { border-inline-start: 1px solid var(--border); padding: 8px 20px; }
 @media (min-width: 861px) { .hero { display: grid; grid-template-columns: 1.1fr 1fr; padding: 28px 32px; gap: 24px; border-inline-start: 1px solid var(--border); } .hero .value { font-size: 2.5rem; line-height: 1.1; } .hero .valueCompact { font-size: 30px; } .hero .side { margin: 0; display: flex; justify-content: flex-end; } .hero .sideValue { font-size: var(--text-stat); } .hero .sideValueSecondary { font-size: var(--text-base); } }
