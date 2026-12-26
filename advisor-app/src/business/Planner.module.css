@@ -50,8 +50,8 @@
 .eventNote { resize: vertical; min-height: 72px; }
 .deleteEvent { margin-inline-start: auto; color: var(--red); }
 
-.availability { margin-top: 12px; padding: 14px 16px; }
-.availabilitySummary { cursor: pointer; font-weight: 600; }
+.availabilityTitle { margin: 0; font-size: var(--text-sm); font-weight: 700; }
+.blockSection { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
 .autoConfirm { display: flex; align-items: center; gap: 8px; margin: 10px 0; cursor: pointer; }
 .availabilityDays { display: grid; gap: 8px; }
 .availabilityRow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

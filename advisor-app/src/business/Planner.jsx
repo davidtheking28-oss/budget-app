@@ -84,9 +84,9 @@ function EventModal({ draft, clients, onClose, onSave, onDelete }) {
   }
 
   return (
-    <Modal title={draft.id ? 'עריכת אירוע' : draft.n === BLOCK_NAME && draft.t === 'rest' ? 'חסימת שעות' : 'אירוע חדש'} onClose={onClose}>
+    <Modal title={draft.id ? 'עריכת אירוע' : 'אירוע חדש'} onClose={onClose}>
       <form className={business.formGrid} onSubmit={submit}>
-        {!draft.id && draft.n !== BLOCK_NAME && clients.length > 0 && <label className={business.fieldLabel}>פגישה עם לקוח<select className={business.select} value={form.client || ''} onChange={set('client')}><option value="">ללא לקוח (אירוע רגיל)</option>{clients.map(c => <option key={c.client_id} value={c.client_id}>{c.name || c.client_email}</option>)}</select></label>}
+        {!draft.id && clients.length > 0 && <label className={business.fieldLabel}>פגישה עם לקוח<select className={business.select} value={form.client || ''} onChange={set('client')}><option value="">ללא לקוח (אירוע רגיל)</option>{clients.map(c => <option key={c.client_id} value={c.client_id}>{c.name || c.client_email}</option>)}</select></label>}
         {form.client ? <p className={business.note}>הפגישה תופיע אצל הלקוח לאישור ותיספר בתהליך שלו. משכה שעה.</p> : <>
         <label className={business.fieldLabel}>כותרת<input className={business.input} value={form.n} maxLength={60} onChange={set('n')} /></label>
         <div className={business.fieldLabel} role="group" aria-label="קטגוריה">קטגוריה
@@ -117,14 +117,22 @@ function EventModal({ draft, clients, onClose, onSave, onDelete }) {
   );
 }
 
-function AvailabilityPanel({ availability, onChange }) {
+function AvailabilityModal({ availability, initial, onChange, onBlock, onClose }) {
   const times = useMemo(timeOptions, []);
+  const [block, setBlock] = useState(initial);
+  const [error, setError] = useState('');
+  function submitBlock(e) {
+    e.preventDefault();
+    if (!block.date) { setError('בחר תאריך.'); return; }
+    if (mins(block.e) <= mins(block.s)) { setError('שעת הסיום צריכה להיות אחרי שעת ההתחלה.'); return; }
+    onBlock(block);
+  }
   const current = availability || DEFAULT_AVAILABILITY;
   const day = i => current.days?.[i] || DEFAULT_AVAILABILITY.days[i];
   const setDay = (i, patch) => onChange({ ...current, days: { ...DEFAULT_AVAILABILITY.days, ...current.days, [i]: { ...day(i), ...patch } } });
   return (
-    <details className={business.card + ' ' + styles.availability}>
-      <summary className={styles.availabilitySummary}>זמינות לפגישות עם לקוחות</summary>
+    <Modal title="זמינות ללקוחות" onClose={onClose}>
+      <h4 className={styles.availabilityTitle}>שעות קבועות בכל שבוע</h4>
       <p className={business.note}>לקוחות יכולים לקבוע פגישה של שעה בשעות המסומנות כאן. כל אירוע ביומן חוסם את השעות שלו ללקוחות, וגם פגישה שכבר נקבעה.</p>
       <label className={styles.autoConfirm}>
         <input type="checkbox" checked={!!current.auto} onChange={e => { if (e.target.checked) { try { if (typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission(); } catch { /* notifications unsupported */ } } onChange({ ...current, days: { ...DEFAULT_AVAILABILITY.days, ...current.days }, auto: e.target.checked }); }} />
@@ -143,7 +151,17 @@ function AvailabilityPanel({ availability, onChange }) {
           );
         })}
       </div>
-    </details>
+      <form className={business.formGrid + ' ' + styles.blockSection} onSubmit={submitBlock}>
+        <h4 className={styles.availabilityTitle}>חסימה בתאריך מסוים</h4>
+        <label className={business.fieldLabel}>תאריך<input className={business.input} type="date" value={block.date} onChange={e => setBlock({ ...block, date: e.target.value })} /></label>
+        <div className={business.formRow}>
+          <label className={business.fieldLabel}>משעה<select className={business.select + ' ' + styles.timeSelect} value={block.s} onChange={e => setBlock({ ...block, s: e.target.value })}>{times.slice(0, 48).map(t => <option key={t} value={t}>{t}</option>)}</select></label>
+          <label className={business.fieldLabel}>עד שעה<select className={business.select + ' ' + styles.timeSelect} value={block.e} onChange={e => setBlock({ ...block, e: e.target.value })}>{times.slice(1).map(t => <option key={t} value={t}>{t}</option>)}</select></label>
+        </div>
+        {error && <p className={business.fieldError} role="alert">{error}</p>}
+        <div><button type="submit" className={business.btn}>חסימה</button></div>
+      </form>
+    </Modal>
   );
 }
 
@@ -154,6 +172,7 @@ export default function Planner({ advisorId }) {
   const [view, setView] = useState(() => (window.innerWidth < 700 ? 'day' : 'week'));
   const [cursor, setCursor] = useState(() => new Date());
   const [draft, setDraft] = useState(null);
+  const [availabilityOpen, setAvailabilityOpen] = useState(false);
   const [meetings, setMeetings] = useState([]);
   const [meetingError, setMeetingError] = useState(false);
   const [clients, setClients] = useState([]);
@@ -288,11 +307,14 @@ export default function Planner({ advisorId }) {
     setDraft({ id: null, date: isoOf(date), s: hhmm(s), e: hhmm(Math.min(1440, s + 60)), t: 'biz', n: '', o: '' });
   }
 
-  function openAdd() {
-    const list = calendarEvents[selectedIso] || [];
+  function nextFree() {
     let start = 540;
-    for (const ev of list) { const e = mins(ev.e); if (e > start && e <= 1320) start = e; }
-    openNew(cursor, start);
+    for (const ev of calendarEvents[selectedIso] || []) { const e = mins(ev.e); if (e > start && e <= 1320) start = e; }
+    return start;
+  }
+
+  function openAdd() {
+    openNew(cursor, nextFree());
   }
 
   function slotClick(e, date) {
@@ -332,11 +354,10 @@ export default function Planner({ advisorId }) {
 
   }
 
-  function openBlock() {
-    const list = calendarEvents[selectedIso] || [];
-    let start = 540;
-    for (const ev of list) { const e = mins(ev.e); if (e > start && e <= 1320) start = e; }
-    setDraft({ id: null, date: selectedIso, s: hhmm(start), e: hhmm(Math.min(1440, start + 60)), t: 'rest', n: BLOCK_NAME, o: '' });
+  function blockHours({ date, s, e }) {
+    saveEvent({ id: null, date, s, e, t: 'rest', n: BLOCK_NAME, o: '' });
+    setAvailabilityOpen(false);
+    toast('השעות נחסמו ללקוחות', 'success');
   }
 
   function copyWeek() {
@@ -389,7 +410,7 @@ export default function Planner({ advisorId }) {
               <button type="button" className={view === 'week' ? business.segBtnOn : business.segBtn} aria-pressed={view === 'week'} onClick={() => setView('week')}>שבוע</button>
             </div>
             {view === 'week' && <button type="button" className={business.btnGhost} onClick={copyWeek}>העתק לשבוע הבא</button>}
-            <button type="button" className={business.btnGhost} onClick={openBlock}>חסימת שעות</button>
+            <button type="button" className={business.btnGhost} onClick={() => setAvailabilityOpen(true)}>זמינות ללקוחות</button>
             <button type="button" className={business.btn} onClick={openAdd}>+ אירוע חדש</button>
           </div>
         </div>
@@ -434,7 +455,7 @@ export default function Planner({ advisorId }) {
         )}
       </section>
 
-      <AvailabilityPanel availability={data.availability} onChange={availability => commit({ ...data, availability }, 600)} />
+      {availabilityOpen && <AvailabilityModal availability={data.availability} initial={{ date: selectedIso, s: hhmm(nextFree()), e: hhmm(Math.min(1440, nextFree() + 60)) }} onChange={availability => commit({ ...data, availability }, 600)} onBlock={blockHours} onClose={() => setAvailabilityOpen(false)} />}
       {selectedMeeting && <Modal title={selectedMeeting.n} onClose={() => setSelectedMeeting(null)}>
         <div className={business.formGrid}>
           <p className={business.note}>{longDate(fromIso(selectedMeeting.date))} · {selectedMeeting.s}–{selectedMeeting.e}</p>
