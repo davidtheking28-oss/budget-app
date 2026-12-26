@@ -2,20 +2,25 @@
 name: Calm Ledger
 description: A quiet, premium design system for a Hebrew household budget app — trustworthy without being cold, simple without being childish
 colors:
-  primary: "#0a7a62"
-  primary-dark-mode: "#34d3a9"
-  neutral-bg: "#eef3f1"
+  primary: "#0078f8"
+  primary-dark-mode: "#0078f8"
+  primary-solid: "#0065d1"
+  primary-text: "#0065d1"
+  primary-text-dark: "#66b0ff"
+  neutral-bg: "#eef2f8"
   neutral-bg-dark: "#100f0d"
   surface: "#ffffff"
   surface-dark: "#1a1916"
-  surface-alt: "#f2f7f5"
+  surface-alt: "#f0f4fa"
   surface-alt-dark: "#231f1b"
-  border: "#dbe5e1"
+  border: "#dbe3ee"
   border-dark: "#ffffff14"
-  text-primary: "#0f231e"
+  text-primary: "#0f1d33"
   text-primary-dark: "#f0ebe3"
-  text-secondary: "#566963"
+  text-secondary: "#4f5d72"
   text-secondary-dark: "#9b9089"
+  text-tertiary: "#5a6a82"
+  text-tertiary-dark: "#8f8783"
   success: "#046b4d"
   success-dark: "#34d399"
   danger: "#b02631"
@@ -65,7 +70,7 @@ spacing:
   lg: "24px"
 components:
   button-primary:
-    backgroundColor: "{colors.primary}"
+    backgroundColor: "{colors.primary-solid}"
     textColor: "{colors.surface}"
     rounded: "{rounded.md}"
     padding: "11px 18px"
@@ -82,15 +87,15 @@ components:
 
 ## Overview
 
-Calm Ledger is the visual language of a Hebrew-first (RTL), mobile household budget app, and its advisor-facing companion. The person on the other end of the screen is not a finance professional — they're checking, mid-errand, whether they can still afford the week. The interface's job is to answer that in about two seconds, without ever feeling like a spreadsheet or a bank's back office.
+Calm Ledger is the visual language of a Hebrew-first (RTL), mobile household budget app. The advisor platform is a separate app with its own `advisor-app/DESIGN.md`. The person on the other end of the screen is not a finance professional — they're checking, mid-errand, whether they can still afford the week. The interface's job is to answer that in about two seconds, without ever feeling like a spreadsheet or a bank's back office.
 
-The system leans on one deep teal-green (Deep Trust Teal) as its single accent, warm off-white or near-black neutrals (never pure `#fff`/`#000`), and one typeface — Assistant — carrying the entire hierarchy through size and weight rather than font-mixing. Numbers are the heroes: the balance figure runs at 4.2rem, tabular and tightly tracked, while everything around it stays quiet.
+The system leans on one clear blue as its single accent, cool grey-blue neutrals in light mode and warm near-black ones in dark mode (never pure `#fff`/`#000`), and one typeface — Assistant — carrying the entire hierarchy through size and weight rather than font-mixing. Numbers are the heroes: the balance figure runs at 4.2rem, tabular and tightly tracked, while everything around it stays quiet.
 
 **Anti-references:** Excel/Sheets (too many rows, too much structure), a government or bank portal (gray, bureaucratic, cold), old-Mint-style budgeting apps (childish, over-animated). This should read as premium and considered — a product worth paying for — while staying unmistakably Israeli and RTL-native, not a translated afterthought.
 
 ## Colors
 
-Deep Trust Teal (`#0a7a62` light / `#34d3a9` dark) is the only accent color and is used sparingly — primary actions, the active state, small icon accents. It never fills large surfaces. Backgrounds are warm neutrals with a faint mint or ink tint (`#eef3f1` light, `#100f0d` dark), never true white or black. Status colors (success, danger, warning, info) are reserved strictly for their semantic meaning — a red number always means over-budget or overdue, never used decoratively.
+Blue (`#0078f8`, the same in both modes) is the only accent color and is used sparingly — primary actions, the active state, small icon accents. It never fills large surfaces. White text on `#0078f8` fails contrast (4.16:1), so solid buttons with white text use `#0065d1`, and accent-coloured text uses `#0065d1` in light and `#66b0ff` in dark. Page backgrounds are tinted, never true white or black: soft blue-grey in light (`#eef2f8`), warm ink in dark (`#100f0d`). Light cards are white so they stand out from the page. Status colors (success, danger, warning, info) are reserved strictly for their semantic meaning — a red number always means over-budget or overdue, never used decoratively.
 
 Light and dark are both first-class; the same component vocabulary applies in either, only tone shifts (dark mode drops shadows almost entirely and relies on border + surface contrast instead, since ambient shadow reads as noise on a dark ground).
 
@@ -116,17 +121,17 @@ Two elevation steps cover the whole system: resting (card on page) and lifted (a
 
 **Soft confidence** (as confirmed): rounded corners throughout (10–18px, more generous on larger containers), generous internal padding, no sharp edges anywhere — but restrained, not playful. No bounce, no oversized touch feedback.
 
-- **Buttons**: solid teal fill for the primary action per screen, everything else is a quiet outlined or ghost variant. Minimum 44px touch height.
+- **Buttons**: solid blue fill (`#0065d1`) for the primary action per screen, everything else is a quiet outlined or ghost variant. Minimum 44px touch height.
 - **Cards**: white/near-black surface, 18px radius, ambient shadow only, 16–20px internal padding. A card never nests another card.
-- **Chips**: pill-shaped (20px radius), small, used for filters and status tags — background is the neutral surface-alt, color communicates meaning only when the chip is a status (red for overage, gold for pending, teal for selected).
-- **Progress/limit bars**: thin (5–6px), rounded, fill color shifts teal → gold → red as a category approaches or exceeds its limit — the bar itself carries the warning, no extra icon needed.
+- **Chips**: pill-shaped (20px radius), small, used for filters and status tags — background is the neutral surface-alt, color communicates meaning only when the chip is a status (red for overage, gold for pending, blue for selected).
+- **Progress/limit bars**: thin (5–6px), rounded, fill color shifts green → gold → red as a category approaches or exceeds its limit (goal bars are blue and turn green near completion) — the bar itself carries the warning, no extra icon needed.
 - **Inputs**: same radius language as buttons, a visible border at rest, a 2px accent-tinted focus ring on `:focus-visible` (never `outline:none` without a replacement — this was a real bug fixed across the app this cycle).
 
 ## Do's and Don'ts
 
-- **Do** let the accent color stay rare. If more than a handful of elements on one screen are teal, it's stopped meaning "this is the important one."
+- **Do** let the accent color stay rare. If more than a handful of elements on one screen are blue, it's stopped meaning "this is the important one."
 - **Do** keep every screen to one display-sized number, max.
-- **Do** tint every neutral toward warm mint (light) or warm ink (dark) — never a pure gray, never `#fff`/`#000`.
+- **Do** tint every neutral toward cool blue-grey (light) or warm ink (dark) — never a pure gray, never `#000`, and `#fff` only for light-mode card surfaces.
 - **Don't** stack cards inside cards. If content needs a boundary and it's already inside one, use a divider or a tinted row instead.
 - **Don't** use a side-stripe (`border-left`/`border-right` accent bar) as a category or status indicator — use a filled dot, an icon, or a background tint instead.
 - **Don't** reach for a modal before checking whether the same thing can be inline or a slide-up sheet — the mobile-first budget flows (add expense, confirm a meeting) are all sheets, not modals, on purpose.
