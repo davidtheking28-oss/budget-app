@@ -390,7 +390,7 @@ export default function Planner({ advisorId }) {
             </div>
             {view === 'week' && <button type="button" className={business.btnGhost} onClick={copyWeek}>העתק לשבוע הבא</button>}
             <button type="button" className={business.btnGhost} onClick={openBlock}>חסימת שעות</button>
-            <button type="button" className={business.btn} onClick={openAdd}>אירוע חדש</button>
+            <button type="button" className={business.btn} onClick={openAdd}>+ אירוע חדש</button>
           </div>
         </div>
 

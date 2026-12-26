@@ -9,6 +9,7 @@ import SearchBar from './SearchBar.jsx';
 import SideNav from './SideNav.jsx';
 import styles from './Shell.module.css';
 import { useWorkspaceScroll } from '../useWorkspaceScroll.js';
+import { useEnter } from '../motion.js';
 
 function useDesktop() {
   const query = '(min-width: 861px)';
@@ -158,6 +159,7 @@ export default function Shell({ workspaceKey, homeLinks, onHomeClients, title, d
   const { profile } = useAdvisorProfile(advisorId);
   const desktop = useDesktop();
   useWorkspaceScroll(workspaceKey);
+  useEnter(workspaceKey, () => [document.getElementById('main-content')]);
 
   const topEnd = (
     <>

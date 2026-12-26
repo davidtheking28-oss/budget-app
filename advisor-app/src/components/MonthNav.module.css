@@ -27,10 +27,6 @@
   transition: border-color 0.2s ease, color 0.2s ease, transform 0.15s var(--ease-out-expo);
 }
 
-.arrow:active {
-  transform: scale(0.96);
-}
-
 .arrow:hover {
   border-color: rgba(var(--accent-rgb), 0.5);
   color: var(--accent);

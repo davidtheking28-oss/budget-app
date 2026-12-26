@@ -5,6 +5,7 @@ import App from './App.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import CookieNotice from './components/CookieNotice.jsx';
 import { installErrorReporter } from './errorReporter';
+import { slidePressed } from './motion.js';
 import './theme.css';
 
 const embedded = window.self !== window.top;
@@ -13,6 +14,7 @@ if (embedded) {
 }
 
 installErrorReporter();
+slidePressed();
 
 window.addEventListener('vite:preloadError', event => {
   try {

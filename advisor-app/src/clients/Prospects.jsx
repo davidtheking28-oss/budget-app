@@ -147,7 +147,7 @@ export default function Prospects({ advisorId, onConvert }) {
   return (
     <div className={styles.page}>
       <h1 className={styles.srOnly}>מתעניינים</h1>
-      <HeaderAction><button type="button" className={biz.btn} onClick={() => { setForm(EMPTY); setEditingId(null); setMeetingDetailsOpen(false); setModalOpen(true); }}>+ הוסף ליד</button></HeaderAction>
+      <HeaderAction><button type="button" className={biz.btn} onClick={() => { setForm(EMPTY); setEditingId(null); setMeetingDetailsOpen(false); setModalOpen(true); }}>+ ליד חדש</button></HeaderAction>
 
       <section className={biz.bigCard + ' ' + styles.overview} style={{ marginBottom: 'var(--space-3)' }}>
         <div className={styles.overviewGrid} role="group" aria-label="מדדי מכירות">

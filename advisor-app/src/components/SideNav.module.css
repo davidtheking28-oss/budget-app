@@ -29,7 +29,9 @@
 button.mode { border: none; background: transparent; font-family: inherit; cursor: pointer; }
 button.mode:hover { color: var(--workspace-text); }
 button.mode:focus-visible { outline: 2px solid var(--workspace-mint); outline-offset: 2px; }
-button.modeOn, button.modeOn:hover { background: var(--accent); color: var(--accent-ink); }
+button.mode { position: relative; z-index: 1; }
+button.modeOn, button.modeOn:hover { z-index: 0; color: var(--accent-ink); }
+button.modeOn::before { content: ''; position: absolute; z-index: -1; top: 0; bottom: 0; left: 0; width: 100%; border-radius: inherit; background: var(--accent); }
 
 .nav { display: flex; flex-direction: column; gap: var(--space-1); padding-block: var(--space-2) var(--space-4); min-height: 0; overflow-y: auto; scrollbar-width: none; }
 
@@ -79,9 +81,10 @@ button.modeOn, button.modeOn:hover { background: var(--accent); color: var(--acc
 .deptOn, .deptOn:hover { background: rgba(var(--accent-rgb), 0.22); color: var(--workspace-mint); }
 .dept:focus-visible { outline: 2px solid var(--workspace-mint); outline-offset: -2px; }
 .dept .badge + .chevron { margin-inline-start: 0; }
-.chevron { flex: none; margin-inline-start: auto; color: var(--workspace-muted); transform: rotate(90deg); }
+.chevron { flex: none; margin-inline-start: auto; color: var(--workspace-muted); transform: rotate(90deg); transition: transform .2s var(--ease-out-expo); }
 .deptOpen .chevron { transform: none; }
-.deptItems { display: flex; flex-direction: column; gap: var(--space-1); padding-block: 2px var(--space-2); }
+.deptItems { display: flex; flex-direction: column; gap: var(--space-1); padding-block: 2px var(--space-2); animation: deptIn .18s var(--ease-out-expo); }
+@keyframes deptIn { from { opacity: 0; transform: translateY(-4px); } }
 
 .resize { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; margin-inline-start: auto; border: none; border-radius: var(--radius-sm); background: transparent; color: var(--workspace-muted); cursor: pointer; }
 .resize:hover { background: var(--workspace-glass); color: var(--workspace-text); }

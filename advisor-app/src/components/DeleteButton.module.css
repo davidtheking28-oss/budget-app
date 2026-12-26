@@ -19,10 +19,6 @@
   background: rgba(var(--red-rgb), 0.1);
 }
 
-.del:active {
-  transform: scale(0.96);
-}
-
 @media (max-width: 860px) {
   .del {
     padding: 15px;

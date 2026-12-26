@@ -1,6 +1,7 @@
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { supabase } from '../supabaseClient.js';
 import { lazyScreen } from '../lazyRetry.js';
+import { useEnter } from '../motion.js';
 import { requestNavigation } from '../navigationGuard.js';
 import { useClientList } from '../clients/useClientList.js';
 import { BudgetModeContext, prefetchClientBudget } from '../budget/useClientBudget.js';
@@ -103,6 +104,13 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
     return () => { current = false; };
   }, [partnerFor]);
 
+  const stackRef = useRef(null);
+  useEnter(`${clientId}:${tab}|${chip}:${period}:${mode}:${ym.year}:${ym.month}`, from => {
+    const parts = [...(stackRef.current?.children || [])].slice(1);
+    if (from.split('|')[0] !== `${clientId}:${tab}`) return parts;
+    return parts.flatMap(part => part.querySelector(`:scope > .${styles.toolbar}`) ? [...part.querySelectorAll(`:scope > .${styles.toolbar} ~ *`)] : [part]);
+  });
+
   if (error) return <ErrorState onRetry={reload} />;
   if (loading) return <Skeleton height="220px" radius="18px" />;
 
@@ -192,7 +200,7 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
   const suspense = node => <Suspense fallback={<Skeleton height="220px" radius="18px" />}>{node}</Suspense>;
 
   return (
-    <div className={styles.stack}>
+    <div className={styles.stack} ref={stackRef}>
       <div className={styles.viewHead + ' ' + navigation.context}>
         <h1 className={styles.viewTitle}>תצוגת לקוח</h1>
         <CategorySelect label="בחירת לקוח" value={clientId || ''} options={[{ key: '', label: 'בחירת לקוח' }, ...clients.map(c => ({ key: c.client_id, label: c.name || c.client_email }))]} onChange={changeClient} />
@@ -221,8 +229,7 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
                   {period === 'avg' && <span ref={setAvgActionsHost} style={{ display: 'contents' }} />}
                 </div>
               )}
-              {view !== 'budget' && chipBar}
-              {view === 'mapping' && <div className={styles.toolbar}>{modeToggle}</div>}
+              {view !== 'budget' && <div className={styles.toolbar}>{view === 'mapping' && modeToggle}{chipBar}</div>}
               {(view === 'subs' || view === 'credit') && chip !== 'cards' && monthModeBar}
               {(view === 'subs' || chip === 'installments') && (ym.year > now.getFullYear() || (ym.year === now.getFullYear() && ym.month > now.getMonth())) && <p className={styles.cardSub} role="status">שינוי במסך הזה חל מהחודש הנוכחי, גם כשנבחר חודש עתידי.</p>}
             </div>

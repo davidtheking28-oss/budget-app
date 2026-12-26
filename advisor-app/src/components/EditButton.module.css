@@ -19,10 +19,6 @@
   background: rgba(var(--accent-rgb), 0.1);
 }
 
-.edit:active {
-  transform: scale(0.96);
-}
-
 @media (max-width: 860px) {
   .edit {
     padding: 15px;

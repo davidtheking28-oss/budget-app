@@ -371,10 +371,6 @@
   background: rgba(var(--accent-rgb), 0.1);
 }
 
-.icsButton:active {
-  transform: scale(0.96);
-}
-
 @media (max-width: 860px) {
   .icsButton {
     padding: 15px;

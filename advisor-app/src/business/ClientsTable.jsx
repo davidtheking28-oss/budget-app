@@ -15,6 +15,7 @@ import { scheduleJourneyMeeting } from './journeyMeetings.js';
 import { supabase } from '../supabaseClient.js';
 import { toast } from '../toast.js';
 import { listMotion } from '../motion.js';
+import HeaderAction from './HeaderAction.jsx';
 
 const PAYMENT_STATUSES = [
   { key: 'unpaid', label: 'לא שולם', tone: 'pillBad' },
@@ -156,10 +157,7 @@ export default function ClientsTable({ advisorId, clients, onOpen, onRemove }) {
 
   return (
     <div className={styles.stack}>
-      <div className={workspace.listHead}>
-        <p className={styles.cardSub}>מצב התהליך והצעד הבא, במקום אחד</p>
-        <button type="button" className={styles.btn} onClick={() => setAdding(true)}>הוסף לקוח +</button>
-      </div>
+      <HeaderAction><button type="button" className={styles.btn} onClick={() => setAdding(true)}>+ לקוח חדש</button></HeaderAction>
       <div className={workspace.summary} role="group" aria-label="סיכום לקוחות">
         <span><strong>{activeCount}</strong> לקוחות פעילים</span>
         <span><strong>{newThisMonth}</strong> חדשים החודש</span>

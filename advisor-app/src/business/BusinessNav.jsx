@@ -38,7 +38,7 @@ export const DEPARTMENTS = [
     label: 'שירות',
     icon: icons.headset,
     items: [
-      { key: 'clients', label: 'ניהול לקוחות', title: 'לקוחות', icon: icons.users, bare: true },
+      { key: 'clients', label: 'ניהול לקוחות', title: 'לקוחות', icon: icons.users, bare: true, description: 'מצב התהליך והצעד הבא, במקום אחד.' },
       { key: 'client-view', label: 'תצוגת לקוח', icon: icons.eye, bare: true }
     ]
   },
@@ -47,7 +47,7 @@ export const DEPARTMENTS = [
     label: 'שיווק',
     icon: icons.megaphone,
     items: [
-      { key: 'marketing', label: 'שיווק ראשי', icon: icons.tasks },
+      { key: 'marketing', label: 'שיווק ראשי', title: 'שיווק ראשי', icon: icons.tasks },
       { key: 'ideas', label: 'רעיונות לסרטונים', icon: icons.bulb },
       { key: 'videos', label: 'סרטונים', icon: icons.eye, description: 'כל סרטון שפורסם, והמספרים שלו שבוע אחרי.' },
       { key: 'content-plan', label: 'לוח תוכן', icon: icons.calendar },

@@ -1,7 +1,37 @@
+import { useLayoutEffect, useRef } from 'react';
+
 const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
 
 export function motionOK() {
   return typeof window !== 'undefined' && !!window.matchMedia && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+export function useEnter(key, nodes) {
+  const previous = useRef(key);
+  useLayoutEffect(() => {
+    if (previous.current === key) return;
+    const from = previous.current;
+    previous.current = key;
+    if (!motionOK()) return;
+    for (const node of nodes(from)) node?.animate?.([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: EASE });
+  });
+}
+
+export function slidePressed() {
+  if (!window.MutationObserver) return;
+  new MutationObserver(records => {
+    if (!motionOK()) return;
+    const changed = [...new Set(records.map(r => r.target))];
+    for (const on of changed) {
+      if (on.getAttribute('aria-pressed') !== 'true' || getComputedStyle(on, '::before').position !== 'absolute') continue;
+      const off = changed.find(el => el !== on && el.parentElement === on.parentElement && el.getAttribute('aria-pressed') === 'false');
+      if (!off) continue;
+      on.animate([
+        { transform: `translateX(${off.offsetLeft - on.offsetLeft}px)`, width: `${off.offsetWidth}px` },
+        { transform: 'none', width: `${on.offsetWidth}px` }
+      ], { duration: 240, easing: EASE, pseudoElement: '::before' });
+    }
+  }).observe(document.documentElement, { subtree: true, attributeFilter: ['aria-pressed'] });
 }
 
 export function listMotion(node) {

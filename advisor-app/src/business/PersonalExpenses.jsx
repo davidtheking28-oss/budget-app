@@ -54,7 +54,7 @@ export default function PersonalExpenses({ userId }) {
 
   return (
     <div className={styles.stack}>
-      <HeaderAction><button type="button" className={styles.btn} aria-expanded={open} onClick={() => setOpen(v => !v)}>+ הוספת הוצאה</button></HeaderAction>
+      <HeaderAction><button type="button" className={styles.btn} aria-expanded={open} onClick={() => setOpen(v => !v)}>+ הוצאה חדשה</button></HeaderAction>
 
       {open && (
         <form className={styles.card} onSubmit={submit} aria-label="הוספת הוצאה">

@@ -1,5 +1,6 @@
-import { Suspense, useState } from 'react';
+import { Suspense, useRef, useState } from 'react';
 import { lazyRetry } from '../lazyRetry.js';
+import { useEnter } from '../motion.js';
 import { BudgetModeContext } from '../budget/useClientBudget.js';
 import { addMonths } from '../budget/monthUtils.js';
 import Budget from '../budget/Budget.jsx';
@@ -33,6 +34,8 @@ export default function PersonalBudget({ userId }) {
   const leave = () => !dirty || window.confirm('יש שינויים שטרם נשמרו. להמשיך בלי לשמור?');
   const chipDef = CHIPS.find(c => c.key === chip);
   const view = chipDef?.view || tab;
+  const stackRef = useRef(null);
+  useEnter(`${tab}:${chip}:${period}:${ym.year}:${ym.month}`, () => [...stackRef.current.children].slice(1));
   const suspense = node => <Suspense fallback={<Skeleton height="220px" radius="18px" />}>{node}</Suspense>;
 
   function changeTab(next) {
@@ -57,7 +60,7 @@ export default function PersonalBudget({ userId }) {
 
   return (
     <BudgetModeContext.Provider value="personal">
-      <div className={styles.stack}>
+      <div className={styles.stack} ref={stackRef}>
         <HeaderTabs label="אזור בתזרים" items={[{ key: 'mapping', label: 'מיפוי' }, { key: 'budget', label: 'תזרים' }].map(t => ({ ...t, icon: TABS.find(item => item.key === t.key).icon }))} active={tab} onChange={changeTab} />
         <div className={styles.toolbar}>
           {view === 'budget' && <CategorySelect label="תצוגת תקופה" value={period} options={PERIODS} onChange={setPeriod} />}

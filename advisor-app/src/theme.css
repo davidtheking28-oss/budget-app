@@ -229,9 +229,25 @@ h1, h2, h3 {
   transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease !important;
 }
 
-button:active:not(:disabled), [role="button"]:active, [role="tab"]:active, summary:active {
-  scale: 0.97;
-  filter: brightness(0.92);
+:root button, :root [role="button"], :root summary, :root select {
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease, opacity 0.15s ease, transform 0.2s var(--ease-out-expo), scale 0.2s var(--ease-out-expo);
+}
+
+:root button:active:not(:disabled), :root [role="button"]:active, :root summary:active {
+  filter: brightness(0.94);
+  transition-duration: 0.06s;
+}
+
+:root button:active:not(:disabled), :root [role="button"]:active {
+  scale: 0.975;
+}
+
+:where(details[open]) > :where(:not(summary)) {
+  animation: revealIn 0.18s var(--ease-out-expo);
+}
+
+@keyframes revealIn {
+  from { opacity: 0; transform: translateY(-4px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
