@@ -29,7 +29,7 @@
 .stage { color: var(--text2); font-size: var(--text-xs); }
 .progressRow { display: grid; grid-template-columns: minmax(0, 120px) 4ch; align-items: center; gap: var(--space-2); margin-top: var(--space-2); color: var(--text3); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
 .meetingEditor { display: grid; gap: var(--space-2); min-width: 180px; }
-.nextStep { display: flex; align-items: center; gap: var(--space-2); max-width: 240px; padding: 0; border: none; background: none; color: var(--text); font: inherit; font-weight: 600; text-align: start; line-height: 1.5; cursor: pointer; }
+.nextStep { display: flex; min-height: 24px; align-items: center; gap: var(--space-2); max-width: 240px; padding: 0; border: none; background: none; color: var(--text); font: inherit; font-weight: 600; text-align: start; line-height: 1.5; cursor: pointer; }
 .nextStep > span { color: var(--text3); }
 .nextStep:hover, .nextStep:hover > span { color: var(--accent); }
 .meetingDate { font-variant-numeric: tabular-nums; white-space: nowrap; }

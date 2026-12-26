@@ -195,10 +195,10 @@ export default function ClientApprovals({ advisorId }) {
                       <>
                         <div className={styles.sectionLabel}>פעולות</div>
                         {panelActions(selected).map(a => (
-                          <button key={a} type="button" className={styles.userAction} aria-label={ACTIONS[a].label + ': ' + selected.email} onClick={() => chooseAction(selected, a)}><span className={styles.rowTitle}>{ACTIONS[a].label}</span><span className={styles.rowMeta}>{actionHint[a]}</span></button>
+                          <button key={a} type="button" className={styles.userAction} title={selected.email} onClick={() => chooseAction(selected, a)}><span className={styles.rowTitle}>{ACTIONS[a].label}</span><span className={styles.rowMeta}>{actionHint[a]}</span></button>
                         ))}
                         {(selected.kind === 'blocked' || selected.kind === 'trashed') && (
-                          <button type="button" className={styles.userAction} aria-label={(selected.kind === 'blocked' ? 'ביטול חסימה: ' : 'שחזור: ') + selected.email} onClick={() => restore(selected)}><span className={styles.rowTitle}>{selected.kind === 'blocked' ? 'ביטול חסימה' : 'שחזור'}</span><span className={styles.rowMeta}>{selected.kind === 'blocked' ? 'הלקוח יוכל להירשם שוב' : 'תישלח הזמנה חדשה ללקוח'}</span></button>
+                          <button type="button" className={styles.userAction} title={selected.email} onClick={() => restore(selected)}><span className={styles.rowTitle}>{selected.kind === 'blocked' ? 'ביטול חסימה' : 'שחזור'}</span><span className={styles.rowMeta}>{selected.kind === 'blocked' ? 'הלקוח יוכל להירשם שוב' : 'תישלח הזמנה חדשה ללקוח'}</span></button>
                         )}
                       </>
                     )}
@@ -206,7 +206,7 @@ export default function ClientApprovals({ advisorId }) {
                       <details key={selected.key} className={layout.danger}>
                         <summary>פעולות נוספות</summary>
                         {dangerActions(selected).map(a => (
-                          <button key={a} type="button" className={styles.userAction + ' ' + styles.userActionDanger} aria-label={ACTIONS[a].label + ': ' + selected.email} onClick={() => chooseAction(selected, a)}><span className={styles.rowTitle}>{ACTIONS[a].label}</span><span className={styles.rowMeta}>{actionHint[a]}</span></button>
+                          <button key={a} type="button" className={styles.userAction + ' ' + styles.userActionDanger} title={selected.email} onClick={() => chooseAction(selected, a)}><span className={styles.rowTitle}>{ACTIONS[a].label}</span><span className={styles.rowMeta}>{actionHint[a]}</span></button>
                         ))}
                       </details>
                     )}

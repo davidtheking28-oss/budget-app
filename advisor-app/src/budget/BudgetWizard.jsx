@@ -558,7 +558,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
     if (!count || (income && count === 1)) return null;
     return (
       <details className={styles.transactionDetails} data-budget-transactions>
-        <summary aria-label={'העסקאות שנרשמו · ' + (name || 'שורה חדשה')}>העסקאות שנרשמו · {count}</summary>
+        <summary aria-label={`העסקאות שנרשמו · ${count} · ${name || 'שורה חדשה'}`}>העסקאות שנרשמו · {count}</summary>
         <div className={styles.txPanel}>
           <MonthTransactions data={data} save={save} mode={mode} year={year} month={month} transactionFilter={matches} embedded />
         </div>
@@ -578,7 +578,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
     if (!loans.length) return null;
     return (
       <details className={styles.transactionDetails} data-budget-transactions>
-        <summary aria-label={'פירוט · ' + row.name}>פירוט ושינוי החזר · {loans.length}</summary>
+        <summary aria-label={`פירוט ושינוי החזר · ${loans.length} · ${row.name}`}>פירוט ושינוי החזר · {loans.length}</summary>
         <div className={styles.transactionPanel}>
           {loans.map(loan => {
             const state = loanAt(loan, monthKey);
@@ -643,7 +643,7 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
     if (!items.length) return null;
     return (
       <details className={styles.transactionDetails} data-budget-transactions>
-        <summary aria-label={'פירוט · ' + row.name}>פירוט · {items.length}</summary>
+        <summary aria-label={`פירוט · ${items.length} · ${row.name}`}>פירוט · {items.length}</summary>
         <div className={styles.transactionPanel}>
           {items.map((item, i) => <div className={styles.flowLine} key={i}><span>{item.name}</span><span>{fmt(item.amount)}</span></div>)}
         </div>

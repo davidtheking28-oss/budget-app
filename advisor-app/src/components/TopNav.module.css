@@ -101,6 +101,15 @@
   .bar { flex-wrap: wrap; gap: 12px; }
   .end { flex-wrap: wrap; min-width: 0; max-width: 100%; }
 }
+@media (max-width: 1500px) {
+  .bar { flex-wrap: wrap; }
+  .headerTabs { order: 1; flex-basis: 100%; }
+  .headerTabs:empty { display: none; }
+  .end { margin-inline-start: auto; }
+}
+@media (max-height: 600px) {
+  .top { position: static; }
+}
 @media (max-width: 560px) {
   .end { width: 100%; }
   .periodActions { flex: 1; }

@@ -333,7 +333,7 @@
 .summaryStats .statValue { font-size: var(--text-xl); }
 .bigCard > .summaryStats { padding: 0; border: 0; }
 .attentionDetails { color: var(--text2); font-size: var(--text-sm); margin-top: 4px; }
-.attentionDetails summary { cursor: pointer; color: var(--accent); }
+.attentionDetails summary { cursor: pointer; color: var(--accent); padding-block: 4px; }
 .attentionDetails ul { margin: 8px 0 0; padding-inline-start: 18px; line-height: 1.7; }
 .settingsRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: end; }
 .settingsGroup { display: flex; flex-direction: column; gap: 12px; padding-block: 16px; border-top: 1px solid var(--border); }

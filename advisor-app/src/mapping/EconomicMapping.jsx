@@ -928,7 +928,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
                 {donutItems.map((item, i) => (
                   <li key={item.name} className={layout.legendItem}>
                     <span className={layout.legendDot} style={{ background: donutColor(donutItems, i, isDarkSurface(CT.surface)) }} aria-hidden="true" />
-                    <span className={layout.legendName}>{item.name}</span>
+                    <span className={layout.legendName} title={item.name}>{item.name}</span>
                     <span className={layout.legendPct}>{Math.round(item.value / donutTotal * 100)}%</span>
                   </li>
                 ))}

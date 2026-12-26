@@ -422,7 +422,7 @@ export default function Planner({ advisorId }) {
             <div className={styles.head} style={{ '--n': columns.length }}>
               <div />
               {columns.map(d => (
-                <button key={isoOf(d)} type="button" className={styles.dayHead + (d.getDay() >= 5 ? ' ' + styles.weekend : '') + (isoOf(d) === todayIso ? ' ' + styles.today : '') + (view === 'week' && isoOf(d) === selectedIso ? ' ' + styles.sel : '')} onClick={() => { setCursor(d); setView('day'); }} aria-label={`יום ${DAY_NAMES[d.getDay()]} ${shortDate(d)}`}>
+                <button key={isoOf(d)} type="button" className={styles.dayHead + (d.getDay() >= 5 ? ' ' + styles.weekend : '') + (isoOf(d) === todayIso ? ' ' + styles.today : '') + (view === 'week' && isoOf(d) === selectedIso ? ' ' + styles.sel : '')} onClick={() => { setCursor(d); setView('day'); }} title={`יום ${DAY_NAMES[d.getDay()]} ${shortDate(d)}`}>
                   <small>{view === 'day' ? `יום ${DAY_NAMES[d.getDay()]}` : DAY_NAMES[d.getDay()]}</small>
                   <b>{d.getDate()}</b>
                 </button>
@@ -435,7 +435,7 @@ export default function Planner({ advisorId }) {
               {layout.perDay.map(({ d, items }) => (
                 <div key={isoOf(d)} className={styles.col + (d.getDay() >= 5 ? ' ' + styles.weekend : '') + (isoOf(d) === todayIso ? ' ' + styles.currentDay : '')} style={{ height: bodyH, backgroundSize: `100% ${HH}px` }} onClick={e => { if (e.target === e.currentTarget || e.target.dataset.now) slotClick(e, d); }}>
                   {items.map(it => (
-                    <button key={it.ev.id} type="button" aria-label={`${it.ev.n} · ${it.ev.s}–${it.ev.e} · ${it.ev.statusLabel || ''} · ${CATS.find(c => c.key === it.ev.t)?.label || ''}`} title={`${it.ev.n} · ${it.ev.s}–${it.ev.e}`} className={styles.event + ' ' + styles['cat_' + it.ev.t]} style={{ top: ((it.s - layout.sH * 60) / 60) * HH, height: Math.max(22, ((it.e - it.s) / 60) * HH - 2), insetInlineStart: `calc(${it.col} * 100% / ${it.cols} + 2px)`, width: `calc(100% / ${it.cols} - 4px)` }} onClick={() => it.ev.meetingId ? setSelectedMeeting(it.ev) : setDraft({ ...it.ev, date: isoOf(d) })}>
+                    <button key={it.ev.id} type="button" aria-label={[it.ev.n, it.ev.statusLabel, `${it.ev.s}–${it.ev.e}`, CATS.find(c => c.key === it.ev.t)?.label].filter(Boolean).join(' · ')} title={`${it.ev.n} · ${it.ev.s}–${it.ev.e}`} className={styles.event + ' ' + styles['cat_' + it.ev.t]} style={{ top: ((it.s - layout.sH * 60) / 60) * HH, height: Math.max(22, ((it.e - it.s) / 60) * HH - 2), insetInlineStart: `calc(${it.col} * 100% / ${it.cols} + 2px)`, width: `calc(100% / ${it.cols} - 4px)` }} onClick={() => it.ev.meetingId ? setSelectedMeeting(it.ev) : setDraft({ ...it.ev, date: isoOf(d) })}>
                       <span className={styles.evTitle}>{it.ev.n}</span>
                       {it.ev.meetingId && <span className={styles.evTitle}>{it.ev.statusLabel}</span>}
                       {it.e - it.s >= 45 && <span className={styles.evTime}>{it.ev.s}–{it.ev.e}</span>}

@@ -182,7 +182,7 @@ export default function Prospects({ advisorId, onConvert }) {
                 <span className={styles.columnCount}>{cards.length}</span>
               </div>
               {cards.length === 0 ? <div className={styles.columnEmpty}>אין לידים בשלב הזה</div> : cards.map(p => (
-                <button key={p.id} type="button" className={styles.leadCard} data-open-prospect={p.id} onClick={() => startEdit(p)} aria-label={'פתח ליד: ' + p.name}>
+                <button key={p.id} type="button" className={styles.leadCard} data-open-prospect={p.id} onClick={() => startEdit(p)} title="פתח ליד">
                   <span className={styles.leadHeading}><span className={styles.leadName}>{p.name}</span><span className={styles.openArrow} aria-hidden="true">←</span></span>
                   {p.phone && <span className={styles.leadPhone} dir="ltr">{p.phone}</span>}
                   {p.meeting_date && <span className={styles.meetingNote}>פגישה {formatDate(p.meeting_date)}{p.meeting_time ? ' · ' + p.meeting_time.slice(0, 5) : ''}</span>}
