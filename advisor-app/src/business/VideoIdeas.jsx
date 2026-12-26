@@ -4,6 +4,7 @@ import { IDEA_POOL, IDEA_TOPICS } from './videoIdeasPool.js';
 import { todayIso } from './bizMath.js';
 import HeaderAction from './HeaderAction.jsx';
 import Modal from './Modal.jsx';
+import IdeaDialog, { STATUSES, ideaTitle } from './IdeaDialog.jsx';
 import Skeleton from '../components/Skeleton.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import DeleteButton from '../components/DeleteButton.jsx';
@@ -11,18 +12,6 @@ import { toast } from '../toast.js';
 import { icons } from './BusinessNav.jsx';
 import styles from './Business.module.css';
 import layout from './VideoIdeas.module.css';
-
-const STATUSES = [
-  { key: 'idea', label: 'רעיון', dot: 'var(--text3)', hint: 'עוד אין כאן רעיונות. אפשר לקחת אחד מהמאגר למטה בלחיצה.' },
-  { key: 'filmed', label: 'בצילום', dot: 'var(--accent)', hint: 'אין כרגע סרטונים בצילום. כשמתחילים לעבוד על רעיון, מעדכנים את הסטטוס שלו.' },
-  { key: 'published', label: 'פורסם', dot: 'var(--green)', hint: 'סרטונים שסומנו כפורסמו יופיעו כאן, וגם במסך "סרטונים" עם המספרים שלהם.' }
-];
-
-function ideaTitle(text) {
-  const head = text.trim().split(/\n|:|—|[.?!](?=\s|$)/)[0].trim() || text.trim();
-  const words = head.split(/\s+/);
-  return words.length > 6 ? words.slice(0, 6).join(' ') + '…' : head;
-}
 
 export default function VideoIdeas({ advisorId }) {
   const { records, loading, error, reload, add, update, remove } = useBizRecords(advisorId, 'video_idea');
@@ -150,18 +139,7 @@ export default function VideoIdeas({ advisorId }) {
         )}
       </section>
 
-      {opened && (
-        <Modal title={ideaTitle(opened.text)} onClose={() => setOpenId(null)}>
-          <div className={styles.formGrid}>
-            <p className={layout.fullText}>{opened.text}</p>
-            <label className={styles.fieldLabel}>סטטוס
-              <select className={styles.select} value={opened.status} onChange={e => update(opened.id, { status: e.target.value, ...(e.target.value === 'published' && !opened.publishedAt && { publishedAt: todayIso() }) })}>
-                {STATUSES.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
-              </select>
-            </label>
-          </div>
-        </Modal>
-      )}
+      {opened && <IdeaDialog idea={opened} update={update} onClose={() => setOpenId(null)} />}
 
       {modal && (
         <Modal title="רעיון חדש" onClose={() => setModal(false)}>

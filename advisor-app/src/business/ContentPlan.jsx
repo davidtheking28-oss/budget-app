@@ -6,6 +6,7 @@ import Button from '../components/Button.jsx';
 import Skeleton from '../components/Skeleton.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import styles from './ContentPlan.module.css';
+import MyIdeas from './MyIdeas.jsx';
 
 const TABLE = 'advisor_biz_records';
 const PROGRESS = 'content_plan_progress';
@@ -231,6 +232,8 @@ export default function ContentPlan({ advisorId }) {
 
   if (doc === null) {
     return (
+      <>
+      <MyIdeas advisorId={advisorId} />
       <section className={styles.stateCard}>
         <div className={styles.emptyHeading}>
           <span className={styles.planIcon} aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M7 3v4M17 3v4M3 11h18M7 15h3M14 15h3M7 18h3" /></svg></span>
@@ -241,15 +244,19 @@ export default function ContentPlan({ advisorId }) {
         {importError && <p className={styles.importError} role="alert">{importError}</p>}
         {picker}
       </section>
+      </>
     );
   }
 
   return (
+    <>
+    <MyIdeas advisorId={advisorId} />
     <section className={styles.workspace}>
       <div className={styles.workspaceHeader}><p className={styles.updateHint}>התוכנית הנוכחית תוחלף רק לאחר טעינה ושמירה מוצלחות של הקובץ החדש.</p><Button variant="ghost" disabled={importing} onClick={() => fileInput.current?.click()}>{importing ? 'טוען ושומר…' : 'טען קובץ תוכן מעודכן'}</Button>{picker}</div>
       {importError && <p className={styles.importError} role="alert">{importError}</p>}
       {saveStatus && <div className={styles.saveState} role={saveStatus === 'error' ? 'alert' : 'status'}><span>{saveStatus === 'error' ? 'סימוני הביצוע לא נשמרו. הם עדיין מוצגים כאן. נסה לשמור שוב.' : saveStatus === 'saving' ? 'שומר סימוני ביצוע…' : 'סימוני הביצוע נשמרו'}</span>{saveStatus === 'error' && <Button variant="ghost" onClick={saveProgress}>נסה לשמור שוב</Button>}</div>}
       <PlanFrame key={version} doc={doc} stored={stored} onDone={onDone} />
     </section>
+    </>
   );
 }
