@@ -154,7 +154,7 @@ function AccountMenu({ email, advisorId, up, block }) {
   );
 }
 
-export default function Shell({ workspaceKey, homeLinks, onHomeClients, title, description, homeNav, homeActive, onHomeNavChange, homeTabs, workspace, onWorkspaceChange, onSearch, email, advisorId, theme, onToggleTheme, inert: shellInert, children }) {
+export default function Shell({ workspaceKey, homeLinks, onHomeClients, title, description, homeNav, homeActive, onHomeNavChange, homeDepts, workspace, onWorkspaceChange, onSearch, email, advisorId, theme, onToggleTheme, inert: shellInert, children }) {
   const { profile } = useAdvisorProfile(advisorId);
   const desktop = useDesktop();
   useWorkspaceScroll(workspaceKey);
@@ -174,9 +174,9 @@ export default function Shell({ workspaceKey, homeLinks, onHomeClients, title, d
     return (
       <div className={styles.shellSide} dir="rtl" inert={shellInert ? '' : undefined}>
         {skipLink}
-        <SideNav logoUrl={profile?.logo_url} nav={homeNav} activeNav={homeActive} onNavChange={onHomeNavChange} footer={accountFooter} workspace={workspace} onWorkspaceChange={onWorkspaceChange} />
+        <SideNav logoUrl={profile?.logo_url} nav={homeNav} depts={homeDepts} activeNav={homeActive} onNavChange={onHomeNavChange} footer={accountFooter} workspace={workspace} onWorkspaceChange={onWorkspaceChange} />
         <div className={styles.sideMain}>
-          <TopNav hideBrand tabs={homeTabs} theme={theme} onToggleTheme={onToggleTheme} end={sideEnd} />
+          <TopNav hideBrand theme={theme} onToggleTheme={onToggleTheme} end={sideEnd} />
           <main id="main-content" tabIndex={-1} className={styles.contentTop + " " + styles.homeContent}>
             {title ? (
               <div className={styles.clientHead + ' ' + styles.homeHead}>

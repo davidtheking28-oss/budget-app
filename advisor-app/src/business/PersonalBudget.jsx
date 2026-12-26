@@ -6,11 +6,11 @@ import Budget from '../budget/Budget.jsx';
 import Credit from '../budget/Credit.jsx';
 import ObligationTiles from '../budget/ObligationTiles.jsx';
 import HeaderMonthNav from '../components/HeaderMonthNav.jsx';
+import HeaderTabs from '../components/HeaderTabs.jsx';
 import CategorySelect from '../components/CategorySelect.jsx';
 import Skeleton from '../components/Skeleton.jsx';
 import { CHIPS, TABS } from './ClientView.jsx';
 import styles from './Business.module.css';
-import navigation from './ClientView.module.css';
 
 const Mortgage = lazyRetry(() => import('../budget/Mortgage.jsx'));
 const EconomicMapping = lazyRetry(() => import('../mapping/EconomicMapping.jsx'));
@@ -58,13 +58,7 @@ export default function PersonalBudget({ userId }) {
   return (
     <BudgetModeContext.Provider value="personal">
       <div className={styles.stack}>
-        <div className={navigation.navigation}>
-          <div className={navigation.tabs} role="group" aria-label="אזור בתזרים">
-            {[['mapping', 'מיפוי'], ['budget', 'תזרים']].map(([key, label]) => (
-              <button key={key} type="button" className={tab === key ? navigation.tabActive : navigation.tab} aria-pressed={tab === key} onClick={() => changeTab(key)}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{TABS.find(t => t.key === key).icon}</svg>{label}</button>
-            ))}
-          </div>
-        </div>
+        <HeaderTabs label="אזור בתזרים" items={[{ key: 'mapping', label: 'מיפוי' }, { key: 'budget', label: 'תזרים' }].map(t => ({ ...t, icon: TABS.find(item => item.key === t.key).icon }))} active={tab} onChange={changeTab} />
         <div className={styles.toolbar}>
           {view === 'budget' && <CategorySelect label="תצוגת תקופה" value={period} options={PERIODS} onChange={setPeriod} />}
           {view === 'budget' && monthBar}

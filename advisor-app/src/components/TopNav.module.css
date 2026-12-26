@@ -19,6 +19,8 @@
 
 .links { display: flex; gap: 4px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .links::-webkit-scrollbar { display: none; }
+.links:empty { display: none; }
+.headerTabs { flex: 1; min-width: 0; padding: 4px; margin: -4px; overflow-x: auto; scrollbar-width: thin; }
 
 .pill {
   padding: 8px 15px;

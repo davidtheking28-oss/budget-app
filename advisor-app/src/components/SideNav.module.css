@@ -73,3 +73,10 @@ button.modeOn, button.modeOn:hover { background: var(--accent); color: var(--acc
 .badge { margin-inline-start: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--workspace-mint); color: var(--workspace-bg, #10201c); font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; }
 
 .item { transition: color .15s ease, background-color .15s ease, border-color .15s ease; }
+.dept { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 44px; padding: 10px 14px; border: none; border-radius: var(--radius-md); background: transparent; color: var(--workspace-text); font-family: inherit; font-size: var(--text-md); font-weight: 800; text-align: start; cursor: pointer; transition: background-color .15s ease; }
+.dept:hover { background: var(--workspace-glass); }
+.dept:focus-visible { outline: 2px solid var(--workspace-mint); outline-offset: -2px; }
+.dept .badge + .chevron { margin-inline-start: 0; }
+.chevron { flex: none; margin-inline-start: auto; color: var(--workspace-muted); transform: rotate(90deg); }
+.deptOpen .chevron { transform: none; }
+.deptItems { display: flex; flex-direction: column; gap: var(--space-1); padding-block: 2px var(--space-2); padding-inline-start: 14px; }

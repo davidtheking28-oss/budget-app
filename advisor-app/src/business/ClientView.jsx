@@ -15,6 +15,7 @@ import ClientDocuments from './ClientDocuments.jsx';
 import ClientAgreement from './ClientAgreement.jsx';
 import ClientHistory from './ClientHistory.jsx';
 import HeaderMonthNav from '../components/HeaderMonthNav.jsx';
+import HeaderTabs from '../components/HeaderTabs.jsx';
 import ClientOverview from './ClientOverview.jsx';
 import CategorySelect from '../components/CategorySelect.jsx';
 import Button from '../components/Button.jsx';
@@ -196,15 +197,9 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
         <h1 className={styles.viewTitle}>תצוגת לקוח</h1>
         <CategorySelect label="בחירת לקוח" value={clientId || ''} options={[{ key: '', label: 'בחירת לקוח' }, ...clients.map(c => ({ key: c.client_id, label: c.name || c.client_email }))]} onChange={changeClient} />
         {client && <span className={navigation.contextHint}>{partner ? `תקציב משותף עם ${partner}` : 'המסכים כפי שהם מופיעים אצל הלקוח'}</span>}
-      </div>
-      <div className={navigation.navigation}>
-        <div className={navigation.tabs} role="group" aria-label="אזור בכרטיס הלקוח">
-          {TABS.map(t => (
-            <button key={t.key} type="button" className={tab === t.key ? navigation.tabActive : navigation.tab} aria-pressed={tab === t.key} onClick={() => changeTab(t.key)}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{t.icon}</svg>{t.label}</button>
-          ))}
-        </div>
         {client && <Button variant="ghost" onClick={openInNewWindow}>פתיחה בחלון חדש</Button>}
       </div>
+      <HeaderTabs label="אזור בכרטיס הלקוח" items={TABS} active={tab} onChange={changeTab} />
       {!client && (
         <section className={styles.card}>
           <div className={styles.emptyState}><span>בחר לקוח מהרשימה למעלה כדי לראות את האזור האישי שלו.</span></div>

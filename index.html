@@ -4813,7 +4813,7 @@ function _expRowHtml(opts){
     +'<div class="exp-row-right"><span class="exp-cat-icon">'+catTile(opts.iconCat||opts.cat)+'</span><span class="exp-name">'+esc(opts.label||opts.cat)+(opts.auto?'<span class="exp-auto-badge">אוטומטי</span>':'')+(opts.badge?'<span class="exp-auto-badge">'+esc(opts.badge)+'</span>':'')+'</span></div>'
     +'<div class="exp-row-left">'
       +'<span class="exp-row-value"><bdi dir="ltr" class="exp-amt">'+(Math.round(opts.amount)<0?'-':'')+fmt(opts.amount)+'</bdi>'
-      +(opts.planAmount!=null?'<span class="exp-plan-label">מתוך '+fmt(opts.planAmount)+'</span>':(opts.planned?'<span class="exp-plan-label">תקציב</span>':''))
+      +(opts.planned?'<span class="exp-plan-label">תקציב</span>':'')
       +'</span>'+_expChevron(open)+'</div></button>'
     +(opts.editable?'<details class="exp-row-menu" onkeydown="if(event.key===\'Escape\'){this.open=false;this.querySelector(\'summary\').focus();event.stopPropagation();}" ontoggle="if(this.open)document.querySelectorAll(\'.exp-row-menu[open]\').forEach(el=>{if(el!==this)el.open=false;})"><summary aria-label="פעולות עבור '+esc(opts.cat)+'">⋯</summary><div class="exp-row-actions"><button type="button" class="exp-row-action" onclick="event.stopPropagation();this.closest(\'details\').open=false;this.closest(\'details\').querySelector(\'summary\').focus();'+opts.onEdit+'" aria-label="ערוך '+esc(opts.cat)+'">'+_expEditSvg+'עריכה</button><button type="button" class="exp-row-action" onclick="event.stopPropagation();this.closest(\'details\').open=false;this.closest(\'details\').querySelector(\'summary\').focus();'+opts.onDelete+'" aria-label="מחק '+esc(opts.cat)+'">'+_expTrashSvg+'מחיקה</button></div></details>':'')
   +'</div>'
@@ -4839,7 +4839,7 @@ function renderTxCategorized(byCat){
       const cat=row.id,posts=_fundPostsTx(cat,vk),plan=posts?_fxFor(cat,vk):0;
       const amount=planView?plan:posts?actualOf(cat,'saving'):_fxFor(cat,vk)+manualSv(cat);
       const key='sv:'+cat;
-      const rowHtml=_expRowHtml({key,cat,label:cat,iconCat:'הוראת קבע לחסכון',badge:posts?'':'מהמשכורת',amount,planAmount:!planView&&posts&&plan>0?plan:null,editable:!locked,
+      const rowHtml=_expRowHtml({key,cat,label:cat,iconCat:'הוראת קבע לחסכון',badge:posts?'':'מהמשכורת',amount,editable:!locked,
         onEdit:'editFund(\''+attrArg(cat)+'\')',
         onDelete:'deleteFund(\''+attrArg(cat)+'\')',
         body:_expTxListHtml(cat,byCat)+(locked?'':'<button type="button" class="exp-add-row" onclick="event.stopPropagation();editFund(\''+attrArg(cat)+'\')">+ עדכן חיסכון או השקעה</button>')});
@@ -4875,11 +4875,11 @@ function renderTxCategorized(byCat){
     const nonSavingFixed=allFixed.filter(cat=>!savingNames.includes(cat));
     nonSavingFixed.filter(cat=>(locked?_fxFor(cat,vk)>0:FIXED_AUTO[cat]||_fxMonthly(cat)>0)||!planView&&actualOf(cat,'expense')>0).forEach(cat=>{
       const auto=!!FIXED_AUTO[cat],plan=_fxFor(cat,vk);
-      const amount=planView?plan:actualOf(cat,'expense'),planAmount=!planView&&plan>0?plan:null;
+      const amount=planView?plan:actualOf(cat,'expense');
       const key='fx:'+cat;
       const rowHtml=auto
-        ?_expRowHtml({key,cat,amount,planAmount,auto:true,body:locked?_expPastStructHtml(_EXP_AUTO_KIND[cat],amount,vk):_expStructListHtml(_EXP_AUTO_KIND[cat])})
-        :_expRowHtml({key,cat,amount,planAmount,planned:planView,editable:!locked,
+        ?_expRowHtml({key,cat,amount,auto:true,body:locked?_expPastStructHtml(_EXP_AUTO_KIND[cat],amount,vk):_expStructListHtml(_EXP_AUTO_KIND[cat])})
+        :_expRowHtml({key,cat,amount,planned:planView,editable:!locked,
             onEdit:'_expEditManual(\''+attrArg(cat)+'\')',
             onDelete:'_expDeleteManual(\''+attrArg(cat)+'\')',
             body:_expTxListHtml(cat,byCat)});
@@ -4903,7 +4903,7 @@ function renderTxCategorized(byCat){
       const amount=planView?_plan[cat]:spent;
       const key='var:'+cat;
       const needs=(byCat[cat]||[]).filter(t=>t.needsCat||t.needsAmount).length;
-      const rowHtml=_expRowHtml({key,cat,amount,planAmount:!planView&&_plan[cat]>0?_plan[cat]:null,editable:!locked,badge:needs?needs+' לסיווג':'',
+      const rowHtml=_expRowHtml({key,cat,amount,editable:!locked,badge:needs?needs+' לסיווג':'',
         onEdit:'editBudgetCat(\''+attrArg(cat)+'\')',
         onDelete:'deleteBudget(\''+attrArg(cat)+'\')',
         body:_expTxListHtml(cat,byCat)});
@@ -4934,7 +4934,7 @@ function _expIncomeSectionHtml(){
       ?'<div class="budget-tx-empty">'+(src.day?'מתקבל ב-'+esc(String(src.day))+' לחודש':'לא הוגדר יום קבלה')+'</div>'
       :(entries.map(t=>_incomeEntryHtml(t)).join('')||'<div class="budget-tx-empty">עדיין לא הוזנו הכנסות החודש</div>')
         +(future||!src.name?'':'<button type="button" class="exp-add-row" onclick="_addIncomeEntry('+i+')">+ הוסף הכנסה · '+esc(src.name)+'</button>');
-    return _expRowHtml({key:'inc:'+i,cat:src.name||'הכנסה',iconCat:'שכר',amount:planView?amount:got,planAmount:!planView&&amount>0?amount:null,editable:!past,onEdit:'_expEditIncome('+i+')',onDelete:'_expDeleteIncome('+i+')',body});
+    return _expRowHtml({key:'inc:'+i,cat:src.name||'הכנסה',iconCat:'שכר',amount:planView?amount:got,editable:!past,onEdit:'_expEditIncome('+i+')',onDelete:'_expDeleteIncome('+i+')',body});
   }).join('');
   const fallback=planView&&!total;
   if(!planView||fallback){

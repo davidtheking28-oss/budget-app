@@ -1,9 +1,8 @@
 import { useEffect, useRef } from 'react';
 import Logo from './Logo.jsx';
-import CategorySelect from './CategorySelect.jsx';
 import styles from './TopNav.module.css';
 
-export default function TopNav({ tabs, homeLinks, onBack, homeActive, nav, activeNav, onNavChange, theme, onToggleTheme, end, hideBrand }) {
+export default function TopNav({ homeLinks, onBack, homeActive, nav, activeNav, onNavChange, theme, onToggleTheme, end, hideBrand }) {
   const globals = [
     onBack && { key: 'clients', label: 'הלקוחות שלי', onClick: onBack, active: homeActive },
     ...(homeLinks || []).map(l => ({ key: l.key, label: l.label, onClick: l.onClick, active: l.active }))
@@ -19,11 +18,11 @@ export default function TopNav({ tabs, homeLinks, onBack, homeActive, nav, activ
       <div className={styles.bar}>
         {!hideBrand && <div className={styles.brand}><Logo size="sm" /><span>שקל שקל · יועץ</span></div>}
         <nav className={styles.links} aria-label="ניווט ראשי">
-          {tabs?.length > 0 && <CategorySelect label="בחירת מחלקה" prominent value={tabs.find(tab => tab.active)?.key || tabs[0].key} options={tabs} onChange={key => tabs.find(tab => tab.key === key)?.onClick()} />}
-          {!tabs && globals.map(g => (
+          {globals.map(g => (
             <button key={g.key} type="button" className={styles.pill + (g.active ? ' ' + styles.pillOn : '')} onClick={g.onClick} aria-current={g.active ? 'page' : undefined}>{g.label}</button>
           ))}
         </nav>
+        <div id="header-tabs" className={styles.headerTabs} />
         <div className={styles.end}>
           <div id="header-period-actions" className={styles.periodActions} />
           {onToggleTheme && (

@@ -110,7 +110,7 @@ export default function App() {
         homeNav={personal ? PERSONAL_NAV : BUSINESS_NAV.filter(n => n.dept === activeDept.key && !n.parent).map(withBadge)}
         homeActive={personal ? activePersonal : menuKey(activeHome)}
         onHomeNavChange={personal ? navigatePersonal : navigateHome}
-        homeTabs={personal ? [] : DEPARTMENTS.map(d => ({ key: d.key, label: d.label, icon: d.icon, active: d.key === activeDept.key, onClick: () => navigateHome(d.items[0].key) }))}
+        homeDepts={personal ? undefined : DEPARTMENTS.map(d => ({ key: d.key, label: d.label, icon: d.icon, open: d.key === activeDept.key, badge: d.items.reduce((sum, item) => sum + (withBadge(item).badge || 0), 0), onClick: () => navigateHome(d.items[0].key) }))}
         title={personal ? personalItem?.label || '' : activeHome === 'client-view' ? '' : pageTitle(homeItem)}
         description={personal ? personalItem?.description : activeHome === 'tasks' ? new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : homeItem?.description}
         homeLinks={personal ? PERSONAL_NAV.map(n => ({ key: n.key, label: n.label, active: activePersonal === n.key, onClick: () => navigatePersonal(n.key), icon: n.icon })) : BUSINESS_NAV.filter(n => n.key !== 'clients' && !n.parent).map(withBadge).map(n => ({ key: n.key, label: n.label, badge: n.badge, active: menuKey(activeHome) === n.key, onClick: () => navigateHome(n.key), icon: n.icon }))}
