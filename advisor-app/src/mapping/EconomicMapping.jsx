@@ -699,64 +699,6 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
 
   return (
     <div>
-      <section id="mapping-results" className={styles.card + ' ' + styles.cardStandalone}>
-        <h2 className={styles.actualTitle}>המיפוי שלך</h2>
-        <div className={styles.actualSub}>{hasStatements ? `התמונה המלאה: ממוצע חודשי · ${monthsLabel(cashflow.monthsCovered)} של דפי חשבון` : 'התמונה המלאה: סכומים חודשיים שהוזנו ידנית'}</div>
-        <div className={layout.summaryGrid}>
-          <div className={layout.box + ' ' + layout.comparisonPanel}>
-            <h3 className={layout.boxTitle}>הכנסות מול הוצאות</h3>
-            <div className={styles.actualChart} role="img" aria-label={`בפועל: הכנסות ${fmt(cashflow.income * periodMul)}, הוצאות ${fmt(cashflow.expense * periodMul)}`}>
-              <Bar aria-hidden="true" data={actualChartData} plugins={[barValueLabels]} options={actualChartOptions} />
-            </div>
-          </div>
-          <div className={styles.flowBox + ' ' + layout.box + ' ' + layout.flowSummary}>
-            <div className={styles.flowBoxHead}>
-              <span className={styles.flowBoxTitle}>תזרים</span>
-              <div className={styles.flowToggle} role="group" aria-label="תקופה">
-                <button type="button" aria-pressed={flowPeriod === 'month'} className={flowPeriod === 'month' ? styles.flowToggleActive : ''} onClick={() => setFlowPeriod('month')}>חודשי</button>
-                <button type="button" aria-pressed={flowPeriod === 'year'} className={flowPeriod === 'year' ? styles.flowToggleActive : ''} onClick={() => setFlowPeriod('year')}>שנתי</button>
-              </div>
-            </div>
-            <div className={styles.cashflowRow}>
-              <span className={styles.cashflowRowLabel}>מה נכנס לחשבון</span>
-              <span className={styles.cashflowRowValue + (cashflow.netInAccount < 0 ? ' ' + styles.cashflowRowValueNeg : '')}><Amount value={cashflow.netInAccount * periodMul} format={fmt} /></span>
-            </div>
-            <div className={styles.cashflowRow}>
-              <span className={styles.cashflowRowLabel}>מה נכנס לחשבון בלי חיסכון</span>
-              <span className={styles.cashflowRowValue + (cashflow.netExcludingSavings < 0 ? ' ' + styles.cashflowRowValueNeg : '')}><Amount value={cashflow.netExcludingSavings * periodMul} format={fmt} /></span>
-            </div>
-            {flowPeriod === 'year' && <p className={styles.actualSub}>אומדן שנתי: הממוצע החודשי מוכפל ב־12.</p>}
-          </div>
-
-          <div className={layout.box + ' ' + layout.breakdownPanel}>
-            <div className={layout.boxHead}>
-              <h3 className={layout.boxTitleInline}>לאן הולך הכסף</h3>
-              <div className={styles.flowToggle} role="group" aria-label="חלוקה">
-                <button type="button" aria-pressed={donutView === 'cat'} className={donutView === 'cat' ? styles.flowToggleActive : ''} onClick={() => setDonutView('cat')}>לפי קטגוריה</button>
-                <button type="button" aria-pressed={donutView === 'type'} className={donutView === 'type' ? styles.flowToggleActive : ''} onClick={() => setDonutView('type')}>לפי סוג</button>
-              </div>
-            </div>
-            {donutItems.length > 0 ? <div className={layout.breakdownBody}>
-              <div className={styles.donut} role="img" aria-label={`התפלגות ההוצאות: ${donutItems.map(item => `${item.name}: ${fmt(item.value)}`).join(' · ')}`}>
-                <Doughnut aria-hidden="true" data={donutData} options={donutOptions} />
-                <div className={styles.donutCenter}>
-                  <span className={styles.donutCenterLabel}>סה״כ לחודש</span>
-                  <span className={styles.donutCenterValue}><Amount value={donutTotal} format={fmt} /></span>
-                </div>
-              </div>
-              <ul className={layout.legend}>
-                {donutItems.map((item, i) => (
-                  <li key={item.name} className={layout.legendItem}>
-                    <span className={layout.legendDot} style={{ background: donutColor(donutItems, i, isDarkSurface(CT.surface)) }} aria-hidden="true" />
-                    <span className={layout.legendName}>{item.name}</span>
-                    <span className={layout.legendPct}>{Math.round(item.value / donutTotal * 100)}%</span>
-                  </li>
-                ))}
-              </ul>
-            </div> : <p className={layout.boxEmpty}>עוד אין כאן הוצאות להציג.</p>}
-          </div>
-        </div>
-      </section>
 
       {data?.skip_auto && (
         <div className={styles.resetRow}>
@@ -935,6 +877,65 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
           </div>
         </div>
       )}
+
+      <section id="mapping-results" className={styles.card + ' ' + styles.cardStandalone}>
+        <h2 className={styles.actualTitle}>המיפוי שלך</h2>
+        <div className={styles.actualSub}>{hasStatements ? `התמונה המלאה: ממוצע חודשי · ${monthsLabel(cashflow.monthsCovered)} של דפי חשבון` : 'התמונה המלאה: סכומים חודשיים שהוזנו ידנית'}</div>
+        <div className={layout.summaryGrid}>
+          <div className={layout.box + ' ' + layout.comparisonPanel}>
+            <h3 className={layout.boxTitle}>הכנסות מול הוצאות</h3>
+            <div className={styles.actualChart} role="img" aria-label={`בפועל: הכנסות ${fmt(cashflow.income * periodMul)}, הוצאות ${fmt(cashflow.expense * periodMul)}`}>
+              <Bar aria-hidden="true" data={actualChartData} plugins={[barValueLabels]} options={actualChartOptions} />
+            </div>
+          </div>
+          <div className={styles.flowBox + ' ' + layout.box + ' ' + layout.flowSummary}>
+            <div className={styles.flowBoxHead}>
+              <span className={styles.flowBoxTitle}>תזרים</span>
+              <div className={styles.flowToggle} role="group" aria-label="תקופה">
+                <button type="button" aria-pressed={flowPeriod === 'month'} className={flowPeriod === 'month' ? styles.flowToggleActive : ''} onClick={() => setFlowPeriod('month')}>חודשי</button>
+                <button type="button" aria-pressed={flowPeriod === 'year'} className={flowPeriod === 'year' ? styles.flowToggleActive : ''} onClick={() => setFlowPeriod('year')}>שנתי</button>
+              </div>
+            </div>
+            <div className={styles.cashflowRow}>
+              <span className={styles.cashflowRowLabel}>מה נכנס לחשבון</span>
+              <span className={styles.cashflowRowValue + (cashflow.netInAccount < 0 ? ' ' + styles.cashflowRowValueNeg : '')}><Amount value={cashflow.netInAccount * periodMul} format={fmt} /></span>
+            </div>
+            <div className={styles.cashflowRow}>
+              <span className={styles.cashflowRowLabel}>מה נכנס לחשבון בלי חיסכון</span>
+              <span className={styles.cashflowRowValue + (cashflow.netExcludingSavings < 0 ? ' ' + styles.cashflowRowValueNeg : '')}><Amount value={cashflow.netExcludingSavings * periodMul} format={fmt} /></span>
+            </div>
+            {flowPeriod === 'year' && <p className={styles.actualSub}>אומדן שנתי: הממוצע החודשי מוכפל ב־12.</p>}
+          </div>
+
+          <div className={layout.box + ' ' + layout.breakdownPanel}>
+            <div className={layout.boxHead}>
+              <h3 className={layout.boxTitleInline}>לאן הולך הכסף</h3>
+              <div className={styles.flowToggle} role="group" aria-label="חלוקה">
+                <button type="button" aria-pressed={donutView === 'cat'} className={donutView === 'cat' ? styles.flowToggleActive : ''} onClick={() => setDonutView('cat')}>לפי קטגוריה</button>
+                <button type="button" aria-pressed={donutView === 'type'} className={donutView === 'type' ? styles.flowToggleActive : ''} onClick={() => setDonutView('type')}>לפי סוג</button>
+              </div>
+            </div>
+            {donutItems.length > 0 ? <div className={layout.breakdownBody}>
+              <div className={styles.donut} role="img" aria-label={`התפלגות ההוצאות: ${donutItems.map(item => `${item.name}: ${fmt(item.value)}`).join(' · ')}`}>
+                <Doughnut aria-hidden="true" data={donutData} options={donutOptions} />
+                <div className={styles.donutCenter}>
+                  <span className={styles.donutCenterLabel}>סה״כ לחודש</span>
+                  <span className={styles.donutCenterValue}><Amount value={donutTotal} format={fmt} /></span>
+                </div>
+              </div>
+              <ul className={layout.legend}>
+                {donutItems.map((item, i) => (
+                  <li key={item.name} className={layout.legendItem}>
+                    <span className={layout.legendDot} style={{ background: donutColor(donutItems, i, isDarkSurface(CT.surface)) }} aria-hidden="true" />
+                    <span className={layout.legendName}>{item.name}</span>
+                    <span className={layout.legendPct}>{Math.round(item.value / donutTotal * 100)}%</span>
+                  </li>
+                ))}
+              </ul>
+            </div> : <p className={layout.boxEmpty}>עוד אין כאן הוצאות להציג.</p>}
+          </div>
+        </div>
+      </section>
 
       {data?.snapshots?.length > 0 && (
         <div className={styles.card + ' ' + styles.cardStandalone}>

@@ -12,7 +12,7 @@
 .overviewRow:hover { background: var(--hover); }
 .clientName { display: flex; align-items: center; gap: var(--space-3); width: 100%; padding: 0; border: none; background: transparent; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
 .clientName:hover strong { color: var(--accent); }
-.avatar, .largeAvatar { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 40px; height: 40px; border-radius: var(--radius-sm); background: var(--surface2); color: var(--text2); font-size: var(--text-lg); font-weight: 700; }
+.avatar, .largeAvatar { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: var(--text-lg); font-weight: 800; }
 .identity { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .identity strong { font-size: var(--text-md); }
 .identity > span { max-width: 230px; overflow: hidden; text-overflow: ellipsis; color: var(--text3); font-size: var(--text-xs); white-space: nowrap; text-align: start; }

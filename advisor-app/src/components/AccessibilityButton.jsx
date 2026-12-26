@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 import styles from './AccessibilityButton.module.css';
 
 const KEY = 'advisor_a11y';
@@ -27,7 +26,7 @@ export default function AccessibilityButton() {
   const index = STEPS.indexOf(prefs.step);
   const bump = delta => setPrefs(p => ({ ...p, step: STEPS[Math.min(STEPS.length - 1, Math.max(0, index + delta))] }));
 
-  return createPortal(
+  return (
     <div className={styles.wrap}>
       {open && (
         <div className={styles.panel} role="dialog" aria-label="התאמות תצוגה" ref={node => { if (node && !node.contains(document.activeElement)) node.querySelector('button')?.focus(); }} onKeyDown={event => { if (event.key !== 'Escape') return; event.currentTarget.parentElement.querySelector('[aria-expanded]')?.focus(); setOpen(false); }}>
@@ -46,10 +45,10 @@ export default function AccessibilityButton() {
           <button type="button" className={styles.reset} onClick={() => setPrefs({ step: 100, contrast: false })}>איפוס</button>
         </div>
       )}
-      <button type="button" className={styles.fab} aria-expanded={open} aria-label="התאמות נגישות" title="התאמות נגישות" onClick={() => setOpen(o => !o)}>
-        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="4.5" r="1.8" /><path d="M5 8.5l7 1.5 7-1.5M12 10v4.5M9 21l3-6.5 3 6.5" /></svg>
+      <button type="button" className={styles.trigger} aria-expanded={open} title="התאמות נגישות" onClick={() => setOpen(o => !o)}>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="4.5" r="1.8" /><path d="M5 8.5l7 1.5 7-1.5M12 10v4.5M9 21l3-6.5 3 6.5" /></svg>
+        <span>התאמות נגישות</span>
       </button>
-    </div>,
-    document.body
+    </div>
   );
 }

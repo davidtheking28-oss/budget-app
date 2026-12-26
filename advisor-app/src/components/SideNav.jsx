@@ -72,8 +72,8 @@ export default function SideNav({ nav, depts, activeNav, onNavChange, footer, lo
         ))}
       </nav>
       {footer && <div className={styles.footer}>{footer}</div>}
-      <div className={styles.legal}><LegalLinks /></div>
       <AccessibilityButton />
+      <div className={styles.legal}><LegalLinks /></div>
     </aside>
   );
 }

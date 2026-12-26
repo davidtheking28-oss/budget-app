@@ -114,3 +114,5 @@ div:has(> .compact) { --side-w: 88px; }
 .compact .footer > div > button > span + span, .compact .footer > div > button > svg { display: none; }
 .compact .footer > div > div { width: 220px; }
 .compact .legal > div:first-child { flex-direction: column; align-items: center; gap: 2px; padding-inline: 0; font-size: 11px; opacity: 0.8; }
+.compact button[aria-expanded][title="התאמות נגישות"] { justify-content: center; padding: 0; }
+.compact button[title="התאמות נגישות"] > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
