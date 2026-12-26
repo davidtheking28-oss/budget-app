@@ -81,7 +81,8 @@ const GUIDE = `Category guide (Israeli merchants, names may be Hebrew or English
 - ביגוד והנעלה: clothing and shoes. תחביבים: books, games, gym, sport
 - חופשה/טיול: airlines, hotels, booking sites. תיקוני רכב: garages, tyres, vehicle test
 - תספורת וקוסמטיקה: hair salons, barbers, nails, beauty, cosmetics shops (Sephora, Sabon, Laline, Kiko)
-- בעלי חיים: pet shops, vets. מתנות לאירועים ולשמחות: florists, gift shops. דמי כיס/ילדים: toy stores
+- בעלי חיים: pet shops, vets. מתנות לאירועים ולשמחות: gift shops. דמי כיס/ילדים: toy stores
+- Flowers, florists and picture framing are שונות, not gifts
 - ליווי פיננסי: payments for financial coaching or advisory, single or in installments
 - Electronics, furniture and home stores (KSP, באג, איקאה, מחסני חשמל, Max Stock) are שונות
 Use the guide only for categories that appear in the allowed list.`
