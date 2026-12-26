@@ -3,6 +3,7 @@ const F = 'מזון לבית', O = 'אוכל בחוץ ובילויים', P = 'פ
 const group = (cat, names) => names.split('|').map(name => [name, cat]);
 
 export const EXPENSE_CASES = [
+  ['Nonomimi Petah Tikva', O],
   ...group(F, 'Hiper Mor Ltd|היפר מור|HYPER COHEN|SHUFERSAL DEAL|שופרסל דיל ת"א|שופרסל אקספרס|RAMI LEVY|רמי לוי שיווק השקמה|VICTORY|ויקטורי סופרמרקט|YOCHANANOF|יוחננוף ובניו|אושר עד|OSHER AD|TIV TAAM|טיב טעם|קרפור מרקט|CARREFOUR|AM:PM|AMPM|אי.אם.פי.אם|יינות ביתן|חצי חינם|מחסני השוק|MAHSANEI HASHUK|קשת טעמים|סופר יודה|פרש מרקט|גוד מרקט|סופר ספיר|שוק העיר|ZOL STOCK|זול סטוק|סטופ מרקט|מינימרקט השכונה|מאפיית אנג\'ל|ANGEL BAKERY|NESPRESSO|שופרסל בע"מ|בסופר|SHUFERSAL BE\'ER SHEVA 123'),
   ...group(O, 'WOLT|Wolt Israel|10BIS|תן ביס|CIBUS|סיבוס|MCDONALDS|מקדונלד\'ס|מקדונלס|BURGER KING|בורגר ראנץ\'|AROMA ESPRESSO BAR|ארומה אספרסו בר|CAFE CAFE|COFIX|קופיקס|GREG CAFE|LANDWER|DOMINOS PIZZA|פיצה האט|KFC|שיפודי התקווה|מוזס|BBB|ג\'ירף|גירף|אגאדיר|רולדין|STARBUCKS|סינמה סיטי|CINEMA CITY|YES PLANET|רב חן|לב סמדר|UBER EATS|NETFLIX.COM'),
   ...group(G, 'PAZ|פז|פז יילו|PAZ YELLOW|DELEK|דלק|SONOL|סונול|DOR ALON|דור אלון|TEN|טן דלק|ALONIT|PANGO|פנגו|CELLOPARK|סלופארק|אחוזות החוף|חניון עזריאלי|EASY PARK|איזי פארק'),
