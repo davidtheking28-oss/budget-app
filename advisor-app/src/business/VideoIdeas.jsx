@@ -18,9 +18,16 @@ const STATUSES = [
   { key: 'published', label: 'פורסם', dot: 'var(--green)', hint: 'סרטונים שסומנו כפורסמו יופיעו כאן, וגם במסך "סרטונים" עם המספרים שלהם.' }
 ];
 
+function ideaTitle(text) {
+  const head = text.trim().split(/\n|:|—|[.?!](?=\s|$)/)[0].trim() || text.trim();
+  const words = head.split(/\s+/);
+  return words.length > 6 ? words.slice(0, 6).join(' ') + '…' : head;
+}
+
 export default function VideoIdeas({ advisorId }) {
   const { records, loading, error, reload, add, update, remove } = useBizRecords(advisorId, 'video_idea');
   const [modal, setModal] = useState(false);
+  const [openId, setOpenId] = useState(null);
   const addingRef = useRef(false);
   const [adding, setAdding] = useState(false);
   const [saveError, setSaveError] = useState(false);
@@ -35,6 +42,7 @@ export default function VideoIdeas({ advisorId }) {
 
   const ideas = records.map(r => ({ id: r.id, ...r.data }));
   const taken = new Set(ideas.map(i => i.text));
+  const opened = ideas.find(i => i.id === openId);
   const available = IDEA_POOL.filter(p => !taken.has(p.text));
   const pool = available.filter(p => !topic || p.topic === topic);
   const daily = available.length ? available[(new Date().getDate() + offset) % available.length] : null;
@@ -82,16 +90,11 @@ export default function VideoIdeas({ advisorId }) {
                 <ul className={styles.rowList}>
                   {list.map(i => (
                     <li key={i.id} className={styles.rowItem + ' ' + layout.ideaRow}>
-                      <div className={styles.rowMain}>
-                        <div className={styles.rowTitle}>{i.text}</div>
-                        <div className={styles.toolbar} style={{ marginTop: 6 }}>
-                          <select className={styles.select} aria-label={'סטטוס: ' + i.text} value={i.status} onChange={e => update(i.id, { status: e.target.value, ...(e.target.value === 'published' && !i.publishedAt && { publishedAt: todayIso() }) })}>
-                            {STATUSES.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
-                          </select>
-                          {i.topic && <span className={styles.tag}>{i.topic}</span>}
-                        </div>
-                      </div>
-                      <DeleteButton title={'מחק רעיון: ' + i.text} onClick={() => remove(i.id, 'הרעיון נמחק')} />
+                      <button type="button" className={layout.ideaOpen} aria-haspopup="dialog" onClick={() => setOpenId(i.id)}>
+                        <span className={styles.rowTitle}>{ideaTitle(i.text)}</span>
+                        {i.topic && <span className={styles.tag}>{i.topic}</span>}
+                      </button>
+                      <DeleteButton title={'מחק רעיון: ' + ideaTitle(i.text)} onClick={() => remove(i.id, 'הרעיון נמחק')} />
                     </li>
                   ))}
                 </ul>
@@ -146,6 +149,19 @@ export default function VideoIdeas({ advisorId }) {
           </>
         )}
       </section>
+
+      {opened && (
+        <Modal title={ideaTitle(opened.text)} onClose={() => setOpenId(null)}>
+          <div className={styles.formGrid}>
+            <p className={layout.fullText}>{opened.text}</p>
+            <label className={styles.fieldLabel}>סטטוס
+              <select className={styles.select} value={opened.status} onChange={e => update(opened.id, { status: e.target.value, ...(e.target.value === 'published' && !opened.publishedAt && { publishedAt: todayIso() }) })}>
+                {STATUSES.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
+              </select>
+            </label>
+          </div>
+        </Modal>
+      )}
 
       {modal && (
         <Modal title="רעיון חדש" onClose={() => setModal(false)}>
