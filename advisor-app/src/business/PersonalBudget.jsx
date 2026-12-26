@@ -5,10 +5,12 @@ import { addMonths } from '../budget/monthUtils.js';
 import Budget from '../budget/Budget.jsx';
 import Credit from '../budget/Credit.jsx';
 import ObligationTiles from '../budget/ObligationTiles.jsx';
-import MonthNav from '../components/MonthNav.jsx';
+import HeaderMonthNav from '../components/HeaderMonthNav.jsx';
+import CategorySelect from '../components/CategorySelect.jsx';
 import Skeleton from '../components/Skeleton.jsx';
-import { CHIPS } from './ClientView.jsx';
+import { CHIPS, TABS } from './ClientView.jsx';
 import styles from './Business.module.css';
+import navigation from './ClientView.module.css';
 
 const Mortgage = lazyRetry(() => import('../budget/Mortgage.jsx'));
 const EconomicMapping = lazyRetry(() => import('../mapping/EconomicMapping.jsx'));
@@ -50,31 +52,23 @@ export default function PersonalBudget({ userId }) {
     setDirty(false); setYm({ year: now.getFullYear(), month: now.getMonth() });
   }
 
-  const monthBar = <div className={styles.toolbar}><MonthNav year={ym.year} month={ym.month} onChange={changeMonth} onReset={resetMonth} /></div>;
+  const monthBar = <HeaderMonthNav year={ym.year} month={ym.month} onChange={changeMonth} onReset={resetMonth} />;
+  const chipBar = <CategorySelect label="תצוגות נוספות" value={chip} options={CHIPS.map(c => ({ key: c.key, label: c.label }))} onChange={changeChip} />;
 
   return (
     <BudgetModeContext.Provider value="personal">
       <div className={styles.stack}>
-        <div className={styles.pills} role="group" aria-label="אזור בתזרים">
-          <button type="button" className={tab === 'mapping' ? styles.bigPillOn : styles.bigPill} aria-pressed={tab === 'mapping'} onClick={() => changeTab('mapping')}>מיפוי</button>
-          <button type="button" className={tab === 'budget' ? styles.bigPillOn : styles.bigPill} aria-pressed={tab === 'budget'} onClick={() => changeTab('budget')}>תזרים</button>
+        <div className={navigation.navigation}>
+          <div className={navigation.tabs} role="group" aria-label="אזור בתזרים">
+            {[['mapping', 'מיפוי'], ['budget', 'תזרים']].map(([key, label]) => (
+              <button key={key} type="button" className={tab === key ? navigation.tabActive : navigation.tab} aria-pressed={tab === key} onClick={() => changeTab(key)}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{TABS.find(t => t.key === key).icon}</svg>{label}</button>
+            ))}
+          </div>
         </div>
-        {view === 'budget' && (
         <div className={styles.toolbar}>
-          <div className={styles.pills} role="group" aria-label="תצוגת תקופה">
-            {PERIODS.map(p => (
-              <button key={p.key} type="button" className={period === p.key ? styles.bigPillOn : styles.bigPill} aria-pressed={period === p.key} onClick={() => setPeriod(p.key)}>{p.label}</button>
-            ))}
-          </div>
-          {monthBar}
-        </div>
-        )}
-        <div className={styles.stack}>
-          <div className={styles.pills} role="group" aria-label="תצוגות נוספות">
-            {CHIPS.map(c => (
-              <button key={c.key} type="button" className={chip === c.key ? styles.pillOn : styles.pill} aria-pressed={chip === c.key} onClick={() => changeChip(c.key)}>{c.label}</button>
-            ))}
-          </div>
+          {view === 'budget' && <CategorySelect label="תצוגת תקופה" value={period} options={PERIODS} onChange={setPeriod} />}
+          {view === 'budget' && monthBar}
+          {chipBar}
         </div>
         {view === 'mapping' && suspense(<EconomicMapping key={userId} clientUserId={userId} advisorId={userId} />)}
         {view === 'budget' && (

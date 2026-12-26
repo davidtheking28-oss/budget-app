@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useClientBudget } from '../budget/useClientBudget.js';
 import MonthTransactions from '../budget/MonthTransactions.jsx';
 import HeaderAction from './HeaderAction.jsx';
-import MonthNav from '../components/MonthNav.jsx';
+import HeaderMonthNav from '../components/HeaderMonthNav.jsx';
 import Skeleton from '../components/Skeleton.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import { addMonths, getMonthTx, localISODate } from '../budget/monthUtils.js';
@@ -83,7 +83,7 @@ export default function PersonalExpenses({ userId }) {
       )}
 
       <section className={styles.summaryStrip} aria-label="סיכום החודש">
-        <MonthNav year={ym.year} month={ym.month} onChange={changeMonth} onReset={() => setYm({ year: now.getFullYear(), month: now.getMonth() })} />
+        <HeaderMonthNav year={ym.year} month={ym.month} onChange={changeMonth} onReset={() => setYm({ year: now.getFullYear(), month: now.getMonth() })} />
         <div className={styles.stripStats}>
           <div className={styles.stripStat}><div className={styles.statLabel}>הוצאות החודש</div><div className={styles.stripValue}>{fmt(spent)}</div></div>
           <div className={styles.stripStat}><div className={styles.statLabel}>תקציב החודש (קבועות + משתנות)</div><div className={styles.stripValue}>{budgetTotal > 0 ? fmt(budgetTotal) : 'עוד לא נקבע'}</div></div>

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useClientBudget } from './useClientBudget.js';
-import { isLoanEnded, loansNow, localISODate } from './monthUtils.js';
+import { localISODate } from './monthUtils.js';
+import { netWorthFigures } from './netWorth.js';
 import Skeleton from '../components/Skeleton.jsx';
 import AddForm from '../components/AddForm.jsx';
 import ErrorState from '../components/ErrorState.jsx';
@@ -46,12 +47,7 @@ export default function Assets({ clientUserId, advisorId }) {
   }
 
   const assets = data.assets || [];
-  const mortgage = data.mortgage_scenario;
-  const mortgageBalance = !mortgage?.hidden ? Math.max(0, parseFloat(mortgage?.principal) || 0) : 0;
-  const loans = [...loansNow((data.loans || []).filter(l => !l.closed && !isLoanEnded(l))), ...(mortgageBalance > 0 ? [{ id: 'mortgage-scenario', fromMortgage: true, name: 'משכנתא', remaining: mortgageBalance, monthly: parseFloat(mortgage.monthly) || 0 }] : [])];
-  const totalAssets = assets.reduce((s, a) => s + (parseFloat(a.amount) || 0), 0);
-  const totalLiabilities = loans.reduce((s, l) => s + (parseFloat(l.remaining) || 0), 0);
-  const netWorth = totalAssets - totalLiabilities;
+  const { loans, totalAssets, totalLiabilities, netWorth } = netWorthFigures(data);
 
   function closeAsset() { setShowAsset(false); setEditingAssetId(null); setName(''); setCategory(ASSET_CATS[0]); setAmount(''); }
   function closeLoan() { setShowLoan(false); setEditingLoanId(null); setLoanName(''); setLoanRemaining(''); setLoanMonthly(''); }

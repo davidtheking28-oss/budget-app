@@ -1,7 +1,6 @@
 import { Suspense, useEffect, useState } from 'react';
 import { supabase } from '../supabaseClient.js';
 import { lazyScreen } from '../lazyRetry.js';
-import { createPortal } from 'react-dom';
 import { requestNavigation } from '../navigationGuard.js';
 import { useClientList } from '../clients/useClientList.js';
 import { BudgetModeContext, prefetchClientBudget } from '../budget/useClientBudget.js';
@@ -15,7 +14,8 @@ import Crm from '../crm/Crm.jsx';
 import ClientDocuments from './ClientDocuments.jsx';
 import ClientAgreement from './ClientAgreement.jsx';
 import ClientHistory from './ClientHistory.jsx';
-import MonthNav from '../components/MonthNav.jsx';
+import HeaderMonthNav from '../components/HeaderMonthNav.jsx';
+import ClientOverview from './ClientOverview.jsx';
 import CategorySelect from '../components/CategorySelect.jsx';
 import Button from '../components/Button.jsx';
 import Skeleton from '../components/Skeleton.jsx';
@@ -27,7 +27,8 @@ const Assets = lazyScreen(() => import('../budget/Assets.jsx'));
 const Mortgage = lazyScreen(() => import('../budget/Mortgage.jsx'));
 const EconomicMapping = lazyScreen(() => import('../mapping/EconomicMapping.jsx'));
 
-const TABS = [
+export const TABS = [
+  { key: 'overview', label: 'ראשי', icon: <><path d="m3 11 9-8 9 8" /><path d="M5 10v11h14V10M10 21v-6h4v6" /></> },
   { key: 'mapping', label: 'מיפוי', icon: <><path d="M3 3v18h18" /><path d="M7 16v-5M12 16V7M17 16v-8" /></> },
   { key: 'budget', label: 'תקציב', icon: <><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></> },
   { key: 'assets', label: 'שווי נקי', icon: <><path d="M3 21h18M6 18v-7M10 18v-7M14 18v-7M18 18v-7M12 3l9 5H3z" /></> },
@@ -63,7 +64,7 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
   const now = new Date();
   const [prefetchMode] = useState(() => new URLSearchParams(window.location.search).get('mode') === 'business' ? 'business' : 'personal');
   useEffect(() => { prefetchClientBudget(clientId, prefetchMode); }, [clientId, prefetchMode]);
-  const [tab, setTab] = useState(TABS.some(t => t.key === initialTab) ? initialTab : 'mapping');
+  const [tab, setTab] = useState(TABS.some(t => t.key === initialTab) ? initialTab : 'overview');
   const [chip, setChip] = useState(() => {
     const detail = new URLSearchParams(window.location.search).get('detail');
     return CHIPS.some(item => item.key === detail) ? detail : CHIP_FOR_VIEW[initialTab] || 'main';
@@ -74,14 +75,12 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
   });
   const [mode, setMode] = useState(() => new URLSearchParams(window.location.search).get('mode') === 'business' ? 'business' : 'personal');
   const [, setDirty] = useState(false);
-  const [headerHost, setHeaderHost] = useState(null);
   const [avgActionsHost, setAvgActionsHost] = useState(null);
-  useEffect(() => { setHeaderHost(document.getElementById('header-period-actions')); }, []);
   const [period, setPeriod] = useState(() => {
     const value = new URLSearchParams(window.location.search).get('period');
     return ['month', 'year', 'avg', 'long'].includes(value) ? value : 'month';
   });
-  useEffect(() => { setTab(TABS.some(item => item.key === initialTab) ? initialTab : 'mapping'); }, [initialTab]);
+  useEffect(() => { setTab(TABS.some(item => item.key === initialTab) ? initialTab : 'overview'); }, [initialTab]);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     params.set('y', String(ym.year));params.set('m', String(ym.month));params.set('mode', mode);
@@ -156,6 +155,11 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
     setPeriod(next);
   }
 
+  async function openFromOverview(next) {
+    if (next === 'budget') setPeriod('month');
+    await changeTab(next);
+  }
+
   function editLinkedExpense(source) {
     if (source === 'mapping') return changeTab('mapping');
     const details = { loans: 'loans', mortgage_scenario: 'mortgage', payments: 'installments' };
@@ -175,7 +179,7 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
 
   const monthModeBar = (
     <div className={styles.toolbar}>
-      {(view !== 'budget' || (!headerHost && (period === 'month' || period === 'avg'))) && <MonthNav year={ym.year} month={ym.month} onChange={changeMonth} onReset={resetMonth} />}
+      {(view !== 'budget' || period === 'month' || period === 'avg') && <HeaderMonthNav year={ym.year} month={ym.month} onChange={changeMonth} onReset={resetMonth} />}
       {modeToggle}
     </div>
   );
@@ -188,7 +192,6 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
 
   return (
     <div className={styles.stack}>
-      {headerHost && view === 'budget' && (period === 'month' || period === 'avg') && createPortal(<MonthNav year={ym.year} month={ym.month} onChange={changeMonth} onReset={resetMonth} />, headerHost)}
       <div className={styles.viewHead + ' ' + navigation.context}>
         <h1 className={styles.viewTitle}>תצוגת לקוח</h1>
         <CategorySelect label="בחירת לקוח" value={clientId || ''} options={[{ key: '', label: 'בחירת לקוח' }, ...clients.map(c => ({ key: c.client_id, label: c.name || c.client_email }))]} onChange={changeClient} />
@@ -227,6 +230,13 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
               {view === 'mapping' && <div className={styles.toolbar}>{modeToggle}</div>}
               {(view === 'subs' || view === 'credit') && chip !== 'cards' && monthModeBar}
               {(view === 'subs' || chip === 'installments') && (ym.year > now.getFullYear() || (ym.year === now.getFullYear() && ym.month > now.getMonth())) && <p className={styles.cardSub} role="status">שינוי במסך הזה חל מהחודש הנוכחי, גם כשנבחר חודש עתידי.</p>}
+            </div>
+          )}
+          {view === 'overview' && (
+            <div className={styles.stack}>
+              <Heading title="ראשי" text="תמונת מצב של החודש, השווי, הפגישות והמשימות." />
+              {monthModeBar}
+              <ClientOverview key={`${clientIdOrNull}:${mode}`} advisorId={advisorId} clientUserId={clientIdOrNull} linkId={client.id} year={ym.year} month={ym.month} onOpen={openFromOverview} />
             </div>
           )}
           {view === 'mapping' && suspense(<EconomicMapping key={`${clientIdOrNull}:${mode}`} clientUserId={clientIdOrNull} advisorId={advisorId} />)}
