@@ -128,7 +128,7 @@ Deno.serve(async (req) => {
   const kind = text ? 'notice' : 'tap'
   if (text) {
     const found = parseNotice(text)
-    await log('notice', { ...meta, tok, keys: Object.keys(body).slice(0, 6), parsed: !found ? 'none' : 'skip' in found ? 'skip' : 'ok', len: text.length, form: text.slice(0, 80).replace(/[0-9]/g, '9').replace(/[A-Za-z\u0590-\u05ff]+/g, 'a'), ...(tok === '3b756b37' ? { text: text.slice(0, 160).replace(/[0-9]/g, '9') } : {}) })
+    await log('notice', { ...meta, tok, keys: Object.keys(body).slice(0, 6), parsed: !found ? 'none' : 'skip' in found ? 'skip' : 'ok', len: text.length, form: text.slice(0, 80).replace(/[0-9]/g, '9').replace(/[A-Za-z\u0590-\u05ff]+/g, 'a') })
     if (!found || 'skip' in found) return reply(!!found)
     merchant = found.merchant
     amount = found.amount
