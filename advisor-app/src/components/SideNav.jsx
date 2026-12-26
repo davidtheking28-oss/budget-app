@@ -26,7 +26,7 @@ export default function SideNav({ nav, depts, activeNav, onNavChange, footer, lo
   };
   const other = workspace === 'advisor' ? 'personal' : 'advisor';
   const item = n => (
-    <button key={n.key} type="button" className={styles.item + (n.key === activeNav ? ' ' + styles.itemOn : '')} onClick={() => onNavChange(n.key)} aria-current={n.key === activeNav ? 'page' : undefined} title={n.hint}>
+    <button key={n.key} type="button" className={styles.item + (n.key === activeNav ? ' ' + styles.itemOn : '')} onClick={() => onNavChange(n.key)} aria-current={n.key === activeNav ? 'page' : undefined} title={compact ? n.label : n.hint}>
       <span className={styles.icon} aria-hidden="true">{n.icon}</span>
       <span>{n.label}</span>
       {n.badge > 0 && <span className={styles.badge} aria-label={`${n.badge} ממתינים`}>{n.badge}</span>}
@@ -55,7 +55,7 @@ export default function SideNav({ nav, depts, activeNav, onNavChange, footer, lo
           const open = !compact && d.open && closed !== d.key;
           return (
           <div key={d.key}>
-            <button type="button" className={styles.dept + (open ? ' ' + styles.deptOpen : '') + (d.open ? ' ' + styles.deptOn : '')} onClick={() => toggle(d)} aria-expanded={open}>
+            <button type="button" className={styles.dept + (open ? ' ' + styles.deptOpen : '') + (d.open ? ' ' + styles.deptOn : '')} onClick={() => toggle(d)} aria-expanded={open} title={compact ? d.label : undefined}>
               <span className={styles.icon} aria-hidden="true">{d.icon}</span>
               <span>{d.label}</span>
               {!open && d.badge > 0 && <span className={styles.badge} aria-label={`${d.badge} ממתינים`}>{d.badge}</span>}
