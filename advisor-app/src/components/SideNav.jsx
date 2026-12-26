@@ -6,7 +6,18 @@ import styles from './SideNav.module.css';
 
 export default function SideNav({ nav, depts, activeNav, onNavChange, footer, logoUrl, workspace = 'advisor', onWorkspaceChange }) {
   const [closed, setClosed] = useState(null);
+  const [compact, setCompact] = useState(() => localStorage.getItem('advisor_side_compact') === '1');
+  const resize = next => {
+    localStorage.setItem('advisor_side_compact', next ? '1' : '0');
+    setCompact(next);
+  };
   const toggle = d => {
+    if (compact) {
+      resize(false);
+      setClosed(null);
+      if (!d.open) d.onClick();
+      return;
+    }
     if (d.open) { setClosed(closed === d.key ? null : d.key); return; }
     setClosed(null);
     d.onClick();
@@ -19,15 +30,19 @@ export default function SideNav({ nav, depts, activeNav, onNavChange, footer, lo
     </button>
   );
   return (
-    <aside className={styles.side}>
-      <div className={styles.brand}><Logo size="sm" src={logoUrl} /><span>שקל שקל · יועץ</span></div>
+    <aside className={styles.side + (compact ? ' ' + styles.compact : '')}>
+      <div className={styles.brand}><Logo size="sm" src={logoUrl} /><span>שקל שקל · יועץ</span>
+        <button type="button" className={styles.resize} onClick={() => resize(!compact)} aria-expanded={!compact} aria-label={compact ? 'הרחבת התפריט' : 'צמצום התפריט'} title={compact ? 'הרחבת התפריט' : 'צמצום התפריט'}>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={compact ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'} /></svg>
+        </button>
+      </div>
       <div className={styles.modes}>
         <button type="button" className={styles.mode + (workspace === 'advisor' ? ' ' + styles.modeOn : '')} aria-pressed={workspace === 'advisor'} onClick={() => onWorkspaceChange?.('advisor')}>יועץ</button>
         <button type="button" className={styles.mode + (workspace === 'personal' ? ' ' + styles.modeOn : '')} aria-pressed={workspace === 'personal'} onClick={() => onWorkspaceChange?.('personal')}>אישי</button>
       </div>
       <nav className={styles.nav} aria-label="ניווט מחלקה">
         {depts ? depts.map(d => {
-          const open = d.open && closed !== d.key;
+          const open = !compact && d.open && closed !== d.key;
           return (
           <div key={d.key}>
             <button type="button" className={styles.dept + (open ? ' ' + styles.deptOpen : '') + (d.open ? ' ' + styles.deptOn : '')} onClick={() => toggle(d)} aria-expanded={open}>
@@ -47,7 +62,7 @@ export default function SideNav({ nav, depts, activeNav, onNavChange, footer, lo
         ))}
       </nav>
       {footer && <div className={styles.footer}>{footer}</div>}
-      <LegalLinks />
+      <div className={styles.legal}><LegalLinks /></div>
       <AccessibilityButton />
     </aside>
   );

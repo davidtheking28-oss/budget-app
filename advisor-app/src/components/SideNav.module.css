@@ -82,3 +82,22 @@ button.modeOn, button.modeOn:hover { background: var(--accent); color: var(--acc
 .chevron { flex: none; margin-inline-start: auto; color: var(--workspace-muted); transform: rotate(90deg); }
 .deptOpen .chevron { transform: none; }
 .deptItems { display: flex; flex-direction: column; gap: var(--space-1); padding-block: 2px var(--space-2); }
+
+.resize { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; margin-inline-start: auto; border: 1px solid var(--workspace-line); border-radius: var(--radius-sm); background: transparent; color: var(--workspace-muted); cursor: pointer; }
+.resize:hover { background: var(--workspace-glass); color: var(--workspace-text); }
+.resize:focus-visible { outline: 2px solid var(--workspace-mint); outline-offset: 2px; }
+
+div:has(> .compact) { --side-w: 96px; }
+.compact { padding-inline: 8px; overflow: visible; }
+.compact .brand { flex-direction: column; gap: 8px; padding-inline: 0; }
+.compact .brand > span { display: none; }
+.compact .resize { margin-inline-start: 0; }
+.compact .modes { flex-direction: column; }
+.compact .group { display: none; }
+.compact .dept, .compact .item { position: relative; flex-direction: column; justify-content: center; gap: 4px; min-height: 58px; padding: 8px 2px; font-size: var(--text-xs); text-align: center; }
+.compact .chevron { display: none; }
+.compact .badge { position: absolute; top: 2px; inset-inline-end: 8px; margin: 0; }
+.compact .footer > div > button { justify-content: center; padding-inline: 0; }
+.compact .footer > div > button > span + span, .compact .footer > div > button > svg { display: none; }
+.compact .footer > div > div { width: 220px; }
+.compact .legal > div:first-child { flex-direction: column; align-items: center; gap: 4px; padding-inline: 0; }
