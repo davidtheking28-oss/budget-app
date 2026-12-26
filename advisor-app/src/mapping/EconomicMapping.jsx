@@ -8,7 +8,6 @@ import { learnCategory, lookupLearnedCategory, normalizeDescription, syncLearned
 import { resizeImageToJpeg } from './resizeImage.js';
 import { EXPENSE_CATS, INCOME_CATS, chartTheme } from '../categories.js';
 import { useClientBudget, BudgetModeContext } from '../budget/useClientBudget.js';
-import AccountBalances from './AccountBalances.jsx';
 import { addItem } from '../budget/itemHelpers.js';
 import { isLoanEnded, localISODate } from '../budget/monthUtils.js';
 import MappingTable from './MappingTable.jsx';
@@ -606,11 +605,6 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
       category_labels: next
     });
   };
-  const saveAccounts = accounts => {
-    const now = new Date();
-    const fallbackStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
-    return save({ ...(data || {}), period_start: data?.period_start || fallbackStart, period_end: data?.period_end || fallbackStart, transactions: data?.transactions || [], accounts });
-  };
   const hideCategory = cat => saveCats([...new Set([...hiddenCats, cat])], extraCats.filter(c => c !== cat));
   const addBox = cat => saveCats(hiddenCats.filter(c => c !== cat), [...new Set([...extraCats, cat])]);
   const sumOf = list => list.reduce((a, b) => a + b, 0);
@@ -777,7 +771,6 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
         <MappingTable onRenameRow={renameManual} onTopUp={topUpManual} onRemoveEntry={removeManualEntry} showTotal title="הוצאות חודשיות קבועות" details={autoDetails} rows={fixedRows} template={set.fixed} addLabel="הוצאה קבועה" addCats={set.fixedAdd} allowCustom reservedNames={reservedNames} hidden={hiddenCats} onHide={hideCategory} labelFor={labelFor} onAdd={addFixed} onAmount={setManualAmount} onDelete={deleteManual} onDeleteMany={deleteManualMany} />
         <MappingTable showTotal title="הוצאות חודשיות משתנות" note="סכום חודשי. רק מה שנרשם במחשבון המיפוי מחולק ב-3" rows={variableRows} template={set.variable} addLabel="קטגוריה" addCats={set.variableAdd} allowCustom quarterManual hidden={hiddenCats} onHide={hideCategory} labelFor={labelFor} onAdd={addManual('expense')} onAmount={setManualAmount} onDelete={deleteManual} onDeleteMany={deleteManualMany} />
         {business && <MappingTable showTotal title="הוצאות עסק מהחשבון של הבית" rows={homeRows} template={set.home} addLabel="שורה" addCats={set.homeKeys} onTopUp={topUpManual} onRemoveEntry={removeManualEntry} hidden={hiddenCats} onHide={hideCategory} labelFor={labelFor} onAdd={addManual('expense')} onAmount={setManualAmount} onDelete={deleteManual} onDeleteMany={deleteManualMany} />}
-        {business && <AccountBalances accounts={data?.accounts || []} onChange={saveAccounts} />}
       </div>
 
       {((data?.transactions || []).length > 0 || autoFixedTx.length > 0) && (
