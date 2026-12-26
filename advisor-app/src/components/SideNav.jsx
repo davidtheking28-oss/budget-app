@@ -1,9 +1,16 @@
+import { useState } from 'react';
 import Logo from './Logo.jsx';
 import AccessibilityButton from './AccessibilityButton.jsx';
 import LegalLinks from './LegalLinks.jsx';
 import styles from './SideNav.module.css';
 
 export default function SideNav({ nav, depts, activeNav, onNavChange, footer, logoUrl, workspace = 'advisor', onWorkspaceChange }) {
+  const [closed, setClosed] = useState(null);
+  const toggle = d => {
+    if (d.open) { setClosed(closed === d.key ? null : d.key); return; }
+    setClosed(null);
+    d.onClick();
+  };
   const item = n => (
     <button key={n.key} type="button" className={styles.item + (n.key === activeNav ? ' ' + styles.itemOn : '')} onClick={() => onNavChange(n.key)} aria-current={n.key === activeNav ? 'page' : undefined} title={n.hint}>
       <span className={styles.icon} aria-hidden="true">{n.icon}</span>
@@ -19,17 +26,20 @@ export default function SideNav({ nav, depts, activeNav, onNavChange, footer, lo
         <button type="button" className={styles.mode + (workspace === 'personal' ? ' ' + styles.modeOn : '')} aria-pressed={workspace === 'personal'} onClick={() => onWorkspaceChange?.('personal')}>אישי</button>
       </div>
       <nav className={styles.nav} aria-label="ניווט מחלקה">
-        {depts ? depts.map(d => (
+        {depts ? depts.map(d => {
+          const open = d.open && closed !== d.key;
+          return (
           <div key={d.key}>
-            <button type="button" className={styles.dept + (d.open ? ' ' + styles.deptOpen : '')} onClick={() => !d.open && d.onClick()} aria-expanded={d.open}>
+            <button type="button" className={styles.dept + (open ? ' ' + styles.deptOpen : '')} onClick={() => toggle(d)} aria-expanded={open}>
               <span className={styles.icon} aria-hidden="true">{d.icon}</span>
               <span>{d.label}</span>
-              {!d.open && d.badge > 0 && <span className={styles.badge} aria-label={`${d.badge} ממתינים`}>{d.badge}</span>}
+              {!open && d.badge > 0 && <span className={styles.badge} aria-label={`${d.badge} ממתינים`}>{d.badge}</span>}
               <svg className={styles.chevron} viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
             </button>
-            {d.open && <div className={styles.deptItems}>{nav.map(item)}</div>}
+            {open && <div className={styles.deptItems}>{nav.map(item)}</div>}
           </div>
-        )) : nav.map((n, i) => (
+          );
+        }) : nav.map((n, i) => (
           <div key={n.key}>
             {n.groupLabel && <div className={styles.group + (i === 0 ? ' ' + styles.groupFirst : '')}>{n.groupLabel}</div>}
             {item(n)}
