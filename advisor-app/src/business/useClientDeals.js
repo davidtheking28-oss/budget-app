@@ -84,6 +84,7 @@ export function useClientDeals(advisorId) {
     const price = parseFloat(form.price);
     const { error: dealErr } = await supabase.from('advisor_client_deals').upsert({
       link_id: id, advisor_id: advisorId,
+      journey: { type: form.service_type },
       price: Number.isFinite(price) ? Math.max(0, price) : null,
       payment_method: form.payment_method || null,
       source: form.source || null,

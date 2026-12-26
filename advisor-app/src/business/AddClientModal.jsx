@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import Modal from './Modal.jsx';
+import ServiceTypeChoice from './ServiceTypeChoice.jsx';
 import styles from './Business.module.css';
 
-const EMPTY = { name: '', phone: '', email: '', price: '', payment_method: '', source: '', paid: false, receipt: false, call_summary: '' };
+const EMPTY = { name: '', phone: '', email: '', price: '', payment_method: '', source: '', paid: false, receipt: false, call_summary: '', service_type: '' };
 
 export default function AddClientModal({ methods, sources, onSave, onClose }) {
   const [form, setForm] = useState(EMPTY);
@@ -12,7 +13,7 @@ export default function AddClientModal({ methods, sources, onSave, onClose }) {
 
   async function submit(e) {
     e.preventDefault();
-    if (!form.name.trim() || saving) return;
+    if (!form.name.trim() || !form.service_type || saving) return;
     setSaving(true);
     setSaveError(false);
     try {
@@ -29,10 +30,13 @@ export default function AddClientModal({ methods, sources, onSave, onClose }) {
   return (
     <Modal title="לקוח חדש" onClose={onClose}>
       <form className={styles.stack} onSubmit={submit} aria-busy={saving}>
-        <p className={styles.note} style={{ margin: 0 }}>אפשר להוסיף לקוח עם שם בלבד ולהשלים את שאר הפרטים בהמשך.</p>
+        <p className={styles.note} style={{ margin: 0 }}>אפשר להוסיף לקוח עם שם וסוג ליווי בלבד ולהשלים את שאר הפרטים בהמשך.</p>
         <label className={styles.fieldLabel}>שם מלא · חובה
           <input className={styles.input} autoComplete="name" value={form.name} onChange={e => set({ name: e.target.value })} required />
         </label>
+        <div className={styles.fieldLabel}>סוג הליווי · חובה
+          <ServiceTypeChoice value={form.service_type} onChange={v => set({ service_type: v })} />
+        </div>
         <label className={styles.fieldLabel}>טלפון
           <input className={styles.input} type="tel" autoComplete="tel" dir="ltr" value={form.phone} onChange={e => set({ phone: e.target.value })} />
         </label>
@@ -66,7 +70,7 @@ export default function AddClientModal({ methods, sources, onSave, onClose }) {
         </details>
         {saveError && <p className={styles.fieldError} role="alert">לא התקבל אישור לשמירה. הפרטים נשארו כאן. בדוק אם הלקוח נוסף לרשימה לפני ניסיון נוסף.</p>}
         <div className={styles.formActions}>
-          <button type="submit" className={styles.btn} disabled={saving || !form.name.trim()}>{saving ? 'שומר…' : 'הוסף לקוח'}</button>
+          <button type="submit" className={styles.btn} disabled={saving || !form.name.trim() || !form.service_type}>{saving ? 'שומר…' : 'הוסף לקוח'}</button>
           <button type="button" className={styles.btnGhost} onClick={onClose}>ביטול</button>
         </div>
       </form>

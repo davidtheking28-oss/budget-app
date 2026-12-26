@@ -175,7 +175,7 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
         </div>
         <label className={styles.fieldLabel} style={{ marginTop: 14 }}>סוג התהליך
           <select className={styles.input} value={journey.type === 'business' ? 'business' : 'economic'} onChange={e => changeType(e.target.value)}>
-            <option value="economic">כלכלי, 4 פגישות</option>
+            <option value="economic">פרטי, 4 פגישות</option>
             <option value="business">עסקי, 6 מפגשים</option>
           </select>
         </label>
