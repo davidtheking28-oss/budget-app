@@ -3,12 +3,12 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { categorizeByDictionary } from './categorizeDict.js';
 import { MERCHANTS_BUSINESS } from './merchants.js';
-import { EXPENSE_CASES, BUSINESS_CASES } from './merchants.cases.js';
+import { EXPENSE_CASES, BUSINESS_CASES, BUSINESS_INCOME_CASES } from './merchants.cases.js';
 import { EXPENSE_CATS_BUSINESS, FIXED_CATS_BUSINESS } from '../categories.js';
 
 const read = path => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
-const misses = (cases, business) => cases
-  .map(([desc, want]) => ({ desc, want, got: categorizeByDictionary(desc, 'expense', business) }))
+const misses = (cases, business, type = 'expense') => cases
+  .map(([desc, want]) => ({ desc, want, got: categorizeByDictionary(desc, type, business) }))
   .filter(r => r.got !== r.want);
 
 describe('merchant classification', () => {
@@ -18,6 +18,7 @@ describe('merchant classification', () => {
 
   it('files business merchants into business categories', () => {
     expect(misses(BUSINESS_CASES, true)).toEqual([]);
+    expect(misses(BUSINESS_INCOME_CASES, true, 'income')).toEqual([]);
     const known = [...EXPENSE_CATS_BUSINESS, ...FIXED_CATS_BUSINESS];
     expect(Object.keys(MERCHANTS_BUSINESS).filter(cat => !known.includes(cat))).toEqual([]);
   });
