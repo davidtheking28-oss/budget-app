@@ -1487,6 +1487,13 @@ test('the business type decides ambiguous merchants, and learned choices still w
   ctx.learnedCats={aliexpress:'סחורה'};
   assert.equal(ctx.categorize('ALIEXPRESS','expense'),'סחורה');
 });
+test('untracked cash and Bit are not offered in the business account, and such expenses land in שונות',()=>{
+  const ctx=bizTypeContext('service');
+  assert.deepEqual(Array.from(ctx.getEffectiveCats('expense')).filter(c=>c.includes('ללא מעקב')),[]);
+  assert.deepEqual(['משיכה מכספומט','העברה בביט'].map(d=>ctx.categorize(d,'expense')),['שונות','שונות']);
+  ctx.transactions=[{type:'expense',cat:'ביט ללא מעקב'}];
+  assert.ok(ctx.getEffectiveCats('expense').includes('ביט ללא מעקב'));
+});
 test('the business type comes from the initial setup and never replaces a chosen one',()=>{
   let saves=0;
   const ctx=functions(['_seedBizType'],{_activeMode:'personal',userSettings:{},BIZ_TYPES:{shop:{},service:{}},_readStored:()=>({bizType:'shop'}),saveSettingsData:()=>{saves++;},refreshAll:()=>{}});
