@@ -5277,7 +5277,7 @@ function _syncStatus(){
   if(!navigator.onLine)return {state:'offline',text:'נשמר במכשיר · ממתין לחיבור',color:'var(--text2)'};
   if(_cloudSaveInFlight)return {state:'syncing',text:'נשמר במכשיר · מסנכרן לענן',color:'var(--text2)'};
   if(_cloudSaveFailed)return {state:'error',text:'נשמר במכשיר · הגיבוי לענן נכשל',color:'var(--red)'};
-  if(_syncPending)return {state:'pending',text:'נשמר במכשיר · ממתין לסנכרון',color:'var(--text2)'};
+  if(_syncPending||_hasUnsyncedBudget())return {state:'pending',text:'נשמר במכשיר · ממתין לסנכרון',color:'var(--text2)'};
   if(!_cloudSyncVerified)return {state:'checking',text:'בודק את הגיבוי בענן',color:'var(--text2)'};
   return {state:'synced',text:'נשמר במכשיר ובענן',color:'var(--green)'};
 }
@@ -5349,6 +5349,53 @@ async function _writeBudgetVersion(payload,previous){
   const {data,error}=await query.select('user_id').maybeSingle();
   return {error,conflict:error?.code==='23505'||(!error&&!data)};
 }
+async function _pushOtherSide(){
+  const suffix=_activeMode==='personal'?'_business':'',flag='budget_sync_pending'+suffix;
+  if(!_cloudUser||!_sb||!navigator.onLine||_cloudSaveInFlight||!_canWriteLocalData()||localStorage.getItem(flag)!=='1')return;
+  const uid=_getDataUserId(),account=_cloudUser.id,mode=_activeMode;
+  if(!uid)return;
+  const read=(key,empty)=>_readStored('budget_'+key+suffix,empty);
+  const lists=[['transactions','tx'],['goals','goals'],['subscriptions','subs'],['loans','loans'],['payments','payments'],['fixed_expenses','fixed'],['insurances','insurances']];
+  _cloudSaveInFlight=true;
+  try{
+    for(let attempt=0;attempt<4;attempt++){
+      const {data:row,error:selErr}=await _sb.from('budget_data').select('*').eq('user_id',uid).maybeSingle();
+      if(selErr)throw selErr;
+      if(_cloudUser?.id!==account||_activeMode!==mode||_getDataUserId()!==uid)return;
+      const bundle=(suffix?row?.business:row)||{};
+      const localMeta=read('sync_meta',null)||_emptyMeta(),meta=_mergeMeta(localMeta,bundle.sync_meta);
+      const merged={budgets:_mergeBudgets(read('limits',{}),bundle.budgets,localMeta.bu,bundle.sync_meta?.bu,meta.del.budgets,meta.bu)};
+      lists.forEach(([column,name])=>{merged[column]=_mergeArrays(read(name,[]),bundle[column],meta.del[name]);});
+      _sanitizeIds(merged);
+      const local=read('settings',{}),base=read('settings_base',null);
+      const settings=base&&bundle.settings?_mergeSettings3(base,local,bundle.settings):{...bundle.settings,...local};
+      const data={...merged,settings,sync_meta:meta};
+      const payload={user_id:uid,updated_at:new Date(Math.max(Date.now(),(Date.parse(row?.updated_at)||0)+1)).toISOString(),updated_by:account,...(suffix?{business:{...bundle,...data}}:data)};
+      if(!suffix)_missingCols.forEach(c=>delete payload[c]);
+      const {error,conflict}=await _writeBudgetVersion(payload,row);
+      if(conflict)continue;
+      if(error)throw error;
+      _keepSides(uid,{...row,...payload});
+      if(_cloudUser?.id!==account||_activeMode!==mode)return;
+      lists.forEach(([column,name])=>localStorage.setItem('budget_'+name+suffix,JSON.stringify(merged[column])));
+      localStorage.setItem('budget_limits'+suffix,JSON.stringify(merged.budgets));
+      localStorage.setItem('budget_sync_meta'+suffix,JSON.stringify(meta));
+      localStorage.setItem('budget_settings'+suffix,JSON.stringify(settings));
+      localStorage.setItem('budget_settings_base'+suffix,JSON.stringify(settings));
+      localStorage.setItem(flag,'0');
+      refreshAll();
+      return;
+    }
+  }catch(e){_DEBUG&&console.warn('other side save',e);}
+  finally{
+    _cloudSaveInFlight=false;
+    _renderSyncStatus();
+    if(_cloudSaveQueued){_cloudSaveQueued=false;scheduleCloudSave();}
+  }
+}
+function _businessFlag(cloudPersonal,current){
+  return localStorage.getItem('budget_sync_pending')!=='1'&&cloudPersonal&&'businessMode' in cloudPersonal?cloudPersonal.businessMode:current;
+}
 async function _doCloudSave(){
   if(!_cloudUser||!_sb||!_localAccountReady||localStorage.getItem('budget_local_owner')!==_cloudUser.id) return;
   if(!_getDataUserId())await _loadHousehold();
@@ -5358,6 +5405,7 @@ async function _doCloudSave(){
   const account=_cloudUser.id,mode=_activeMode;
   _cloudSaveInFlight=true;
   _setSyncState('syncing');
+  let ok=false;
   try{
     let changed=false;
     for(let attempt=0;attempt<4;attempt++){
@@ -5375,6 +5423,7 @@ async function _doCloudSave(){
       const cloudSettings=bundle.settings;
       const base=_settingsBase();
       const cloudObj=!!cloudSettings&&typeof cloudSettings==='object'&&!Array.isArray(cloudSettings);
+      const flag=userSettings.businessMode;
       if(base&&cloudObj){
         const next=_mergeSettings3(base,userSettings,cloudSettings);
         if(_stableStr(next)!==_stableStr(userSettings)){userSettings=next;changed=true;_syncCurrentIncome();}
@@ -5393,6 +5442,7 @@ async function _doCloudSave(){
         if(cloudNewer)localStorage.setItem(_modeKey('budget_settings_ts'),String(cloudTs));
       }
       if(cloudSettings&&'avgMonths' in cloudSettings)userSettings.avgMonths=cloudSettings.avgMonths;
+      if(isBiz)userSettings.businessMode=_businessFlag(row?.settings,flag);
       if(userSettings.planHistory&&_rollPlan()){
         _stampChanges();
         _recordPlan();
@@ -5423,7 +5473,8 @@ async function _doCloudSave(){
       if(conflict){if(attempt===3)throw new Error('sync conflict');continue;}
       if(error)throw error;
       _keepSides(uid,{...row,...payload});
-      if(_cloudUser?.id!==account||_activeMode!==mode||_getDataUserId()!==uid)return;
+      if(_cloudUser?.id!==account||_getDataUserId()!==uid)return;
+      if(_activeMode!==mode){if(_localSaveVersion===savingVersion)localStorage.setItem(isBiz?'budget_sync_pending_'+mode:'budget_sync_pending','0');return;}
       _saveSettingsBase(isBiz?payload.business.settings:payload.settings);
       if(_localSaveVersion!==savingVersion)_cloudSaveQueued=true;
       break;
@@ -5432,7 +5483,8 @@ async function _doCloudSave(){
     localStorage.setItem(_modeKey('budget_sync_pending'),_syncPending?'1':'0');
     _setSyncState(_syncPending?'pending':'synced');
     if(_syncFailedNotified){_syncFailedNotified=false;showToast('✓ הסנכרון לענן חזר לתקין');}
-    if(changed)refreshAll();
+    if(changed){updateModeSwitcher();refreshAll();}
+    ok=true;
   }catch(e){
     _DEBUG&&console.warn('cloud save',e);
     _syncPending=true;
@@ -5445,6 +5497,7 @@ async function _doCloudSave(){
     _renderSyncStatus();
     if(_cloudSaveQueued){_cloudSaveQueued=false;scheduleCloudSave();}
   }
+  if(ok)await _pushOtherSide();
 }
 async function _loadFromCloud(silent){
   if(!_cloudUser||!_sb||!_localAccountReady||localStorage.getItem('budget_local_owner')!==_cloudUser.id) return;
@@ -5468,7 +5521,7 @@ async function _loadFromCloud(silent){
       _advisorAssets=bundle.assets||[];
       _advisorOverdraft=bundle.overdraft||{balance:0};
       _advisorMortgage=bundle.mortgage_scenario||null;
-      const cloudSettings=bundle.settings;
+      const cloudSettings=bundle.settings,flag=userSettings.businessMode;
       if(cloudSettings&&typeof cloudSettings==='object'&&!Array.isArray(cloudSettings)){
         const cloudTs=data.updated_at?new Date(data.updated_at).getTime():0;
         const localTs=parseInt(localStorage.getItem(_modeKey('budget_settings_ts'))||'0');
@@ -5491,6 +5544,7 @@ async function _loadFromCloud(silent){
           localStorage.setItem(_modeKey('budget_settings_ts'),String(cloudTs||Date.now()));
         }
       }
+      if(isBiz)userSettings.businessMode=_businessFlag(data.settings,flag);
       if(cloudSettings?.planHistory&&!userSettings.planHistory){userSettings.planHistory=cloudSettings.planHistory;userSettings.planApplied=cloudSettings.planApplied;}
       if(_shareAvatar(isBiz?data.settings:data.business?.settings,isBiz)){
         localStorage.setItem(_modeKey('budget_settings'),JSON.stringify(userSettings));
@@ -5508,7 +5562,8 @@ async function _loadFromCloud(silent){
       _decideOnboarding();
     }
     if(_syncPending)scheduleCloudSave();
-    else _setSyncState('synced');
+    else{_setSyncState('synced');_pushOtherSide();}
+    updateModeSwitcher();
     renderCloudSection();
     _seedBizType();
   }catch(e){_setSyncState('error');_DEBUG&&console.warn('cloud load',e);_decideOnboarding();}
@@ -5638,7 +5693,7 @@ async function savePushPrefs(){
 let _wipeProfileOnSwitch=null;
 async function cloudSignOut(){
   _flushLocalSave();
-  _wipeProfileOnSwitch=_syncPending?null:(_cloudUser?.id||null);
+  _wipeProfileOnSwitch=_syncPending||_hasUnsyncedBudget()?null:(_cloudUser?.id||null);
   await _sb?.auth.signOut();
   _cloudUser=null;
   renderCloudSection();
@@ -5790,8 +5845,8 @@ async function leaveHousehold(){
   if(btn){btn.disabled=true;btn.textContent='מבטל שיתוף...';}
   if(member){
     _flushLocalSave();
-    if(_syncPending)await _doCloudSave();
-    if(_syncPending){restore();showToast('❌ יש שינויים שעוד לא נשמרו בענן. נסה שוב עם חיבור');return;}
+    if(_syncPending||_hasUnsyncedBudget())await _doCloudSave();
+    if(_syncPending||_hasUnsyncedBudget()){restore();showToast('❌ יש שינויים שעוד לא נשמרו בענן. נסה שוב עם חיבור');return;}
   }
   const {error}=member?await _sb.rpc('leave_household'):await _sb.from('households').delete().eq('owner_id',_cloudUser.id);
   if(error){restore();showToast('❌ הפעולה נכשלה, נסה שוב');return;}
@@ -7439,7 +7494,8 @@ async function resetAllData(){
   userSettings={name:'',savingsGoal:0};
   if(!cloud){_syncMeta=_emptyMeta();_rebuildShadow();}
   saveData(); saveSettingsData();
-  localStorage.removeItem('budget_onboarded');
+  if(_activeMode==='personal')localStorage.removeItem('budget_onboarded');
+  else localStorage.setItem('budget_active_mode','personal');
   location.reload();
 }
 
@@ -8157,7 +8213,7 @@ function renderDashGoals(){
   if(dateEl)dateEl.textContent=now.toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long'});
   const avEl=document.getElementById('dashAvatar');
   if(avEl){
-    const initial=(userSettings.name||'').trim().charAt(0);
+    const initial=greetName.charAt(0);
     const photo=_avatarImgHtml();
     avEl.style.overflow=photo?'hidden':'';
     if(photo)avEl.innerHTML=photo;
@@ -10493,7 +10549,7 @@ function init(){
   }catch(e){}
   (function(){
     function _syncOffline(){document.body.classList.toggle('offline',!navigator.onLine);_renderSyncStatus();}
-    window.addEventListener('online',()=>{_syncOffline();if(_syncPending)scheduleCloudSave();});
+    window.addEventListener('online',()=>{_syncOffline();if(_syncPending)scheduleCloudSave();else _pushOtherSide();});
     window.addEventListener('offline',_syncOffline);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden&&_syncPending&&navigator.onLine)scheduleCloudSave();});
     _syncOffline();
@@ -10741,7 +10797,7 @@ function _proceedToApp(){
   if(!_cloudUser)_decideOnboarding();
   updateModeSwitcher();
 }
-function switchMode(mode){
+function switchMode(mode,done){
   if(_modeSwitching)return;
   _planCloudReady=false;
   if(mode===_activeMode)return;
@@ -10769,7 +10825,7 @@ function switchMode(mode){
   _syncCurrentIncome();
   if(!userSettings.customCats)userSettings.customCats=[];
   if(!userSettings.customFixedCats)userSettings.customFixedCats=[];
-  userSettings.businessMode=prevBM;   // feature flag, not "am I in business mode"
+  if(mode!=='personal')userSettings.businessMode=prevBM;   // feature flag, not "am I in business mode"
   const avatarShared=_shareAvatar(prevSettings,mode==='business');
   _syncMeta=_loadSyncMeta();
   _rebuildShadow();
@@ -10780,6 +10836,7 @@ function switchMode(mode){
   if(_syncPending||avatarShared)scheduleCloudSave();
   _renderSyncStatus();
   showToast(mode==='business'?'💼 מצב עסקי פעיל':'🏠 מצב פרטי פעיל');
+  done?.();
   };
   const push=(_syncPending||_cloudSaveInFlight)&&_cloudUser&&_sb&&navigator.onLine
     ?(_cloudSaveInFlight?(async()=>{while(_cloudSaveInFlight)await new Promise(r=>setTimeout(r,100));await _doCloudSave();})():_doCloudSave())
@@ -10793,14 +10850,14 @@ function toggleBusinessMode(on){
   const ask=on&&!userSettings.bizTypeAsked&&!BIZ_TYPES[userSettings.bizType]&&!BIZ_TYPES[_otherSide()?.settings?.bizType];
   if(ask)userSettings.bizTypeAsked=true;
   saveSettingsData();
-  if(!on&&_activeMode==='business')switchMode('personal');
+  if(!on&&_activeMode==='business')switchMode('personal',()=>{userSettings.businessMode=false;saveSettingsData();updateModeSwitcher();});
   updateModeSwitcher();
   if(ask)openBizTypeSheet();
 }
 function updateModeSwitcher(){
   const el=document.getElementById('modeSwitcher');
   if(!el)return;
-  el.style.display=userSettings.businessMode?'flex':'none';
+  el.style.display=userSettings.businessMode||_activeMode==='business'?'flex':'none';
   el.querySelectorAll('.mode-btn').forEach(b=>{
     b.classList.toggle('active',b.dataset.mode===_activeMode);
   });

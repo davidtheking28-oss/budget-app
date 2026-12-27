@@ -14,7 +14,7 @@ function storage(values={}) {
   });
 }
 function functions(names,extra={}) {
-  const ctx=vm.createContext({localStorage:storage(),Date,JSON,Map,Set,_keepSides:()=>false,_shareAvatar:()=>false,_keepSide:()=>false,_fxApply:()=>false,_emptyMeta:()=>({del:{tx:{}},bu:{}}),_syncMeta:null,_modeSwitching:false,_cloudSaveInFlight:false,...extra});
+  const ctx=vm.createContext({localStorage:storage(),Date,JSON,Map,Set,_keepSides:()=>false,_shareAvatar:()=>false,_keepSide:()=>false,_pushOtherSide:()=>{},_hasUnsyncedBudget:()=>false,_businessFlag:(c,v)=>v,updateModeSwitcher:()=>{},_fxApply:()=>false,_emptyMeta:()=>({del:{tx:{}},bu:{}}),_syncMeta:null,_modeSwitching:false,_cloudSaveInFlight:false,...extra});
   for(const name of names){
     const match=html.match(new RegExp('(?:async )?function '+name+'\\([^]*?\\n\\}'));
     assert.ok(match,'missing '+name);
@@ -2466,6 +2466,21 @@ test('removing the business mark is saved as an explicit no, so an older copy ca
   assert.equal(ctx._incomeFromPrompt(['משיכה','7000','1',''],{ofBusiness:true}).ofBusiness,false);
   assert.equal(ctx._cloneSources([{name:'a',ofBusiness:false}])[0].ofBusiness,false);
   assert.equal('ofBusiness' in ctx._cloneSources([{name:'a'}])[0],false);
+});
+test('an offline edit on the side that was left is uploaded without touching the open side',async()=>{
+  const localStorage=storage({budget_sync_pending_business:'1',budget_tx_business:'[{"id":2,"u":5}]',budget_tx:'[{"id":9}]'});
+  let written;
+  const row={user_id:'u1',updated_at:'2026-01-01T00:00:00Z',transactions:[{id:9}],business:{transactions:[{id:1,u:1}],assets:['kept']}};
+  const ctx=functions(['_emptyMeta','_mergeMeta','_mergeArrays','_mergeBudgets','_sanitizeIds','_writeBudgetVersion','_readStored','_pushOtherSide'],{
+    localStorage,_activeMode:'personal',_cloudUser:{id:'u1'},navigator:{onLine:true},_canWriteLocalData:()=>true,_getDataUserId:()=>'u1',_cloudSaveInFlight:false,_cloudSaveQueued:false,_missingCols:new Set(),_renderSyncStatus:()=>{},refreshAll:()=>{},
+    _sb:{from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:row,error:null})})}),update:p=>{written=p;const q={eq:()=>q,is:()=>q,select:()=>q,maybeSingle:async()=>({data:{},error:null})};return q;}})}
+  });
+  await ctx._pushOtherSide();
+  assert.deepEqual(Array.from(written.business.transactions,t=>t.id),[1,2]);
+  assert.deepEqual(Array.from(written.business.assets),['kept']);
+  assert.equal('transactions' in written,false);
+  assert.equal(localStorage.getItem('budget_sync_pending_business'),'0');
+  assert.equal(localStorage.getItem('budget_tx'),'[{"id":9}]');
 });
 test('one profile picture is shared by the personal and business modes',()=>{
   const ctx=functions(['_shareAvatar'],{userSettings:{}});
