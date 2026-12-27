@@ -1,4 +1,4 @@
-import { MERCHANTS_EXPENSE, MERCHANTS_BUSINESS, MERCHANTS_BUSINESS_INCOME, MERCHANTS_INCOME, merchantDict, merchantMatch, merchantKey, merchantVotable, recurringCharges } from './merchants.js';
+import { MERCHANTS_EXPENSE, MERCHANTS_BUSINESS, MERCHANTS_BUSINESS_INCOME, MERCHANTS_INCOME, merchantDict, merchantMatch, merchantBusiness, merchantKey, merchantVotable, recurringCharges } from './merchants.js';
 
 export { recurringCharges };
 
@@ -27,7 +27,8 @@ export function categorizeByDictionary(desc, type, business) {
     const voted = crowd[(business ? 'b:' : 'p:') + merchantKey(desc)];
     if (voted) return voted;
   }
-  const key = business ? (income ? 'businessIncome' : 'businessExpense') : (income ? 'income' : 'expense');
+  if (business && !income) return merchantBusiness(DICTS.businessExpense, desc);
+  const key = business ? 'businessIncome' : (income ? 'income' : 'expense');
   return merchantMatch(DICTS[key], desc, true);
 }
 
