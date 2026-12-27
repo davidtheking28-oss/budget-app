@@ -3433,12 +3433,13 @@ function _bizOrder(cats){
   const top=_activeMode==='business'&&BIZ_TYPES[userSettings.bizType]?.top;
   return top?[...top.filter(c=>cats.includes(c)),...cats.filter(c=>!top.includes(c))]:cats;
 }
-let _bizTypeAsked=false;
-function _askBizType(){
-  if(_bizTypeAsked||_activeMode!=='business'||BIZ_TYPES[userSettings.bizType])return;
-  if(document.querySelector('#docsLock,#agreementGate,#legalGate,#welcomeVideo,#approvalLock,#onboardOverlay.open,.sheet-overlay.open,.month-sheet-overlay.open,#confirmOverlay.show,#promptOverlay.show'))return;
-  _bizTypeAsked=true;
-  openBizTypeSheet();
+function _seedBizType(){
+  if(_activeMode!=='business'||BIZ_TYPES[userSettings.bizType])return;
+  const type=_readStored('budget_settings',{}).bizType;
+  if(!BIZ_TYPES[type])return;
+  userSettings.bizType=type;
+  saveSettingsData();
+  refreshAll();
 }
 function openBizTypeSheet(){
   document.getElementById('bizTypeList').innerHTML=Object.entries(BIZ_TYPES).map(([id,t])=>
@@ -5510,7 +5511,7 @@ async function _loadFromCloud(silent){
     if(_syncPending)scheduleCloudSave();
     else _setSyncState('synced');
     renderCloudSection();
-    _askBizType();
+    _seedBizType();
   }catch(e){_setSyncState('error');_DEBUG&&console.warn('cloud load',e);_decideOnboarding();}
 }
 // ── Push notifications ────────────────────────────────────────────
@@ -10247,6 +10248,7 @@ let _dashRecentExpanded=false;
 function toggleDashRecentExpanded(){_dashRecentExpanded=!_dashRecentExpanded;refreshAll();}
 let onboardStep=0;
 let obHasBusiness=false;
+let obBizType='';
 let obHasPartner=false;
 let obWantsPush=false;
 const OB_FIXED_DEFAULT=['דיור','ארנונה','חשמל','מים וביוב'];
@@ -10272,7 +10274,7 @@ function renderOnboardStep(){
   const el=document.getElementById('onboardContent');
   if(onboardStep===0){
     const savedName = userSettings.name || '';
-    el.innerHTML='<div style="text-align:center;padding:20px 0 16px;"><div style="font-size:4rem;font-weight:800;color:var(--accent);font-family:monospace;margin-bottom:12px;letter-spacing:-2px;">₪</div><div class="onboard-title">ברוכים לאפליקציית התקציב!</div><div class="onboard-sub">מנהלים את הכסף בפשטות. הכנה לוקחת פחות מדקה.</div></div><div style="margin-top:8px"><div style="font-size:0.82rem;font-weight:700;color:var(--text2);margin-bottom:8px;">👤 איך קוראים לך?</div><input id="obNameInput" type="text" enterkeyhint="next" autocomplete="given-name" value="'+esc(savedName)+'" placeholder="שמי הוא..." oninput="userSettings.name=this.value" onfocus="this.select()" style="width:100%;box-sizing:border-box;padding:14px 16px;border:2px solid var(--accent);border-radius:14px;font-size:1.1rem;font-family:inherit;color:var(--text);background:var(--surface);outline:none;text-align:center;font-weight:700"/><div style="font-size:0.75rem;color:var(--text3);margin-top:6px;text-align:center;">אפשר גם לדלג — ניתן להוסיף אחר כך בהגדרות</div></div><div style="margin-top:22px"><div style="font-size:0.82rem;font-weight:700;color:var(--text2);margin-bottom:8px;text-align:center">💼 יש לך גם עסק שתרצה לנהל בנפרד?</div><div style="display:flex;gap:8px;justify-content:center" id="obBusinessToggle">'+_obToggleHtml(obHasBusiness,'obPickBusiness')+'</div></div><div style="margin-top:18px"><div style="font-size:0.82rem;font-weight:700;color:var(--text2);margin-bottom:8px;text-align:center">👫 יש לך בן/בת זוג שתרצה לשתף איתו את התקציב?</div><div style="display:flex;gap:8px;justify-content:center" id="obPartnerToggle">'+_obToggleHtml(obHasPartner,'obPickPartner')+'</div></div>';
+    el.innerHTML='<div style="text-align:center;padding:20px 0 16px;"><div style="font-size:4rem;font-weight:800;color:var(--accent);font-family:monospace;margin-bottom:12px;letter-spacing:-2px;">₪</div><div class="onboard-title">ברוכים לאפליקציית התקציב!</div><div class="onboard-sub">מנהלים את הכסף בפשטות. הכנה לוקחת פחות מדקה.</div></div><div style="margin-top:8px"><div style="font-size:0.82rem;font-weight:700;color:var(--text2);margin-bottom:8px;">👤 איך קוראים לך?</div><input id="obNameInput" type="text" enterkeyhint="next" autocomplete="given-name" value="'+esc(savedName)+'" placeholder="שמי הוא..." oninput="userSettings.name=this.value" onfocus="this.select()" style="width:100%;box-sizing:border-box;padding:14px 16px;border:2px solid var(--accent);border-radius:14px;font-size:1.1rem;font-family:inherit;color:var(--text);background:var(--surface);outline:none;text-align:center;font-weight:700"/><div style="font-size:0.75rem;color:var(--text3);margin-top:6px;text-align:center;">אפשר גם לדלג — ניתן להוסיף אחר כך בהגדרות</div></div><div style="margin-top:22px"><div style="font-size:0.82rem;font-weight:700;color:var(--text2);margin-bottom:8px;text-align:center">💼 יש לך גם עסק שתרצה לנהל בנפרד?</div><div style="display:flex;gap:8px;justify-content:center" id="obBusinessToggle">'+_obToggleHtml(obHasBusiness,'obPickBusiness')+'</div><div id="obBizType">'+_obBizTypeHtml()+'</div></div><div style="margin-top:18px"><div style="font-size:0.82rem;font-weight:700;color:var(--text2);margin-bottom:8px;text-align:center">👫 יש לך בן/בת זוג שתרצה לשתף איתו את התקציב?</div><div style="display:flex;gap:8px;justify-content:center" id="obPartnerToggle">'+_obToggleHtml(obHasPartner,'obPickPartner')+'</div></div>';
     setTimeout(()=>{const inp=document.getElementById('obNameInput');if(inp&&!savedName)inp.focus();},200);
   } else if(onboardStep===1){
     const connected=!!_cloudUser;
@@ -10303,7 +10305,15 @@ function _obToggleHtml(val,fn){
   const active='background:var(--accent-solid);color:#fff;border-color:var(--accent-solid);';
   return '<button type="button" aria-pressed="'+val+'" onclick="'+fn+'(true)" style="'+b+(val?active:'')+'">כן</button><button type="button" aria-pressed="'+!val+'" onclick="'+fn+'(false)" style="'+b+(!val?active:'')+'">לא</button>';
 }
-function obPickBusiness(v){obHasBusiness=v;const el=document.getElementById('obBusinessToggle');if(el)el.innerHTML=_obToggleHtml(v,'obPickBusiness');}
+function _obBizTypeHtml(){
+  if(!obHasBusiness)return '';
+  return '<div style="font-size:0.82rem;font-weight:700;color:var(--text2);margin:16px 0 8px;text-align:center">איזה סוג עסק?</div><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">'+Object.entries(BIZ_TYPES).map(([id,t])=>{
+    const on=obBizType===id;
+    return '<button type="button" aria-pressed="'+on+'" onclick="obPickBizType(\''+id+'\')" style="padding:10px 14px;border-radius:999px;border:1.5px solid '+(on?'var(--accent-solid)':'var(--border)')+';font-size:0.85rem;font-weight:700;font-family:inherit;cursor:pointer;min-height:44px;background:'+(on?'var(--accent-solid)':'var(--surface2)')+';color:'+(on?'#fff':'var(--text2)')+'">'+t.icon+' '+t.name+'</button>';
+  }).join('')+'</div><div style="font-size:0.8rem;color:var(--text2);margin-top:8px;text-align:center">'+(BIZ_TYPES[obBizType]?.hint||'לפי התשובה נסדר ונסווג את הוצאות העסק')+'</div>';
+}
+function obPickBizType(id){obBizType=id;document.getElementById('obBizType').innerHTML=_obBizTypeHtml();}
+function obPickBusiness(v){obHasBusiness=v;const el=document.getElementById('obBusinessToggle');if(el)el.innerHTML=_obToggleHtml(v,'obPickBusiness');const type=document.getElementById('obBizType');if(type){type.innerHTML=_obBizTypeHtml();if(v)type.scrollIntoView({block:'nearest'});}}
 function obPickPartner(v){obHasPartner=v;const el=document.getElementById('obPartnerToggle');if(el)el.innerHTML=_obToggleHtml(v,'obPickPartner');}
 async function obPickPush(v){
   obWantsPush=v;
@@ -10377,6 +10387,7 @@ function onboardNav(dir){
 function finishOnboarding(){
   userSettings.name = (document.getElementById('obNameInput')||{}).value || userSettings.name || '';
   userSettings.businessMode=obHasBusiness;
+  if(obHasBusiness&&obBizType)userSettings.bizType=obBizType;
   updateModeSwitcher();
   saveData();
   saveSettingsData();
@@ -10710,7 +10721,7 @@ function switchMode(mode){
   if(_canWriteLocalData())localStorage.setItem(_modeKey('budget_settings'),JSON.stringify(userSettings));
   updateModeSwitcher();
   refreshAll();
-  if(_cloudUser)_loadFromCloud(true);else _askBizType();
+  if(_cloudUser)_loadFromCloud(true);else _seedBizType();
   if(_syncPending||avatarShared)scheduleCloudSave();
   _renderSyncStatus();
   showToast(mode==='business'?'💼 מצב עסקי פעיל':'🏠 מצב פרטי פעיל');

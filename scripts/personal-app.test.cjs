@@ -1486,12 +1486,14 @@ test('the business type decides ambiguous merchants, and learned choices still w
   ctx.learnedCats={aliexpress:'סחורה'};
   assert.equal(ctx.categorize('ALIEXPRESS','expense'),'סחורה');
 });
-test('the business type is asked once, only in business mode and only while unknown',()=>{
-  let opened=0;
-  const ctx=functions(['_askBizType'],{_bizTypeAsked:false,_activeMode:'personal',userSettings:{},BIZ_TYPES:{shop:{}},document:{querySelector:()=>null},openBizTypeSheet:()=>{opened++;}});
-  ctx._askBizType();assert.equal(opened,0);
-  ctx._activeMode='business';ctx.userSettings={bizType:'shop'};ctx._askBizType();assert.equal(opened,0);
-  ctx.userSettings={};ctx._askBizType();ctx._askBizType();assert.equal(opened,1);
+test('the business type comes from the initial setup and never replaces a chosen one',()=>{
+  let saves=0;
+  const ctx=functions(['_seedBizType'],{_activeMode:'personal',userSettings:{},BIZ_TYPES:{shop:{},service:{}},_readStored:()=>({bizType:'shop'}),saveSettingsData:()=>{saves++;},refreshAll:()=>{}});
+  ctx._seedBizType();assert.equal(ctx.userSettings.bizType,undefined);
+  ctx._activeMode='business';ctx._seedBizType();assert.equal(ctx.userSettings.bizType,'shop');assert.equal(saves,1);
+  ctx.userSettings={bizType:'service'};ctx._seedBizType();assert.equal(ctx.userSettings.bizType,'service');assert.equal(saves,1);
+  ctx.userSettings={};ctx._readStored=()=>({});ctx._seedBizType();assert.equal(ctx.userSettings.bizType,undefined);assert.equal(saves,1);
+  assert.equal(html.match(/openBizTypeSheet\(\)/g).length,2);
 });
 test('a change this month leaves a month already planned after it as saved, fixed or variable',()=>{
   const ctx=functions(['_planValueAt','_planRecord']);
