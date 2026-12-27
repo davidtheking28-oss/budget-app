@@ -1493,7 +1493,14 @@ test('the business type comes from the initial setup and never replaces a chosen
   ctx._activeMode='business';ctx._seedBizType();assert.equal(ctx.userSettings.bizType,'shop');assert.equal(saves,1);
   ctx.userSettings={bizType:'service'};ctx._seedBizType();assert.equal(ctx.userSettings.bizType,'service');assert.equal(saves,1);
   ctx.userSettings={};ctx._readStored=()=>({});ctx._seedBizType();assert.equal(ctx.userSettings.bizType,undefined);assert.equal(saves,1);
-  assert.equal(html.match(/openBizTypeSheet\(\)/g).length,2);
+});
+test('turning on the business account asks for the business type once, and not when it is known',()=>{
+  const run=(settings,other)=>{let opened=0;const ctx=functions(['toggleBusinessMode'],{_activeMode:'personal',userSettings:settings,BIZ_TYPES:{shop:{}},_otherSide:()=>({settings:other}),saveSettingsData:()=>{},switchMode:()=>{},updateModeSwitcher:()=>{},openBizTypeSheet:()=>{opened++;}});
+    ctx.toggleBusinessMode(true);ctx.toggleBusinessMode(false);ctx.toggleBusinessMode(true);return opened;};
+  assert.equal(run({},{}),1);
+  assert.equal(run({bizTypeAsked:true},{}),0);
+  assert.equal(run({bizType:'shop'},{}),0);
+  assert.equal(run({},{bizType:'shop'}),0);
 });
 test('a change this month leaves a month already planned after it as saved, fixed or variable',()=>{
   const ctx=functions(['_planValueAt','_planRecord']);

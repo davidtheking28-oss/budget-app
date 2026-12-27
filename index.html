@@ -3447,7 +3447,6 @@ function openBizTypeSheet(){
   openSheet('bizTypeSheet');
 }
 function pickBizType(id){
-  if(_activeMode!=='business')return;
   userSettings.bizType=id;
   saveSettingsData();
   closeSheet('bizTypeSheet');
@@ -10735,9 +10734,12 @@ function switchMode(mode){
 }
 function toggleBusinessMode(on){
   userSettings.businessMode=!!on;
+  const ask=on&&!userSettings.bizTypeAsked&&!BIZ_TYPES[userSettings.bizType]&&!BIZ_TYPES[_otherSide()?.settings?.bizType];
+  if(ask)userSettings.bizTypeAsked=true;
   saveSettingsData();
   if(!on&&_activeMode==='business')switchMode('personal');
   updateModeSwitcher();
+  if(ask)openBizTypeSheet();
 }
 function updateModeSwitcher(){
   const el=document.getElementById('modeSwitcher');
