@@ -1449,6 +1449,7 @@ test('expense classification follows the user rule, then learned choices, then t
   assert.equal(run('SUPER-PHARM'),'פארם');
   assert.equal(run('מגהץ'),null);
   assert.equal(run('חברת חשמל'),'שונות');
+  assert.equal(run('תשלום משכנתא'),'שונות');valid.push('דיור');assert.equal(run('תשלום משכנתא'),'דיור');valid.pop();
   ctx.learnedCats={'אוכ':'אוכל בחוץ ובילויים','קפה השכונה':'תחביבים'};
   assert.equal(run('אוכל לכלבים'),'שונות');
   assert.equal(run('קפה השכונה 12'),'תחביבים');
