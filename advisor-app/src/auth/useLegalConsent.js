@@ -17,10 +17,6 @@ export function rememberAccepted() {
   try { localStorage.setItem(DEVICE_KEY, LEGAL_VERSION); } catch { /* storage unavailable */ }
 }
 
-export function acceptedOnDevice() {
-  try { return localStorage.getItem(DEVICE_KEY) === LEGAL_VERSION; } catch { return false; }
-}
-
 function hasPendingConsent() {
   try {
     const [version, time] = (localStorage.getItem(PENDING_KEY) || '').split('|');
