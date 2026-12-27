@@ -819,7 +819,7 @@ test('recorded expenses in linked fixed categories appear under fixed cash flow'
 
 
 test('client variable and transaction category lists include synced custom categories without fixed duplicates',()=>{
-  const ctx=functions(['getEffectiveExpenseCats','getEffectiveCats'],{_activeMode:'personal',EXPENSE_CATS:['מזון לבית','שונות'],EXPENSE_CATS_BUSINESS:['שיווק ופרסום','אחר'],INCOME_CATS:['שכר','אחר'],INCOME_CATS_BUSINESS:['הכנסות ממכירות','אחר'],userSettings:{customCats:['לימוד אישי','חשמל','לימוד אישי']},budgets:{'תחזוקת אתר':300,'משכנתא':3000},transactions:[{type:'expense',cat:'טיול עבודה'}],getEffectiveFixedCats:()=>['חשמל','משכנתא','אחזקת ציוד']});
+  const ctx=functions(['_bizOrder','getEffectiveExpenseCats','getEffectiveCats'],{BIZ_TYPES:{},_activeMode:'personal',EXPENSE_CATS:['מזון לבית','שונות'],EXPENSE_CATS_BUSINESS:['שיווק ופרסום','אחר'],INCOME_CATS:['שכר','אחר'],INCOME_CATS_BUSINESS:['הכנסות ממכירות','אחר'],userSettings:{customCats:['לימוד אישי','חשמל','לימוד אישי']},budgets:{'תחזוקת אתר':300,'משכנתא':3000},transactions:[{type:'expense',cat:'טיול עבודה'}],getEffectiveFixedCats:()=>['חשמל','משכנתא','אחזקת ציוד']});
   const variable=Array.from(ctx.getEffectiveExpenseCats());assert.ok(variable.includes('תחזוקת אתר'));assert.ok(variable.includes('טיול עבודה'));assert.ok(!variable.includes('חשמל'));assert.equal(new Set(variable).size,variable.length);
   assert.ok(ctx.getEffectiveCats('expense').includes('משכנתא'));assert.ok(ctx.getEffectiveCats('expense').includes('אחזקת ציוד'));
   ctx._activeMode='business';assert.ok(ctx.getEffectiveExpenseCats().includes('שיווק ופרסום'));assert.ok(!ctx.getEffectiveExpenseCats().includes('מזון לבית'));
@@ -1458,6 +1458,40 @@ test('expense classification follows the user rule, then learned choices, then t
   vm.runInContext("_crowdCats={'p:קפה הפינה':'תחביבים'}",ctx);
   assert.equal(run('קפה הפינה 42'),'תחביבים');assert.equal(run('קפה אחר'),'אוכל בחוץ ובילויים');
   assert.ok(!html.includes('window.categorize'));
+});
+function bizTypeContext(bizType){
+  const consts=['EXPENSE_CATS_BUSINESS','FIXED_CATS_BUSINESS'].map(n=>html.match(new RegExp('const '+n+'=\\[[^\\]]*\\];'))[0]).join('\n')+html.match(/const BIZ_TYPES=\{[^]*?\n\};/)[0].replace('const','var');
+  const ctx=vm.createContext({_activeMode:'business',userSettings:{catRules:[],bizType},learnedCats:{},budgets:{},transactions:[],getEffectiveFixedCats:()=>vm.runInContext('FIXED_CATS_BUSINESS',ctx),localStorage:{getItem:()=>null,setItem(){}},setTimeout(){},setInterval(){}});
+  const source=name=>html.slice(html.indexOf('function '+name+'('),html.indexOf('\n}',html.indexOf('function '+name+'('))+2);
+  vm.runInContext(consts+html.slice(html.indexOf('const MERCHANTS_EXPENSE={'),html.indexOf('let learnedCats'))+['normDesc','ruleCategory','categorize','_bizOrder','getEffectiveExpenseCats','getEffectiveCats'].map(source).join('\n')+';function wizCats(t){return getEffectiveCats(t);}',ctx);
+  return ctx;
+}
+test('the business type changes the category order without hiding any category',()=>{
+  const plain=Array.from(bizTypeContext(undefined).getEffectiveCats('expense'));
+  for(const [type,first] of [['service','רכב ונסיעות'],['shop','סחורה'],['company','משכורות עובדים']]){
+    const ctx=bizTypeContext(type),cats=Array.from(ctx.getEffectiveCats('expense'));
+    assert.equal(cats[0],first);
+    assert.deepEqual([...cats].sort(),[...plain].sort());
+    assert.ok(ctx.BIZ_TYPES[type].top.every(c=>plain.includes(c)));
+    assert.equal(Array.from(ctx.getEffectiveExpenseCats()).pop(),'שונות');
+  }
+});
+test('the business type decides ambiguous merchants, and learned choices still win',()=>{
+  const cat=(type,desc)=>bizTypeContext(type).categorize(desc,'expense');
+  assert.deepEqual([undefined,'service','shop','company'].map(t=>cat(t,'ביטוח לאומי')),['מקדמות ביטוח לאומי','מקדמות ביטוח לאומי','מקדמות ביטוח לאומי','ביטוח לאומי עובדים']);
+  assert.deepEqual(['service','shop'].map(t=>cat(t,'ALIEXPRESS')),['צרכי משרד','סחורה']);
+  assert.deepEqual(['service','company'].map(t=>cat(t,'קרן השתלמות')),['הוראת קבע לחסכון','משכורות עובדים']);
+  assert.deepEqual(['service','shop','company'].map(t=>cat(t,'GOOGLE ADS')),['קידום ממומן','קידום ממומן','קידום ממומן']);
+  const ctx=bizTypeContext('service');
+  ctx.learnedCats={aliexpress:'סחורה'};
+  assert.equal(ctx.categorize('ALIEXPRESS','expense'),'סחורה');
+});
+test('the business type is asked once, only in business mode and only while unknown',()=>{
+  let opened=0;
+  const ctx=functions(['_askBizType'],{_bizTypeAsked:false,_activeMode:'personal',userSettings:{},BIZ_TYPES:{shop:{}},document:{querySelector:()=>null},openBizTypeSheet:()=>{opened++;}});
+  ctx._askBizType();assert.equal(opened,0);
+  ctx._activeMode='business';ctx.userSettings={bizType:'shop'};ctx._askBizType();assert.equal(opened,0);
+  ctx.userSettings={};ctx._askBizType();ctx._askBizType();assert.equal(opened,1);
 });
 test('a change this month leaves a month already planned after it as saved, fixed or variable',()=>{
   const ctx=functions(['_planValueAt','_planRecord']);

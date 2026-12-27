@@ -1208,6 +1208,12 @@
     .sum-lval{font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
     .sum-pct{min-width:46px;text-align:center;padding:3px 8px;border-radius:999px;background:var(--surface2);font-size:0.75rem;font-weight:800;color:var(--text)}
     /* ── Mode switcher ──────────────────────── */
+    .biz-type-note{margin:-6px 0 14px;font-size:0.875rem;color:var(--text2);text-align:right;}
+    .biz-type{display:flex;align-items:center;gap:14px;width:100%;min-height:72px;padding:12px 16px;text-align:right;font-family:inherit;color:var(--text);background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;}
+    .biz-type[aria-pressed="true"]{border-color:var(--accent);}
+    .biz-type-icon{font-size:1.75rem;line-height:1;flex:none;}
+    .biz-type b{display:block;font-size:1rem;}
+    .biz-type small{display:block;margin-top:2px;font-size:0.8125rem;color:var(--text2);}
     #modeSwitcher{display:none;align-items:center;justify-content:center;padding:0;margin-top:-10px;}
     .mode-pill-current{display:inline-flex;align-items:center;gap:7px;background:var(--surface2);border:1.5px solid var(--border);border-radius:999px;padding:8px 18px;font-size:0.8rem;font-weight:700;font-family:inherit;cursor:pointer;color:var(--text);-webkit-tap-highlight-color:transparent;}
     .mode-pill-current svg{transition:transform 0.2s;flex-shrink:0;}
@@ -2021,6 +2027,14 @@
     <div id="moveCatList" class="cat-tile-grid" style="max-height:56vh;overflow-y:auto;"></div>
   </div>
 </div>
+<div class="sheet-overlay" id="bizTypeSheet" onclick="if(event.target===this)closeSheet('bizTypeSheet')">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title">איזה סוג עסק יש לך?</div>
+    <p class="biz-type-note">לפי התשובה נסדר ונסווג את ההוצאות. אפשר לשנות בהגדרות.</p>
+    <div id="bizTypeList" class="form-stack"></div>
+  </div>
+</div>
 <div class="sheet-overlay" id="apGuideSheet" onclick="if(event.target===this)closeSheet('apGuideSheet')">
   <div class="sheet apg-sheet">
     <div class="sheet-handle"></div>
@@ -2735,6 +2749,13 @@
             <span class="ios-t"></span>
           </label>
         </div>
+        <div class="settings-row" id="bizTypeRow" style="display:none">
+          <div>
+            <div class="settings-row-label">סוג העסק</div>
+            <div id="bizTypeCurrent" style="font-size:0.8125rem;color:var(--text3);margin-top:2px;"></div>
+          </div>
+          <button type="button" class="btn btn-outline" onclick="openBizTypeSheet()" aria-label="שינוי סוג העסק">שינוי</button>
+        </div>
       </div>
       <div class="settings-section">
         <h2 class="settings-section-title"><span class="settings-heading-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/></svg></span><span>מראה האפליקציה</span></h2>
@@ -3398,14 +3419,50 @@ function getEffectiveExpenseCats(){
   const base=_activeMode==='business'?EXPENSE_CATS_BUSINESS:EXPENSE_CATS;
   const fixed=new Set(getEffectiveFixedCats());
   const custom=[...new Set([...(userSettings.customCats||[]),...Object.keys(budgets),...transactions.filter(t=>t.type==='expense').map(t=>t.cat)].filter(c=>typeof c==='string'&&c&&!base.includes(c)&&!fixed.has(c)))];
-  return [...base.slice(0,-1),...custom,base[base.length-1]].filter(c=>!fixed.has(c));
+  return [..._bizOrder([...base.slice(0,-1),...custom]),base[base.length-1]].filter(c=>!fixed.has(c));
 }
 function getEffectiveBudgetCats(){return getEffectiveExpenseCats();}
 const EXPENSE_CATS_BUSINESS=['סחורה','קידום ממומן','צרכי משרד','קמפיינים','שיווק','ספקים','משכורות עובדים','פרילנסרים','צילום','עריכה','ביטוח לאומי עובדים','מזומן ללא מעקב','ביט ללא מעקב','קורסים מקצועיים','רכב ונסיעות','אירוח ופגישות','ייעוץ משפטי','קידום ממומן - חשבון בית','סחורה - חשבון בית','פרילנסרים - חשבון בית','שונות עסק - חשבון בית','ליווי פיננסי','שונות'];
 const INCOME_CATS_BUSINESS=['סליקה','העברות','ביט','הפקדות מזומן','אחר'];
+const BIZ_TYPES={
+  service:{icon:'🛠️',name:'עסק שירות',hint:'מספרה, קליניקה, צילום, ייעוץ, שיפוצים',top:['רכב ונסיעות','מנויים ושירותים','קידום ממומן','שיווק','צרכי משרד','קורסים מקצועיים','פרילנסרים','אירוח ופגישות','רואה חשבון','ביטוחים']},
+  shop:{icon:'🏪',name:'חנות',hint:'חנות פיזית או אתר שמוכר מוצרים',top:['סחורה','ספקים','שכירות','קידום ממומן','שיווק','עמלות וריביות בנקים','משכורות עובדים','צרכי משרד','חשמל','ארנונה']},
+  company:{icon:'🏢',name:'חברה',hint:'חברה בע״מ עם עובדים וספקים',top:['משכורות עובדים','ביטוח לאומי עובדים','ספקים','פרילנסרים','שכירות','מנויים ושירותים','קידום ממומן','רואה חשבון','ייעוץ משפטי','רכב ונסיעות']}
+};
+function _bizOrder(cats){
+  const top=_activeMode==='business'&&BIZ_TYPES[userSettings.bizType]?.top;
+  return top?[...top.filter(c=>cats.includes(c)),...cats.filter(c=>!top.includes(c))]:cats;
+}
+let _bizTypeAsked=false;
+function _askBizType(){
+  if(_bizTypeAsked||_activeMode!=='business'||BIZ_TYPES[userSettings.bizType])return;
+  if(document.querySelector('#docsLock,#agreementGate,#legalGate,#welcomeVideo,#approvalLock,#onboardOverlay.open,.sheet-overlay.open,.month-sheet-overlay.open,#confirmOverlay.show,#promptOverlay.show'))return;
+  _bizTypeAsked=true;
+  openBizTypeSheet();
+}
+function openBizTypeSheet(){
+  document.getElementById('bizTypeList').innerHTML=Object.entries(BIZ_TYPES).map(([id,t])=>
+    '<button type="button" class="biz-type" aria-pressed="'+(userSettings.bizType===id)+'" onclick="pickBizType(\''+id+'\')"><span class="biz-type-icon" aria-hidden="true">'+t.icon+'</span><span><b>'+t.name+'</b><small>'+t.hint+'</small></span></button>').join('');
+  openSheet('bizTypeSheet');
+}
+function pickBizType(id){
+  if(_activeMode!=='business')return;
+  userSettings.bizType=id;
+  saveSettingsData();
+  closeSheet('bizTypeSheet');
+  _renderBizTypeRow();
+  refreshAll();
+  showToast('✓ הקטגוריות הותאמו ל'+BIZ_TYPES[id].name);
+}
+function _renderBizTypeRow(){
+  const row=document.getElementById('bizTypeRow');
+  if(!row)return;
+  row.style.display=_activeMode==='business'?'':'none';
+  document.getElementById('bizTypeCurrent').textContent=BIZ_TYPES[userSettings.bizType]?.name||'לא נבחר';
+}
 const CAT_SUBCATS={};
 function getEffectiveCats(type){
-  if(type!=='income')return [...new Set([...getEffectiveExpenseCats(),...getEffectiveFixedCats()])];
+  if(type!=='income')return _bizOrder([...new Set([...getEffectiveExpenseCats(),...getEffectiveFixedCats()])]);
   const base=_activeMode==='business'?INCOME_CATS_BUSINESS:INCOME_CATS;
   const custom=[...new Set([...(userSettings.customCats||[]),...transactions.filter(t=>t.type==='income').map(t=>t.cat)].filter(c=>typeof c==='string'&&c&&!base.includes(c)))];
   return [...base.slice(0,-1),...custom,base[base.length-1]];
@@ -5453,6 +5510,7 @@ async function _loadFromCloud(silent){
     if(_syncPending)scheduleCloudSave();
     else _setSyncState('synced');
     renderCloudSection();
+    _askBizType();
   }catch(e){_setSyncState('error');_DEBUG&&console.warn('cloud load',e);_decideOnboarding();}
 }
 // ── Push notifications ────────────────────────────────────────────
@@ -6880,6 +6938,7 @@ function openSettings(){
   const _sgEl = document.getElementById('settingSavingsGoal'); if(_sgEl) _sgEl.value = userSettings.savingsGoal || '';
   const bm=document.getElementById('settingBusinessMode');
   if(bm)bm.checked=!!userSettings.businessMode;
+  _renderBizTypeRow();
   const pcb=document.getElementById('settingPushEnabled');
   if(pcb)pcb.checked=!!localStorage.getItem('budget_push_on');
   _renderPushPrefs();
@@ -7036,7 +7095,7 @@ async function _aiCategorizeMerchant(desc){
     const res=await fetch(SUPA_URL+'/functions/v1/parse-expense',{
       method:'POST',signal:ctl.signal,
       headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token,'apikey':SUPA_ANON},
-      body:JSON.stringify({message:desc,customCats:userSettings.customCats||[],business:biz})
+      body:JSON.stringify({message:desc,customCats:userSettings.customCats||[],business:biz,bizType:biz?userSettings.bizType:undefined})
     });
     if(!res.ok)return null;
     const data=await res.json();
@@ -7623,7 +7682,7 @@ async function callAiCategorize(val){
     const res=await fetch(`${SUPA_URL}/functions/v1/parse-expense`,{
       method:'POST',
       headers:{'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`,'apikey':SUPA_ANON},
-      body:JSON.stringify({message:val,customCats:userSettings.customCats||[],business:_activeMode==='business'})
+      body:JSON.stringify({message:val,customCats:userSettings.customCats||[],business:_activeMode==='business',bizType:_activeMode==='business'?userSettings.bizType:undefined})
     });
     if(!res.ok)return;
     const data=await res.json();
@@ -7679,10 +7738,10 @@ const MERCHANTS_EXPENSE={
 const MERCHANTS_BUSINESS={
 'קידום ממומן':'ממומן|פייסבוק אדס|facebook ads|facebk|facebook|meta ads|meta platforms|גוגל אדס|google ads|adwords|טאבולה|taboola|outbrain|אאוטבריין|tiktok ads|גוגל תקציב|linkedin ads|לינקדאין אדס|bing ads|microsoft ads|waze|וויז|וויז פרסום|google adwords|פייסבוק|instagram ads|קידום אתרים',
 'קמפיינים':'קמפיין|קמפיינים',
-'שיווק':'שיווק|פרסום|אינסטגרם|instagram|דפוס|flyer|מיתוג|באנר|באנרים|שילוט|שלט|רולאפ|פליירים|פלייר|כרטיסי ביקור|ויסטה פרינט|vistaprint|בית דפוס|מתנות ללקוחות',
-'מנויים ושירותים':'אחסון אתר|hosting|דומיין|godaddy|wix|תוכנה|office 365|microsoft|google workspace|google cloud|אדובי|adobe|saas|שרת|aws|canva|zoom|slack|notion|monday|openai|chatgpt|anthropic|figma|dropbox|בזק|bezeq|סלקום|פרטנר|פלאפון|הוט מובייל|אינטרנט|חשבונית ירוקה|greeninvoice|ריווחית|icount|shutterstock|envato|freepik|capcut|קאפקאט|elevenlabs|midjourney|claude|claude ai|cursor|github|vercel|supabase|netlify|hostinger|namecheap|cloudflare|upress|יופרס|jetserver|manychat|mailchimp|active trail|אקטיב טרייל|רב מסר|rav messer|responder|smoove|סמוב|shopify|elementor|אלמנטור|calendly|hubspot|apple com bill|google one|google play|google storage|icloud|make com|zapier|trello|asana|clickup|morning|מורנינג|invoice4u|easycount|איזיקאונט|sumit|סאמיט|פריוריטי|חשבשבת|hot|הוט|hot mobile|גולן טלקום|golan telecom|we4g|019 mobile|012 mobile|012 smile|cellcom|pelephone|partner|תמי 4|tami4|linkedin premium',
-'צרכי משרד':'ציוד משרדי|צרכי משרד|מדפסת|טונר|נייר משרדי|אופיס דיפו|office depot|קרביץ|kravitz|ksp|באג|ikea|איקאה|מחסני חשמל|mahsanei hashmal|graffiti|גרפיטי|ivory|איבורי|bug|ace|אייס|hp instant ink|instant ink|מחשב|מחשבים|מקלדת|מסך מחשב|תיקון מחשב|ריהוט משרדי|כסא משרדי|נספרסו|nespresso|מקס סטוק|max stock|הום סנטר|home center',
-'משכורות עובדים':'שכר עובדים|משכורת עובד|משכורות|תלוש שכר|שכר עובד|פנסיה עובדים|פנסיה לעובדים|קרן השתלמות עובדים|קרן השתלמות לעובדים|פיצויים לעובדים',
+'שיווק':'שיווק|פרסום|אינסטגרם|instagram|דפוס|flyer|מיתוג|באנר|באנרים|שילוט|שלט|רולאפ|פליירים|פלייר|כרטיסי ביקור|ויסטה פרינט|vistaprint|בית דפוס|מתנות ללקוחות|לידים|משפיענים|משפיענית|משפיען|ugc|יחסי ציבור|קידום אורגני|סושיאל',
+'מנויים ושירותים':'אחסון אתר|hosting|דומיין|godaddy|wix|תוכנה|office 365|microsoft|google workspace|google cloud|אדובי|adobe|saas|שרת|aws|canva|zoom|slack|notion|monday|openai|chatgpt|anthropic|figma|dropbox|בזק|bezeq|סלקום|פרטנר|פלאפון|הוט מובייל|אינטרנט|חשבונית ירוקה|greeninvoice|ריווחית|icount|shutterstock|envato|freepik|capcut|קאפקאט|elevenlabs|midjourney|claude|claude ai|cursor|github|vercel|supabase|netlify|hostinger|namecheap|cloudflare|upress|יופרס|jetserver|manychat|mailchimp|active trail|אקטיב טרייל|רב מסר|rav messer|responder|smoove|סמוב|shopify|elementor|אלמנטור|calendly|hubspot|apple com bill|google one|google play|google storage|icloud|make com|zapier|trello|asana|clickup|morning|מורנינג|invoice4u|easycount|איזיקאונט|sumit|סאמיט|פריוריטי|חשבשבת|hot|הוט|hot mobile|גולן טלקום|golan telecom|we4g|019 mobile|012 mobile|012 smile|cellcom|pelephone|partner|תמי 4|tami4|linkedin premium|linkedin|לינקדאין|perplexity|gemini|runway|heygen|descript|semrush|ahrefs|pipedrive|salesforce|powerlink|פאוורלינק|fireberry|פיירברי|plando|פלנדו|jotform|typeform|webflow|squarespace|wordpress|וורדפרס|mailerlite|twilio|lovable|base44|loom|epidemic sound|artlist|ארטליסט|מערכת סליקה|מערכת ניהול',
+'צרכי משרד':'ציוד משרדי|צרכי משרד|מדפסת|טונר|נייר משרדי|אופיס דיפו|office depot|קרביץ|kravitz|ksp|באג|ikea|איקאה|מחסני חשמל|mahsanei hashmal|graffiti|גרפיטי|ivory|איבורי|bug|ace|אייס|hp instant ink|instant ink|מחשב|מחשבים|מקלדת|מסך מחשב|תיקון מחשב|ריהוט משרדי|כסא משרדי|נספרסו|nespresso|מקס סטוק|max stock|הום סנטר|home center|חומרי ניקוי|מצלמות אבטחה|מצלמת אבטחה|קופה רושמת|ברקוד|מדפים|מתקני תצוגה|דיו|סוללות|כבלים|מטען',
+'משכורות עובדים':'שכר עובדים|משכורת עובד|משכורות|תלוש שכר|שכר עובד|פנסיה עובדים|פנסיה לעובדים|קרן השתלמות עובדים|קרן השתלמות לעובדים|פיצויים לעובדים|מתנות לעובדים|מתנה לעובד|בונוס לעובד|בונוס לעובדים|דמי הבראה|גיבוש|יום כיף|כוח אדם|חברת השמה|פיצויי פיטורים|הסעות עובדים',
 'משכורת לחשבון הבית':'משכורת לחשבון הבית|משכורת בעלים',
 'רואה חשבון':'רואה חשבון|רואי חשבון|רוח|הנהלת חשבונות|יועץ מס|חשב שכר|חשבת שכר|הצהרת הון',
 'שכירות':'שכירות|שכר דירה|שכד|שכירות משרד|wework|ווי וורק|mindspace|מיינדספייס|regus|ריגוס|השכרת משרד|חלל עבודה|חללי עבודה',
@@ -7691,24 +7750,24 @@ const MERCHANTS_BUSINESS={
 'מים וביוב':'תאגיד מים|מים וביוב|מי אביבים|הגיחון|מי שבע|מקורות|מי רעננה|מי כרמל',
 'ארנונה':'ארנונה|עיריית|עירית',
 'גז':'סופרגז|אמישראגז|פזגז|סופר גז|supergas|amisragas|pazgas',
-'ספקים':'ספק|ספקים|שילוח|דואר שליחים|שליחויות|מחסן|לוגיסטיקה|דואר ישראל|dhl|fedex|ups|צ׳יטה|hfd|israel post|getpackage|גט פקג|yango delivery|יאנגו דליברי|wolt drive|וולט דרייב|משלוח|משלוחים|שליח',
+'ספקים':'ספק|ספקים|שילוח|דואר שליחים|שליחויות|מחסן|לוגיסטיקה|דואר ישראל|dhl|fedex|ups|צ׳יטה|hfd|israel post|getpackage|גט פקג|yango delivery|יאנגו דליברי|wolt drive|וולט דרייב|משלוח|משלוחים|שליח|ניקיון|נקיון|מנקה|חברת ניקיון|אבטחה|חברת אבטחה|מוקד אבטחה|הדברה|חשמלאי|אינסטלטור|טכנאי|תחזוקה|מנעולן|הובלה|הובלות|קבלן משנה|קבלני משנה|chita|cheetah',
 'סחורה':'סחורה|רכישת מלאי|מלאי|aliexpress|alibaba|temu|amazon|מכונת תספורת|מכונות תספורת|מכונת גילוח|מכונת דירוג|ציוד מספרה|ציוד למספרה|ציוד למספרות|ציוד לספרים|ציוד מקצועי|ציוד לעסק|מוצרים למספרה|מוצרי שיער|מכונה לתספורת|מכונה לגילוח|barber supply|wahl|וואל|babyliss|בייביליס|andis|אנדיס|סיטונאות|סיטונאי|אריזות|קרטונים|חומרי גלם|שקיות|ali express|עלי אקספרס|shein|ebay|etsy|אמזון|1688 com',
 'מע״מ':'מע מ|מעמ',
 'מקדמות מס הכנסה':'מס הכנסה|מקדמות מס',
 'מקדמות ביטוח לאומי':'ביטוח לאומי',
 'ביטוח לאומי עובדים':'ביטוח לאומי עובדים|ביטוח לאומי ניכויים',
 'ביטוחים':'ביטוח|ביטוח עסקי|אחריות מקצועית|הראל|הפניקס|כלל ביטוח|מגדל ביטוח|מגדל חברה לביטוח|מנורה מבטחים|איילון ביטוח|שירביט|ליברה|libra|wobi|aig|ביטוח ישיר',
-'קורסים מקצועיים':'קורס|סדנה|סדנת|כנס|השתלמות|udemy|קורס שיווק|קורס צילום|קורס עריכה|coursera|הרצאה|וובינר|webinar|מנטור|מנטורינג',
+'קורסים מקצועיים':'קורס|סדנה|סדנת|כנס|השתלמות|udemy|קורס שיווק|קורס צילום|קורס עריכה|coursera|הרצאה|וובינר|webinar|מנטור|מנטורינג|ייעוץ עסקי|יועץ עסקי|יועצת עסקית|ליווי עסקי|אימון עסקי|מאמן עסקי|מאמנת עסקית|קואצינג|הכשרה|לימודים',
 'צילום':'צלם|צלמת|צילום|סטודיו צילום|dji|gopro|מיקרופון|חצובה|תאורה לצילום',
 'עריכה':'עריכה|עריכת|עורך וידאו|עורכת וידאו|עורך סרטונים|עורכת סרטונים|עריכת סרטונים',
 'פרילנסרים':'פרילנסר|פרילנסרית|freelance|fiverr|upwork|מעצב גרפי|מעצבת גרפית|גרפיקאי|גרפיקאית|בניית אתר|בונה אתרים|מתכנת|מתכנתת|קופירייטר|קופירייטרית|מנהל סושיאל|מנהלת סושיאל',
-'עמלות וריביות בנקים':'עמלה|עמלות|עמלת|ריבית|דמי כרטיס|דמי ניהול חשבון|tranzila|טרנזילה|meshulam|משולם|grow|stripe|cardcom|קארדקום|pelecard|פלאכארד|paypal fee',
+'עמלות וריביות בנקים':'עמלה|עמלות|עמלת|ריבית|דמי כרטיס|דמי ניהול חשבון|tranzila|טרנזילה|meshulam|משולם|grow|stripe|cardcom|קארדקום|pelecard|פלאכארד|paypal fee|עמלת סליקה|דמי סליקה|סליקה|hyp|היפ|payplus|פייפלוס|דמי כרטיס אשראי',
 'החזר הלוואות + חיוב קבוע':'הלוואה|החזר הלוואה',
 'עסקאות בתשלומים':'תשלומים',
-'רכב ונסיעות':'פז|paz|פז יילו|paz yellow|yellow|ילו|דלק|delek|סונול|sonol|דור אלון|dor alon|אלונית|alonit|ten|טן דלק|דלק מנטה|תחנת דלק|פנגו|pango|סלופארק|cellopark|אחוזות החוף|איזי פארק|easy park|easypark|סנטרל פארק|centralpark|חניון|חניה|חנייה|parking|ahuzot hahof|gas station|fuel|so good|סו גוד|יילו|charging|evcharge|אפקון טעינה|afcon|henion|henyon|hanion|hanyon|chenyon|haniyon|טסלה|tesla|ev edge|evedge|greenspot|גרינספוט|עמדת טעינה|טעינת רכב|רב קו|rav kav|ravkav|רכבת ישראל|israel railways|רכבת|אגד|egged|מטרופולין|metropoline|קווים|סופרבוס|אפיקים|אוטובוס|moovit|מוביט|הופאון|hopon|gett|גט טקסי|uber|אובר|yango|יאנגו|ינגו|bolt|בולט|מונית|מוניות|taxi|אלדן|eldan|hertz|sixt|סיקסט|שלמה סיקסט|shlomo sixt|avis|אוויס|השכרת רכב|car2go|autotel|אוטותל|כביש 6|כביש שש|kvish 6|highway 6|דרך ארץ|derech eretz|כרמלטון|carmelton|מנהרות הכרמל|חוצה ישראל|cross israel|נתיב מהיר|כביש אגרה|מוסך|צמיגים|צמיגי|פנצר|פנצריה|פנצרייה|חלפים|טסט|רישוי|טיפול רכב|טיפול לרכב|איתוראן|ituran|פוינטר|pointer|שטיפת רכב|פחחות|car wash|garage|tires|tyres|אוטו דיפו|auto depot|קל אוטו|kal auto|חניון עזריאלי|אגרת רישוי|אל על|el al|elal|ישראייר|israir|ארקיע|arkia|wizz air|wizzair|ryanair|easyjet|booking|בוקינג|airbnb|agoda|expedia|פתאל|fattal|ישרוטל|isrotel|מלון|מלונות|hotel|טיסה|טיסות',
-'אירוח ופגישות':'אייס קפה|nonomimi|nono mimi|נונומימי|נונו מימי|וולט|wolt|תן ביס|ten bis|10bis|סיבוס|cibus|pluxee|uber eats|bolt food|מקדונלדס|mcdonalds|mcdonald|בורגר קינג|burger king|בורגר ראנץ|burger ranch|בורגר|burger|המבורגר|bbb|מוזס|moses|אגאדיר|agadir|גירף|giraffe|ארומה|aroma|קפה קפה|cafe cafe|cafe|coffee|קופיקס|cofix|גרג|greg|לנדוור|landwer|ארקפה|arcaffe|רולדין|roladin|סטארבקס|starbucks|ביגה|בית קפה|קפה|קונדיטוריה|קונדיטוריית|דומינוס|דומינו|dominos|domino|פיצה האט|pizza hut|פיצה|pizza|פיצריה|ספארו|sbarro|kfc|שיפודי התקווה|שיפודי|שיפודיה|שווארמה|פלאפל|חומוס|חומוסיה|שניצליה|סטייק|סטקיה|סושי|sushi|japanika|גפניקה|מסעדה|מסעדת|מסעדות|misada|misadat|restaurant|ביסטרו|bistro|פאב|pub|קינוח|גלידה|גלידריה|נקניקיה|נקנקיה|נקניקייה|נקנקייה|הוט דוג|הוטדוג|אנילוס|גולדה|golda|לחמים|lehamim|מקס ברנר|max brenner|ויניליה|vaniglia|אניטה|anita gelato|hummus|falafel|shawarma|בנדיקט|benedict|ויטרינה|vitrina|כפיצה|cofizz|shipudei hatikva|אייסברג|iceberg|ice cream|meatbar|מיטבר|dixie|דיקסי|rebar|ריבר|abulafia|אבולעפיה|cafe hillel|קפה הלל|cafe joe|קפה גו|נאפיס|nafis|קייטרינג|catering|יאנגו דלי|ינגו דלי|yango deli',
-'ייעוץ משפטי':'עורך דין|עורכת דין|עורכי דין|עוד|משרד עורכי דין|ייעוץ משפטי|נוטריון|law office|lawyer|attorney',
-'הוראת קבע לחסכון':'קרן השתלמות',
+'רכב ונסיעות':'פז|paz|פז יילו|paz yellow|yellow|ילו|דלק|delek|סונול|sonol|דור אלון|dor alon|אלונית|alonit|ten|טן דלק|דלק מנטה|תחנת דלק|פנגו|pango|סלופארק|cellopark|אחוזות החוף|איזי פארק|easy park|easypark|סנטרל פארק|centralpark|חניון|חניה|חנייה|parking|ahuzot hahof|gas station|fuel|so good|סו גוד|יילו|charging|evcharge|אפקון טעינה|afcon|henion|henyon|hanion|hanyon|chenyon|haniyon|טסלה|tesla|ev edge|evedge|greenspot|גרינספוט|עמדת טעינה|טעינת רכב|רב קו|rav kav|ravkav|רכבת ישראל|israel railways|רכבת|אגד|egged|מטרופולין|metropoline|קווים|סופרבוס|אפיקים|אוטובוס|moovit|מוביט|הופאון|hopon|gett|גט טקסי|uber|אובר|yango|יאנגו|ינגו|bolt|בולט|מונית|מוניות|taxi|אלדן|eldan|hertz|sixt|סיקסט|שלמה סיקסט|shlomo sixt|avis|אוויס|השכרת רכב|car2go|autotel|אוטותל|כביש 6|כביש שש|kvish 6|highway 6|דרך ארץ|derech eretz|כרמלטון|carmelton|מנהרות הכרמל|חוצה ישראל|cross israel|נתיב מהיר|כביש אגרה|מוסך|צמיגים|צמיגי|פנצר|פנצריה|פנצרייה|חלפים|טסט|רישוי|טיפול רכב|טיפול לרכב|איתוראן|ituran|פוינטר|pointer|שטיפת רכב|פחחות|car wash|garage|tires|tyres|אוטו דיפו|auto depot|קל אוטו|kal auto|חניון עזריאלי|אגרת רישוי|אל על|el al|elal|ישראייר|israir|ארקיע|arkia|wizz air|wizzair|ryanair|easyjet|booking|בוקינג|airbnb|agoda|expedia|פתאל|fattal|ישרוטל|isrotel|מלון|מלונות|hotel|טיסה|טיסות|ליסינג|leasing|דוח חניה|דוח תנועה|חניון לילה',
+'אירוח ופגישות':'אייס קפה|nonomimi|nono mimi|נונומימי|נונו מימי|וולט|wolt|תן ביס|ten bis|10bis|סיבוס|cibus|pluxee|uber eats|bolt food|מקדונלדס|mcdonalds|mcdonald|בורגר קינג|burger king|בורגר ראנץ|burger ranch|בורגר|burger|המבורגר|bbb|מוזס|moses|אגאדיר|agadir|גירף|giraffe|ארומה|aroma|קפה קפה|cafe cafe|cafe|coffee|קופיקס|cofix|גרג|greg|לנדוור|landwer|ארקפה|arcaffe|רולדין|roladin|סטארבקס|starbucks|ביגה|בית קפה|קפה|קונדיטוריה|קונדיטוריית|דומינוס|דומינו|dominos|domino|פיצה האט|pizza hut|פיצה|pizza|פיצריה|ספארו|sbarro|kfc|שיפודי התקווה|שיפודי|שיפודיה|שווארמה|פלאפל|חומוס|חומוסיה|שניצליה|סטייק|סטקיה|סושי|sushi|japanika|גפניקה|מסעדה|מסעדת|מסעדות|misada|misadat|restaurant|ביסטרו|bistro|פאב|pub|קינוח|גלידה|גלידריה|נקניקיה|נקנקיה|נקניקייה|נקנקייה|הוט דוג|הוטדוג|אנילוס|גולדה|golda|לחמים|lehamim|מקס ברנר|max brenner|ויניליה|vaniglia|אניטה|anita gelato|hummus|falafel|shawarma|בנדיקט|benedict|ויטרינה|vitrina|כפיצה|cofizz|shipudei hatikva|אייסברג|iceberg|ice cream|meatbar|מיטבר|dixie|דיקסי|rebar|ריבר|abulafia|אבולעפיה|cafe hillel|קפה הלל|cafe joe|קפה גו|נאפיס|nafis|קייטרינג|catering|יאנגו דלי|ינגו דלי|yango deli|כיבוד|כיבוד למשרד|שופרסל|shufersal|רמי לוי|rami levy|ויקטורי|יוחננוף|אושר עד|am pm|טיב טעם|סופרמרקט|מכולת|מאפיה|מאפייה|bakery',
+'ייעוץ משפטי':'עורך דין|עורכת דין|עורכי דין|עוד|משרד עורכי דין|ייעוץ משפטי|נוטריון|law office|lawyer|attorney|רשם החברות|רשות התאגידים|סימן מסחר|רשם הפטנטים',
+'הוראת קבע לחסכון':'קרן השתלמות|פנסיה|קרן פנסיה|קופת גמל|גמל להשקעה|אלטשולר שחם|altshuler|ילין לפידות|yelin|מיטב דש|מור גמל',
 'ביט ללא מעקב':'ביט|bit|פייבוקס|paybox',
 'מזומן ללא מעקב':'משיכת מזומן|כספומט|atm'
 };
@@ -7855,6 +7914,12 @@ const MERCHANT_DICTS={
   businessExpense:merchantDict(MERCHANTS_BUSINESS),
   businessIncome:merchantDict(MERCHANTS_BUSINESS_INCOME)
 };
+const MERCHANTS_BY_BIZ_TYPE={
+  service:{'צרכי משרד':'aliexpress|ali express|עלי אקספרס|temu|shein|amazon|אמזון|ebay|אריזות|קרטונים|שקיות'},
+  shop:{'סחורה':'תנובה|שטראוס|אסם|קוקה קולה|coca cola|החברה המרכזית|יפאורה|טמפו|מחלבה|מחלבות|משקאות|ירקות|פירות|בשר|מאפיה|מאפייה|bakery|בדים|טקסטיל|יבואן|יבוא|מפעל|ספק סחורה'},
+  company:{'ביטוח לאומי עובדים':'ביטוח לאומי','משכורות עובדים':'פנסיה|קרן פנסיה|קופת גמל|קרן השתלמות|אלטשולר שחם|altshuler|ילין לפידות|yelin|מיטב דש|מור גמל'}
+};
+const BIZ_TYPE_DICTS=Object.fromEntries(Object.entries(MERCHANTS_BY_BIZ_TYPE).map(([id,groups])=>[id,merchantDict(groups)]));
 
 // ── מנוע קטגוריזציה לומד ─────────────────────────────────────────
 // שכבה 1: מיפוי אישי שנלמד מהעסקאות שאתה שומר (localStorage). שכבה 2: מילון בתי העסק המשותף עם הפלטפורמה.
@@ -7910,6 +7975,11 @@ function categorize(desc, type){
   const learned=merchantMatch(merchantEntries(Object.entries(learnedCats).filter(([k,c])=>k.length>=3&&valid.includes(c))),desc);
   if(learned)return learned;
   const income=type==='income';
+  const typeDict=_activeMode==='business'&&!income?BIZ_TYPE_DICTS[userSettings.bizType]:null;
+  if(typeDict){
+    const own=merchantMatch(typeDict,desc,true);
+    if(own&&valid.includes(own)&&merchantMatch([...typeDict,...MERCHANT_DICTS.businessExpense],desc,true)===own)return own;
+  }
   const voted=income?null:_crowdCats[(_activeMode==='business'?'b:':'p:')+merchantKey(desc)];
   if(voted&&valid.includes(voted))return voted;
   const found=merchantMatch(MERCHANT_DICTS[_activeMode==='business'?(income?'businessIncome':'businessExpense'):(income?'income':'expense')],desc,true);
@@ -10640,7 +10710,7 @@ function switchMode(mode){
   if(_canWriteLocalData())localStorage.setItem(_modeKey('budget_settings'),JSON.stringify(userSettings));
   updateModeSwitcher();
   refreshAll();
-  if(_cloudUser)_loadFromCloud(true);
+  if(_cloudUser)_loadFromCloud(true);else _askBizType();
   if(_syncPending||avatarShared)scheduleCloudSave();
   _renderSyncStatus();
   showToast(mode==='business'?'💼 מצב עסקי פעיל':'🏠 מצב פרטי פעיל');

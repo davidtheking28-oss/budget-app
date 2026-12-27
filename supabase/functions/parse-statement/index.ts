@@ -74,7 +74,7 @@ const BUSINESS_EXPENSE_CATEGORIES = [
   'משכורת לחשבון הבית','שכירות','ועד בית','חשמל','מים וביוב','ארנונה','גז','עמלות וריביות בנקים','ביטוחים','מנויים ושירותים',
   'רואה חשבון','מקדמות ביטוח לאומי','מקדמות מס הכנסה','מע״מ','החזר הלוואות + חיוב קבוע','עסקאות בתשלומים',
   'סחורה','קידום ממומן','צרכי משרד','שונות','קמפיינים','שיווק','ספקים','משכורות עובדים','פרילנסרים','צילום','עריכה',
-  'ביטוח לאומי עובדים','מזומן ללא מעקב','ביט ללא מעקב','קורסים מקצועיים','ליווי פיננסי'
+  'ביטוח לאומי עובדים','מזומן ללא מעקב','ביט ללא מעקב','קורסים מקצועיים','רכב ונסיעות','אירוח ופגישות','ייעוץ משפטי','ליווי פיננסי'
 ]
 const BUSINESS_INCOME_CATEGORIES = ['סליקה','העברות','ביט','הפקדות מזומן']
 
@@ -141,7 +141,7 @@ For each transaction:
 
 5. category: if type is "income", exactly one of [${incomeCategories.join(', ')}]. If type is "expense", exactly one of [${expenseCategories.join(', ')}] — use "${SAVINGS_CATEGORY}" specifically for a standing transfer into a savings/deposit/investment account, not for regular spending.
 Credit-card statements often have a branch column (ענף) next to each merchant (for example מזון, מסעדות, אנרגיה, תקשורת, ביטוח, ביגוד, פארם). When it exists, rely on it together with the merchant name.
-${business === true ? 'This is a business account. Ad platforms (Facebook, Google Ads, Taboola) are קידום ממומן, software and phone services are מנויים ושירותים, couriers are ספקים.' : GUIDE}
+${business === true ? 'This is a business account. Ad platforms (Facebook, Google Ads, Taboola) are קידום ממומן, software and phone services are מנויים ושירותים, couriers, cleaning, security and repair people are ספקים, fuel, parking, taxis, garages, flights and hotels are רכב ונסיעות, restaurants, cafes, supermarkets and catering are אירוח ופגישות, lawyers and notaries are ייעוץ משפטי.' : GUIDE}
 
 Also report for the page:
 - document_type: "card" for a credit-card company's itemised charges, "bank" for a current-account (עו״ש) statement, null if unclear

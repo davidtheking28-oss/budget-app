@@ -66,10 +66,16 @@ const CATEGORIES = [
 ]
 
 const BUSINESS_CATEGORIES = [
-  'סחורה','קידום ממומן','צרכי משרד','קמפיינים','שיווק','ספקים','משכורות עובדים','פרילנסרים','צילום','עריכה','ביטוח לאומי עובדים','קורסים מקצועיים',
+  'סחורה','קידום ממומן','צרכי משרד','קמפיינים','שיווק','ספקים','משכורות עובדים','פרילנסרים','צילום','עריכה','ביטוח לאומי עובדים','קורסים מקצועיים','רכב ונסיעות','אירוח ופגישות','ייעוץ משפטי',
   'משכורת לחשבון הבית','שכירות','ועד בית','חשמל','מים וביוב','ארנונה','גז','עמלות וריביות בנקים','ביטוחים','מנויים ושירותים','רואה חשבון',
   'מקדמות ביטוח לאומי','מקדמות מס הכנסה','מע״מ','החזר הלוואות + חיוב קבוע','עסקאות בתשלומים','ליווי פיננסי','שונות'
 ]
+
+const BUSINESS_TYPES: Record<string, string> = {
+  service: 'The owner sells a service. Online marketplaces are צרכי משרד unless the item is clearly for resale.',
+  shop: 'The owner sells products. Wholesalers, food producers and online marketplaces are סחורה.',
+  company: 'This is a company with employees. ביטוח לאומי is ביטוח לאומי עובדים, pension and study funds are משכורות עובדים.',
+}
 
 const GUIDE = `Category guide (Israeli merchants, names may be Hebrew or English):
 - Card-terminal names are often Hebrew written in English letters (Mahsanei Hashmal = מחסני חשמל, Lehamim = לחמים). Read them as the Hebrew business they spell
@@ -120,7 +126,7 @@ Deno.serve(async (req) => {
 
     if (!await checkRateLimit(req)) return json({ error: 'rate_limited' }, 429)
 
-    const { message, customCats, business } = await req.json()
+    const { message, customCats, business, bizType } = await req.json()
     if (!message) return json({ error: 'missing_message' }, 400)
     if (String(message).length > MAX_MESSAGE_CHARS) return json({ error: 'too_long' }, 413)
 
@@ -137,7 +143,7 @@ Given a transaction description (in Hebrew or English), extract:
 3. description: clean short name of the merchant/purchase
 
 If unsure about the category, use "שונות".
-${business === true ? 'This is a business account. Ad platforms (Facebook, Google Ads, Taboola) are קידום ממומן, software and phone services are מנויים ושירותים, couriers are ספקים.' : GUIDE}
+${business === true ? `This is a business account. Ad platforms (Facebook, Google Ads, Taboola) are קידום ממומן, software and phone services are מנויים ושירותים, couriers, cleaning, security and repair people are ספקים, fuel, parking, taxis, garages, flights and hotels are רכב ונסיעות, restaurants, cafes, supermarkets and catering are אירוח ופגישות, lawyers and notaries are ייעוץ משפטי. ${Object.hasOwn(BUSINESS_TYPES, String(bizType)) ? BUSINESS_TYPES[bizType] : ''}` : GUIDE}
 Output ONLY a JSON object: {"category":"...","amount":null,"description":"..."}`
 
     const out = await callGroq(GROQ_KEY, [
