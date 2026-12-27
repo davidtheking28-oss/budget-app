@@ -35,7 +35,7 @@ describe('merchant votes', () => {
     const { merchantKey } = await import('./merchants.js');
     setCrowd([{ merchant: merchantKey('מסעדת הים'), business: false, category: 'תחביבים' }]);
     expect(categorizeByDictionary('מסעדת הים 12', 'expense', false)).toBe('תחביבים');
-    expect(categorizeByDictionary('מסעדת הים 12', 'expense', true)).toBeNull();
+    expect(categorizeByDictionary('מסעדת הים 12', 'expense', true)).toBe('אירוח ופגישות');
     setCrowd([]);
     expect(categorizeByDictionary('מסעדת הים 12', 'expense', false)).toBe('אוכל בחוץ ובילויים');
     const rows = merchantVoteRows([{ desc: 'שופרסל דיל 123' }, { desc: 'שופרסל דיל 456' }, { desc: 'העברה ליוסי כהן' }, { desc: 'ביט לדנה' }], false, 'שונות');

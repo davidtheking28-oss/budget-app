@@ -68,6 +68,9 @@ export const EXPENSE_CASES = [
 ];
 
 export const BUSINESS_CASES = [
+  ...group('רכב ונסיעות', 'פז|דלק|סונול|PANGO|חניון עזריאלי|HENION AZRIELI|כביש 6|GETT|רכבת ישראל|מוסך|שלמה סיקסט|EL AL|BOOKING.COM|מלון דן'),
+  ...group('אירוח ופגישות', 'ארומה|WOLT|AROMA ESPRESSO BAR|מסעדת הים|קייטרינג|YANGO DELI'),
+  ...group('ייעוץ משפטי', 'עורך דין|עו"ד לוי|נוטריון'),
   ...group('קידום ממומן', 'LINKEDIN ADS|וויז פרסום'),
   ...group('שיווק', 'כרטיסי ביקור|VISTAPRINT|שילוט'),
   ...group('מנויים ושירותים', 'ELEMENTOR|MAILCHIMP|רב מסר|MORNING|CLAUDE.AI|APPLE.COM/BILL|הוט|CELLCOM'),
