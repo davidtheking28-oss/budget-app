@@ -14,7 +14,7 @@ function storage(values={}) {
   });
 }
 function functions(names,extra={}) {
-  const ctx=vm.createContext({localStorage:storage(),Date,JSON,Map,Set,_keepSides:()=>false,_keepSide:()=>false,_fxApply:()=>false,_emptyMeta:()=>({del:{tx:{}},bu:{}}),_syncMeta:null,_modeSwitching:false,_cloudSaveInFlight:false,...extra});
+  const ctx=vm.createContext({localStorage:storage(),Date,JSON,Map,Set,_keepSides:()=>false,_shareAvatar:()=>false,_keepSide:()=>false,_fxApply:()=>false,_emptyMeta:()=>({del:{tx:{}},bu:{}}),_syncMeta:null,_modeSwitching:false,_cloudSaveInFlight:false,...extra});
   for(const name of names){
     const match=html.match(new RegExp('(?:async )?function '+name+'\\([^]*?\\n\\}'));
     assert.ok(match,'missing '+name);
@@ -2415,4 +2415,22 @@ test('removing the business mark is saved as an explicit no, so an older copy ca
   assert.equal(ctx._incomeFromPrompt(['משיכה','7000','1',''],{ofBusiness:true}).ofBusiness,false);
   assert.equal(ctx._cloneSources([{name:'a',ofBusiness:false}])[0].ofBusiness,false);
   assert.equal('ofBusiness' in ctx._cloneSources([{name:'a'}])[0],false);
+});
+test('one profile picture is shared by the personal and business modes',()=>{
+  const ctx=functions(['_shareAvatar'],{userSettings:{}});
+  const share=(mine,other,fromPersonal)=>{ctx.userSettings=mine;return [ctx._shareAvatar(other,fromPersonal),ctx.userSettings.avatar];};
+  assert.deepEqual(share({},{avatar:'home'},true),[true,'home']);
+  assert.deepEqual(share({avatar:'biz'},{avatar:'home'},true),[true,'home']);
+  assert.deepEqual(share({avatar:'home'},{avatar:'biz'},false),[false,'home']);
+  assert.deepEqual(share({avatar:'old',avatarTs:1},{avatar:'new',avatarTs:2},false),[true,'new']);
+  assert.deepEqual(share({avatar:'new',avatarTs:2},{avatar:'old',avatarTs:1},true),[false,'new']);
+  assert.deepEqual(share({avatar:'old'},{avatar:'',avatarTs:3},false),[true,'']);
+  assert.deepEqual(share({avatar:'',avatarTs:3},{avatar:'old'},true),[false,'']);
+  assert.deepEqual(share({avatar:'same',avatarTs:3},{avatar:'same',avatarTs:3},true),[false,'same']);
+});
+test('every built-in category has its own emoji',()=>{
+  const lists=['EXPENSE_CATS','FIXED_CATS','FIXED_CATS_BUSINESS','EXPENSE_CATS_BUSINESS','INCOME_CATS_BUSINESS','INCOME_CATS'];
+  const ctx=vm.createContext({});
+  vm.runInContext(html.match(/const CAT_ICONS=\{[^]*?\n\};/)[0]+html.match(/function catIcon\(.*/)[0]+lists.map(n=>html.match(new RegExp('const '+n+' *=\\[.*?\\];'))[0]).join('')+'globalThis.missing=['+lists.join(',')+"].flat().filter(c=>catIcon(c)==='🏷️')",ctx);
+  assert.equal(JSON.stringify(ctx.missing),'[]');
 });

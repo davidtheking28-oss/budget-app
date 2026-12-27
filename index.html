@@ -509,7 +509,9 @@
     .exp-cat-icon svg{width:18px;height:18px;}
     .cat-tile{width:40px;height:40px;border-radius:14px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;line-height:1;background:linear-gradient(145deg,color-mix(in srgb,var(--ct) 26%,var(--surface)),color-mix(in srgb,var(--ct) 10%,var(--surface)));color:color-mix(in srgb,var(--ct) 72%,#000);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ct) 24%,transparent)}
     body.dark .cat-tile{color:var(--ct)}
-    .cat-tile svg{width:21px;height:21px;stroke-width:2}
+    .cat-emoji{font-size:1.25rem;line-height:1;}
+    .breakdown-name .cat-emoji,#wizCatBadge .cat-emoji{font-size:1rem;}
+    .dash-ring-emoji-chip .cat-emoji{font-size:1.125rem;}
     .cashflow-page{margin:calc(var(--main-px) * -1) calc(var(--main-px) * -1) 0;padding:var(--main-px) var(--main-px) 0;min-height:calc(100% + var(--main-px));}
     .cashflow-page>.section:last-child{margin-bottom:0}
     .cashflow-page>.section:last-child>.section-body{padding-bottom:0}
@@ -639,7 +641,6 @@
     .dash-ring-svg{width:64px;height:64px;flex-shrink:0;transform:rotate(-90deg);}
     .dash-ring-emoji{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;}
     .dash-ring-emoji-chip{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,0.18);transition:transform 0.15s cubic-bezier(0.22,1,0.36,1);}
-    .dash-ring-emoji-chip svg{width:19px;height:19px;}
     .dash-ring-item:active .dash-ring-emoji-chip{transform:scale(0.92);}
     .dash-ring-track{fill:none;stroke:var(--surface2);stroke-width:8;}
     .dash-ring-fill{fill:none;stroke:var(--green);stroke-width:8;stroke-linecap:round;transition:stroke-dashoffset 0.6s cubic-bezier(.4,0,.2,1);}
@@ -662,7 +663,7 @@
       .dash-ring-item{display:grid;grid-template-columns:40px minmax(0,1fr);align-content:start;align-items:center;width:auto;min-width:0;padding:10px;border:1px solid var(--border);border-radius:14px;background:var(--surface2);gap:8px;}
       .dash-ring-wrap,.dash-ring-svg{width:36px;height:36px;}
       .dash-ring-emoji-chip{width:24px;height:24px;box-shadow:none;}
-      .dash-ring-emoji-chip svg{width:14px;height:14px;}
+      .dash-ring-emoji-chip .cat-emoji{font-size:0.8125rem;}
       .dash-ring-label{display:contents;}
       .dash-ring-name{display:block;font-size:max(14px,0.875rem);line-height:1.3;text-align:right;-webkit-line-clamp:2;min-height:0;}
       .dash-ring-meta{grid-column:1/-1;display:flex;flex-direction:row;align-items:baseline;justify-content:space-between;gap:6px;padding-top:8px;border-top:1px solid var(--border);}
@@ -3217,119 +3218,32 @@
   </div>
 </div>
 <script>
-const CAT_ICONS = {
-  'סליקה':'💳','העברות':'🔁','הפקדות מזומן':'💵','סחורה':'📦','קידום ממומן':'📣','צרכי משרד':'🖨️','קמפיינים':'🎯','שיווק':'📢','ספקים':'🚚','משכורות עובדים':'👥','פרילנסרים':'💻','צילום':'📷','עריכה':'🎬','ביטוח לאומי עובדים':'🏛️','מזומן ללא מעקב':'💵','ביט ללא מעקב':'📲','קורסים מקצועיים':'🎓','משכורת לחשבון הבית':'🏠','שכירות':'🏢','רואה חשבון':'🧮','מקדמות ביטוח לאומי':'🏛️','מקדמות מס הכנסה':'🧾','מע״מ':'🧾','עמלות וריביות בנקים':'🏦','קידום ממומן - חשבון בית':'🏠','סחורה - חשבון בית':'🏠','פרילנסרים - חשבון בית':'🏠','שונות עסק - חשבון בית':'🏠',
-  'שיווק ופרסום':'📣','מערכות ותוכנה':'💻','ציוד משרדי':'🖨️','שכר עובדים':'👥',
-  'חשבונאות ומשפטי':'⚖️','שכירות משרד':'🏢','תקשורת עסקית':'📞','נסיעות עסקיות':'✈️',
-  'ייצוג וארוח':'🤝','אחסון ולוגיסטיקה':'📦','מסים ואגרות':'🏛️','ביטוח עסקי':'🛡️',
-  'הדרכות והשתלמויות':'🎓','פיתוח ומחקר':'🔬','קניות ציוד':'🛒',
-  'הכנסות ממכירות':'💰','שירותים':'⚙️','פרויקטים':'📋','מנויים לקוחות':'🔄','עמלות':'💵','ייעוץ':'💡',
-  'תחבורה ונסיעות':'🚗','שכר דירה':'🏠','דיור':'🏠','תקשורת':'📱','בריאות':'🏥',
-  'קניות':'🛍','בילויים':'🎉','חינוך':'📚','ספורט':'⚽',
-  'ספרות':'📖','ביטוח':'🛡','ביטוח לאומי':'🏛️','ביטוח בריאות':'💊','ביטוח רכב':'🚘','ביטוח דירה':'🔐','ביטוח חיים':'🛡️','פרילנס':'💻','מתנות':'🎁','השקעות':'📈','שכר':'💼',
-  'אוכל':'🍽️','מסעדות':'🍴','ביגוד והנעלה':'👟','חופשות וטיולים':'✈️',
-  'חשמל ומים':'💡','בעלי חיים':'🐾','תיקונים ואחזקה':'🔧','מתנות ואירועים':'🎊',
-  'הלוואות':'🏦','ארנונה':'🏛️','גז':'🔥','חגים':'🕯️','צדקה':'🤝','אחר':'•'
+const CAT_ICONS={
+  'מזון לבית':'🛒','אוכל בחוץ ובילויים':'🍽️','פארם':'💊','דלק וחניה':'⛽','מתנות לאירועים ולשמחות':'🎁',
+  'ביגוד והנעלה':'👕','תחב״צ':'🚌','כבישי אגרה':'🛣️','תספורת וקוסמטיקה':'💇','תחביבים':'🎨','סיגריות':'🚬',
+  'חופשה/טיול':'✈️','עזרת/שמרטף':'👶','תיקוני רכב':'🔧','בריאות':'🩺','בעלי חיים':'🐶','דמי כיס/ילדים':'🧒',
+  'יהדות/חגים':'🕎','ביטוח לאומי':'🏛️','ליווי פיננסי':'🧭','שונות':'🗂️','אחר':'🗂️',
+  'דיור':'🏠','משכנתא':'🔑','ועד בית':'🏢','גז':'🔥','ארנונה':'🏙️','מים וביוב':'💧','חשמל':'⚡',
+  'תרומות בהוראת קבע':'💝','חינוך, חוגים וקייטנות':'🎓','ביטוחים':'🛡️','הוראת קבע לחסכון':'🐷',
+  'ריבית על המינוס':'📉','עמלת פעולות בערוץ ישיר':'🧾','עמלת SMS':'💬','דמי כרטיס אשראי':'💳',
+  'החזר הלוואות + חיוב קבוע':'🏦','עסקאות בתשלומים':'📆','מנויים ושירותים':'📺','הזמנות מחו״ל':'🌍',
+  'שכר':'💼','שכר בן/בת זוג':'👫','פרילנס':'💻','קצבת ילדים':'🧒','קצבאות':'🏛️','הכנסה מנכס':'🏘️',
+  'מזונות':'👪','מתנות':'🎁','השקעות':'📈',
+  'סחורה':'📦','קידום ממומן':'📣','צרכי משרד':'🖨️','קמפיינים':'🎯','שיווק':'🌟','ספקים':'🚚',
+  'משכורות עובדים':'👥','פרילנסרים':'💻','צילום':'📷','עריכה':'🎬','ביטוח לאומי עובדים':'🏛️',
+  'מזומן ללא מעקב':'💵','ביט ללא מעקב':'📱','קורסים מקצועיים':'🎓','שונות עסק':'🗂️',
+  'משכורת לחשבון הבית':'🏠','שכירות':'🔑','עמלות וריביות בנקים':'📉','הוצאות שנתיות (חלק חודשי)':'📅',
+  'רואה חשבון':'🧮','מקדמות ביטוח לאומי':'🏛️','מקדמות מס הכנסה':'📑','מע״מ':'🧾',
+  'סליקה':'💳','העברות':'🔁','ביט':'📱','הפקדות מזומן':'💵'
 };
-function catIcon(c){return CAT_ICONS[c]||'•';}
+function catIcon(c){return CAT_ICONS[String(c||'').replace(/ - חשבון בית$/,'')]||'🏷️';}
 const CAT_COLOR={'אוכל':'amber','ביגוד והנעלה':'amber','בעלי חיים':'amber','תחבורה ונסיעות':'blue','תקשורת':'blue','שכר דירה':'yellow','חשמל ומים':'yellow','גז':'yellow','ארנונה':'yellow','ביטוח':'yellow','ביטוח לאומי':'yellow','ביטוח בריאות':'yellow','ביטוח רכב':'yellow','ביטוח דירה':'yellow','ביטוח חיים':'yellow','תיקונים ואחזקה':'yellow','בילויים':'purple','חופשות וטיולים':'purple','חגים':'purple','מתנות ואירועים':'purple','בריאות':'teal','ספורט':'teal','חינוך':'teal','צדקה':'teal','הלוואות':'red'};
-const _sv=d=>`<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-const CAT_SVGS={
-  'תחבורה ונסיעות':_sv('<rect x="1" y="3" width="15" height="13" rx="1"/><path d="M16 8h4l3 4v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>'),
-  'שכר דירה':_sv('<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>'),
-  'דיור':_sv('<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>'),
-  'תקשורת':_sv('<rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>'),
-  'בריאות':_sv('<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>'),
-  'קניות':_sv('<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>'),
-  'בילויים':_sv('<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>'),
-  'חינוך':_sv('<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>'),
-  'ספורט':_sv('<circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/>'),
-  'ספרות':_sv('<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>'),
-  'ביטוח':_sv('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>'),
-  'ביטוח לאומי':_sv('<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><line x1="9" y1="22" x2="9" y2="12"/><line x1="15" y1="22" x2="15" y2="12"/>'),
-  'ביטוח בריאות':_sv('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="9" x2="12" y2="15"/><line x1="9" y1="12" x2="15" y2="12"/>'),
-  'ביטוח רכב':_sv('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M8 13l1.5-2h5l1.5 2"/><circle cx="9.5" cy="14" r="0.8" fill="currentColor"/><circle cx="14.5" cy="14" r="0.8" fill="currentColor"/>'),
-  'ביטוח דירה':_sv('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><rect x="9.5" y="11" width="5" height="4" rx="0.5"/><path d="M11 13h2"/>'),
-  'ביטוח חיים':_sv('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 9a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" fill="currentColor"/>'),
-  'פרילנס':_sv('<rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>'),
-  'מתנות':_sv('<polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>'),
-  'השקעות':_sv('<polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>'),
-  'שכר':_sv('<rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>'),
-  'אחר':_sv('<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>'),
-  'אוכל':_sv('<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>'),
-  'ביגוד והנעלה':_sv('<path d="M20.38 3.46L16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.57a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.57a2 2 0 0 0-1.34-2.23z"/>'),
-  'חופשות וטיולים':_sv('<path d="M12 2a2 2 0 0 0-2 2v5l-7 4v3l7-2v5l-2 1v2l4-1 4 1v-2l-2-1v-5l7 2v-3l-7-4V4a2 2 0 0 0-2-2Z"/>'),
-  'מסעדות':_sv('<path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/>'),
-  'חגים':_sv('<path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>'),
-  'חשמל ומים':_sv('<path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>'),
-  'בעלי חיים':_sv('<ellipse cx="5" cy="8" rx="2" ry="2.5"/><ellipse cx="10" cy="5" rx="2" ry="2.5"/><ellipse cx="16" cy="5" rx="2" ry="2.5"/><ellipse cx="20" cy="9" rx="2" ry="2.5"/><path d="M7 14c2-1 2-4 5-4s3 3 5 4c4 4 1 8-3 6a4 4 0 0 0-4 0c-4 2-7-2-3-6Z"/>'),
-  'תיקונים ואחזקה':_sv('<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>'),
-  'מתנות ואירועים':_sv('<polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>'),
-  'צדקה':_sv('<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>'),
-  'הלוואות':_sv('<rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/>'),
-  'ארנונה':_sv('<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>'),
-  'גז':_sv('<path d="M12 2c.5 3.5 4.5 5 4.5 9.5a4.5 4.5 0 0 1-9 0c0-1.8.8-3 1.8-4 .3 1.2 1 1.8 1.7 2C11 7.5 10.5 4.5 12 2z"/><path d="M10 17.5c0-1.2 1-2 2-2s2 .8 2 2"/>'),
-  'שכר בן/בת זוג':_sv('<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'),
-  'קצבת ילדים':_sv('<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="23 11 17 11 17 17"/>'),
-  'קצבאות':_sv('<rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>'),
-  'הכנסה מנכס':_sv('<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>'),
-  'מזונות':_sv('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>'),
-};
-CAT_SVGS['תספורת וקוסמטיקה']=_sv('<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/>');
-CAT_SVGS['סיגריות']=_sv('<rect x="2" y="12" width="16" height="6" rx="1"/><path d="M18 8a3 3 0 0 0 0-4"/><path d="M22 12v6"/>');
-CAT_SVGS['כבישי אגרה']=_sv('<path d="M4 22 9 2h6l5 20"/><line x1="12" y1="6" x2="12" y2="9"/><line x1="12" y1="13" x2="12" y2="16"/>');
-CAT_SVGS['תחב״צ']=_sv('<rect x="4" y="3" width="16" height="13" rx="2"/><line x1="4" y1="11" x2="20" y2="11"/><circle cx="7.5" cy="19" r="1.5"/><circle cx="16.5" cy="19" r="1.5"/>');
-CAT_SVGS['פארם']=_sv('<path d="m9 5-4 4a5.66 5.66 0 0 0 8 8l4-4a5.66 5.66 0 0 0-8-8Z"/><path d="m8 8 8 8"/>');
-Object.assign(CAT_SVGS,{
-  'מזון לבית':CAT_SVGS['אוכל'],
-  'אוכל בחוץ ובילויים':CAT_SVGS['מסעדות'],
-  'דלק וחניה':_sv('<path d="M3 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M2 21h12"/><path d="M4 7h8M13 11h2a2 2 0 0 1 2 2v4a2 2 0 0 0 4 0V9l-3-3M18 6l-1-1"/><path d="M19 7v3h2"/>'),
-  'מתנות לאירועים ולשמחות':CAT_SVGS['מתנות ואירועים'],
-  'תחביבים':CAT_SVGS['בילויים'],
-  'חופשה/טיול':CAT_SVGS['חופשות וטיולים'],
-  'עזרת/שמרטף':CAT_SVGS['שכר בן/בת זוג'],
-  'תיקוני רכב':CAT_SVGS['תיקונים ואחזקה'],
-  'דמי כיס/ילדים':CAT_SVGS['קצבת ילדים'],
-  'יהדות/חגים':CAT_SVGS['חגים'],
-  'שונות':CAT_SVGS['אחר']
-});
-Object.assign(CAT_ICONS,{
-  'מזון לבית':'🛒','אוכל בחוץ ובילויים':'🍴','פארם':'💊','דלק וחניה':'⛽',
-  'מתנות לאירועים ולשמחות':'🎁','תחב״צ':'🚌','כבישי אגרה':'🛣️','תספורת וקוסמטיקה':'💇',
-  'תחביבים':'🎯','סיגריות':'🚬','חופשה/טיול':'✈️','עזרת/שמרטף':'👶',
-  'תיקוני רכב':'🔧','דמי כיס/ילדים':'🧒','יהדות/חגים':'🕯️','ליווי פיננסי':'💼','שונות':'•'
-});
 Object.assign(CAT_COLOR,{
   'מזון לבית':'amber','אוכל בחוץ ובילויים':'purple','פארם':'teal','דלק וחניה':'blue',
   'מתנות לאירועים ולשמחות':'purple','תחב״צ':'blue','כבישי אגרה':'blue','תספורת וקוסמטיקה':'amber',
   'תחביבים':'purple','סיגריות':'red','חופשה/טיול':'purple','עזרת/שמרטף':'teal',
   'תיקוני רכב':'yellow','דמי כיס/ילדים':'teal','יהדות/חגים':'purple','ביטוח לאומי':'yellow'
 });
-// Icons for the fixed-expense categories (FIXED_CATS) that have no dedicated icon above.
-Object.assign(CAT_SVGS,{
-  'מנויים ושירותים':_sv('<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>'),
-  'החזר הלוואות + חיוב קבוע':_sv('<line x1="3" y1="21" x2="21" y2="21"/><line x1="6" y1="18" x2="6" y2="11"/><line x1="10" y1="18" x2="10" y2="11"/><line x1="14" y1="18" x2="14" y2="11"/><line x1="18" y1="18" x2="18" y2="11"/><polygon points="12 3 21 8 3 8"/>'),
-  'עסקאות בתשלומים':CAT_SVGS['הלוואות'],
-  'דמי כרטיס אשראי':_sv('<rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="6" y1="15" x2="10" y2="15"/>'),
-  'ביטוחי בריאות וחיים':CAT_SVGS['ביטוח'],
-  'ביטוחים':CAT_SVGS['ביטוח'],
-  'הוראת קבע לחסכון':CAT_SVGS['השקעות'],
-  'ועד בית':_sv('<rect x="4" y="3" width="16" height="18" rx="1"/><line x1="9" y1="21" x2="9" y2="14"/><line x1="15" y1="21" x2="15" y2="14"/>'),
-  'מים וביוב':_sv('<path d="M12 2s7 8 7 13a7 7 0 0 1-14 0c0-5 7-13 7-13z"/>'),
-  'חשמל':CAT_SVGS['חשמל ומים'],
-  'תרומות בהוראת קבע':CAT_SVGS['צדקה'],
-  'חינוך, חוגים וקייטנות':CAT_SVGS['חינוך'],
-  'ריבית על המינוס':_sv('<line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>'),
-  'עמלת פעולות בערוץ ישיר':_sv('<path d="M4 2h16v20l-3-2-3 2-3-2-3 2-3-2-1 2z"/><line x1="8" y1="7" x2="16" y2="7"/><line x1="8" y1="11" x2="16" y2="11"/>'),
-  'עמלת SMS':_sv('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>')
-});
-Object.assign(CAT_ICONS,{
-  'מנויים ושירותים':'🔄','החזר הלוואות + חיוב קבוע':'🏦','עסקאות בתשלומים':'💳','דמי כרטיס אשראי':'💳',
-  'ביטוחי בריאות וחיים':'🛡️','ביטוחים':'🛡️','הוראת קבע לחסכון':'📈','ועד בית':'🏢','מים וביוב':'🚰','חשמל':'⚡',
-  'תרומות בהוראת קבע':'🤝','חינוך, חוגים וקייטנות':'📚','ריבית על המינוס':'📉',
-  'עמלת פעולות בערוץ ישיר':'🧾','עמלת SMS':'💬'
-});
-
 // One-time remap of the pre-2026-07 expense categories onto the current list.
 // Idempotent. Fixed-expense rows are exempt: several of their names ('ארנונה',
 // 'שכר דירה', 'גז', 'ביטוח בריאות') are still keys here from the variable-list era.
@@ -3426,8 +3340,7 @@ function _migrateCats(cloudSettings){
   }
   return changed;
 }
-const BUSINESS_ICON_LIKE={'סליקה':'שכר','העברות':'שכר','הפקדות מזומן':'שכר','סחורה':'ביגוד והנעלה','קידום ממומן':'תחביבים','צרכי משרד':'דיור','קמפיינים':'תחביבים','שיווק':'תחביבים','ספקים':'תחב״צ','משכורות עובדים':'שכר','פרילנסרים':'פרילנס','צילום':'תחביבים','עריכה':'תחביבים','ביטוח לאומי עובדים':'ביטוח לאומי','מזומן ללא מעקב':'שונות','ביט ללא מעקב':'שונות','קורסים מקצועיים':'חינוך, חוגים וקייטנות','משכורת לחשבון הבית':'שכר','שכירות':'דיור','רואה חשבון':'ביטוחים','מקדמות ביטוח לאומי':'ביטוח לאומי','מקדמות מס הכנסה':'ארנונה','מע״מ':'ארנונה','עמלות וריביות בנקים':'ריבית על המינוס'};
-function catIconSvg(c){return CAT_SVGS[c]||CAT_SVGS[BUSINESS_ICON_LIKE[c]]||CAT_SVGS['שונות'];}
+function catEmoji(c){return '<span class="cat-emoji" aria-hidden="true">'+catIcon(c)+'</span>';}
 
 const EXPENSE_CATS=['מזון לבית','אוכל בחוץ ובילויים','פארם','דלק וחניה','מתנות לאירועים ולשמחות','ביגוד והנעלה','תחב״צ','כבישי אגרה','תספורת וקוסמטיקה','תחביבים','סיגריות','חופשה/טיול','עזרת/שמרטף','תיקוני רכב','בריאות','בעלי חיים','דמי כיס/ילדים','יהדות/חגים','ביטוח לאומי','ליווי פיננסי','שונות'];
 // Pastel chip colors for the budget category strip — base = unselected tile, sel = active tile.
@@ -3457,7 +3370,7 @@ Object.assign(BUDGET_CHIP_COLOR,{
   'תרומות בהוראת קבע':'pink','חינוך, חוגים וקייטנות':'purple','ביטוחים':'teal','הוראת קבע לחסכון':'green',
   'ריבית על המינוס':'orange','החזר הלוואות + חיוב קבוע':'pink','עסקאות בתשלומים':'blue','מנויים ושירותים':'purple','שכר':'green'
 });
-function catTile(cat){return '<span class="cat-tile" style="--ct:'+BUDGET_CHIP_HEX[BUDGET_CHIP_COLOR[cat]||'gray'].sel+'">'+catIconSvg(cat)+'</span>';}
+function catTile(cat){return '<span class="cat-tile" style="--ct:'+BUDGET_CHIP_HEX[BUDGET_CHIP_COLOR[cat]||'gray'].sel+'">'+catEmoji(cat)+'</span>';}
 function budgetChipColor(cat){
   const table=document.body.classList.contains('dark')?BUDGET_CHIP_HEX_DARK:BUDGET_CHIP_HEX;
   return table[BUDGET_CHIP_COLOR[cat]||'gray'];
@@ -4009,7 +3922,7 @@ function doSearch(q){
   if(!q){list.innerHTML='';return;}
   const items=[];
   transactions.filter(t=>(t.desc||'').toLowerCase().includes(q)||(t.cat||'').toLowerCase().includes(q)).slice(0,6).forEach(t=>{
-    items.push('<div class="sr-item" onclick="closeSearch();showPage(\'transactions\',document.getElementById(\'nav-transactions\'))"><div class="sr-icon">'+catIconSvg(t.cat)+'</div><div class="sr-info"><div class="sr-name">'+esc(t.desc)+'</div><div class="sr-detail">'+heDate(t.date)+' · '+esc(t.cat)+'</div></div><div class="sr-amount" style="color:'+(t.type==='income'?'var(--green)':'var(--red)')+'">'+fmt(t.amount)+'</div></div>');
+    items.push('<div class="sr-item" onclick="closeSearch();showPage(\'transactions\',document.getElementById(\'nav-transactions\'))"><div class="sr-icon">'+catEmoji(t.cat)+'</div><div class="sr-info"><div class="sr-name">'+esc(t.desc)+'</div><div class="sr-detail">'+heDate(t.date)+' · '+esc(t.cat)+'</div></div><div class="sr-amount" style="color:'+(t.type==='income'?'var(--green)':'var(--red)')+'">'+fmt(t.amount)+'</div></div>');
   });
   subscriptions.filter(s=>s.name.toLowerCase().includes(q)).slice(0,3).forEach(s=>{
     items.push('<div class="sr-item" onclick="closeSearch();showPage(\'subscriptions\',document.getElementById(\'nav-subscriptions\'))"><div class="sr-icon">'+esc(s.emoji)+'</div><div class="sr-info"><div class="sr-name">'+esc(s.name)+'</div><div class="sr-detail">'+cycleName(s.cycle)+' · '+esc(s.category)+'</div></div><div class="sr-amount" style="color:var(--purple)">'+fmt(s.amount)+'</div></div>');
@@ -4088,7 +4001,7 @@ function wizExpandCat(cat,el){
   div.className='wiz-sub-list';
   div.innerHTML=subCats.map(sc=>
     '<button type="button" class="wiz-cat-row wiz-sub-row" data-cat="'+esc(sc)+'">'+
-    '<div class="wiz-cat-icon wiz-sub-icon" style="--category-icon-bg:'+budgetChipColor(sc).base+';--category-icon-color:'+budgetChipColor(sc).sel+'">'+catIconSvg(sc)+'</div>'+
+    '<div class="wiz-cat-icon wiz-sub-icon" style="--category-icon-bg:'+budgetChipColor(sc).base+';--category-icon-color:'+budgetChipColor(sc).sel+'">'+catEmoji(sc)+'</div>'+
     '<span class="wiz-cat-name">'+esc(sc)+'</span>'+
     '<span class="wiz-sel-check">✓</span></button>'
   ).join('');
@@ -4112,7 +4025,7 @@ function wizRender(){
   if(wizStep===2){setTimeout(()=>{if([..._openSheets].pop()==='addTxSheet'&&wizStep===2)document.getElementById('txAmount').focus();},120);}
   document.getElementById('txDesc').style.display=wizStep===1?'block':'none';
   if(wizStep===2){
-    document.getElementById('wizCatBadge').innerHTML='<span style="display:inline-flex;width:20px;height:20px;align-items:center;justify-content:center;">'+catIconSvg(txSelectedCat)+'</span>'+esc(txSelectedCat);
+    document.getElementById('wizCatBadge').innerHTML='<span style="display:inline-flex;width:20px;height:20px;align-items:center;justify-content:center;">'+catEmoji(txSelectedCat)+'</span>'+esc(txSelectedCat);
     setFixedType(txFixedType);
 
   } else {
@@ -4312,7 +4225,7 @@ function _txByLabel(t){
   return name?'<span class="tx-tag">נרשם: '+esc(name)+'</span>':'';
 }
 function txHtml(t){
-  const icon = catIconSvg(t.cat);
+  const icon = catEmoji(t.cat);
   return '<div class="tx-item" data-txid="'+esc(t.id)+'" tabindex="0" role="button" onclick="editTx('+_jsId(t.id)+')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();editTx('+_jsId(t.id)+');}">'
     +'<div class="tx-icon '+(t.type==='income'?'income-icon':('expense-icon'+(CAT_COLOR[t.cat]?' cat-'+CAT_COLOR[t.cat]:'')))+'">'+icon+'</div>'
     +'<div class="tx-info">'
@@ -4324,7 +4237,7 @@ function txHtml(t){
   +'</div>';
 }
 function txSwipeHtml(t){
-  const icon = catIconSvg(t.cat);
+  const icon = catEmoji(t.cat);
   const delSvg='<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
   return '<div class="tx-swipe-wrap">'
     +'<div class="tx-delete-reveal" onclick="deleteTx('+_jsId(t.id)+')">'+delSvg+'</div>'
@@ -4567,7 +4480,7 @@ function renderUpcoming(){
   try{dismissed=new Set(JSON.parse(localStorage.getItem(_modeKey('budget_dismissed_rec_'+nowKey))||'[]'));}catch(e){}
   recs.filter(t=>!already.has(t.desc+'|'+t.cat)&&!dismissed.has(t.desc+'|'+t.cat)).forEach(t=>{
     const d=new Date(today);
-    items.push({date:d,logoHtml:catIconSvg(t.cat),name:t.desc,meta:'עסקה חוזרת · '+t.cat,amount:t.amount,type:t.type==='income'?'income':'expense'});
+    items.push({date:d,logoHtml:catEmoji(t.cat),name:t.desc,meta:'עסקה חוזרת · '+t.cat,amount:t.amount,type:t.type==='income'?'income':'expense'});
   });
   items.sort((a,b)=>a.date-b.date);
   const el=document.getElementById('upcomingList');
@@ -5522,6 +5435,11 @@ async function _loadFromCloud(silent){
         }
       }
       if(cloudSettings?.planHistory&&!userSettings.planHistory){userSettings.planHistory=cloudSettings.planHistory;userSettings.planApplied=cloudSettings.planApplied;}
+      if(_shareAvatar(isBiz?data.settings:data.business?.settings,isBiz)){
+        localStorage.setItem(_modeKey('budget_settings'),JSON.stringify(userSettings));
+        scheduleCloudSave();
+        changed=true;
+      }
       _planCloudReady=true;
       if(_syncPlan())changed=true;
       if(!silent||changed){refreshAll();}
@@ -7213,6 +7131,15 @@ function _avatarImgHtml(){
   const a=userSettings.avatar;
   return (typeof a==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/]+={0,2}$/.test(a))?'<img alt="" src="'+a+'" style="width:100%;height:100%;object-fit:cover;display:block">':'';
 }
+function _shareAvatar(other,fromPersonal){
+  if(!other)return false;
+  const mine=userSettings.avatarTs||0,theirs=other.avatarTs||0;
+  if(theirs<mine||(theirs===mine&&(!other.avatar||(userSettings.avatar&&!fromPersonal))))return false;
+  if(theirs===mine&&other.avatar===userSettings.avatar)return false;
+  userSettings.avatar=other.avatar||'';
+  if(theirs)userSettings.avatarTs=theirs;
+  return true;
+}
 async function pickAvatar(input){
   const f=input.files&&input.files[0];
   input.value='';
@@ -7225,6 +7152,7 @@ async function pickAvatar(input){
     c.getContext('2d').drawImage(bmp,(bmp.width-side)/2,sy,side,side,0,0,S,S);
     if(bmp.close)bmp.close();
     userSettings.avatar=c.toDataURL('image/jpeg',0.82);
+    userSettings.avatarTs=Date.now();
     saveSettingsData();
     updateSettingAvatar();
     renderDashGoals();
@@ -7233,6 +7161,7 @@ async function pickAvatar(input){
 }
 function removeAvatar(){
   userSettings.avatar='';
+  userSettings.avatarTs=Date.now();
   saveSettingsData();
   updateSettingAvatar();
   renderDashGoals();
@@ -7671,7 +7600,7 @@ function showWizSuggestion(cat){
   if(!bar)return;
   txSelectedCat=cat;
   wizFilterCats(document.getElementById('txDesc').value,cat);
-  const emoji=CAT_ICONS[cat]||'📌';
+  const emoji=catIcon(cat);
   document.getElementById('wizSuggestEmoji').textContent=emoji;
   document.getElementById('wizSuggestLabel').textContent=cat;
   bar.style.display='block';
@@ -7710,26 +7639,26 @@ async function callAiCategorize(val){
 
 // ── wizDescNlp: auto-suggest category from description ───────────
 const MERCHANTS_EXPENSE={
-'מזון לבית':'שופרסל|shufersal|hiper mor|hyper mor|היפר מור|היפרמרקט|hypermarket|היפר|hiper|hyper|רמי לוי|rami levy|ramilevy|ויקטורי|victory|יוחננוף|yochananof|אושר עד|osher ad|טיב טעם|tiv taam|קרפור|carrefour|יינות ביתן|yeinot bitan|חצי חינם|hazi hinam|מחסני השוק|mahsanei hashuk|machsanei hashuk|am pm|אי אם פי אם|קשת טעמים|סופר יודה|super yoda|פרש מרקט|fresh market|גוד מרקט|good market|מגה בעיר|מגה|mega|זול ובגדול|זול סטוק|zol stock|סטופ מרקט|stop market|שוק העיר|סופר ספיר|סופר דוש|נתיב החסד|יש חסד|אקסטרה|אלונה מרקט|מחסני להב|סופר ברקת|שערי רווחה|פוליצר|נטו חיסכון|מעיין אלפיים|king store|קינג סטור|מרקט|market|מינימרקט|מינימרקט השכונה|מרכול|מכולת|מעדנייה|מעדניית|סופר|סופרמרקט|supermarket|grocery|קצביה|קצבייה|קצביית|קצב|אטליז|ירקן|ירקות|פירות|ביצים|לחם|חלב|מאפיה|מאפייה|מאפיית|bakery|אנגל|angel bakery|ברמן|נספרסו|nespresso|אוכל|מזון|אינדומי|שוק|זול סטופ|zol stop|zolstop|קואופ שופ|coop shop|keshet teamim|super yuda|yesh hesed|ניצת הדובדבן|nizat haduvdevan|makolet|שוק הכרמל|shuk hacarmel|מחנה יהודה|mahane yehuda|לחמנינה|lahmanina|rami levi|רמי לוי שיווק|maayan 2000|מעיין 2000|shuk hair|butcher|greengrocer|organic market',
-'אוכל בחוץ ובילויים':'אייס קפה|nonomimi|nono mimi|נונומימי|נונו מימי|וולט|wolt|תן ביס|ten bis|10bis|סיבוס|cibus|pluxee|uber eats|bolt food|מקדונלדס|mcdonalds|mcdonald|בורגר קינג|burger king|בורגר ראנץ|burger ranch|בורגר|burger|המבורגר|bbb|מוזס|moses|אגאדיר|agadir|גירף|giraffe|ארומה|aroma|קפה קפה|cafe cafe|cafe|coffee|קופיקס|cofix|קופיקס|גרג|greg|לנדוור|landwer|ארקפה|arcaffe|רולדין|roladin|סטארבקס|starbucks|ביגה|בית קפה|קפה|קונדיטוריה|קונדיטוריית|דומינוס|דומינו|dominos|domino|פיצה האט|pizza hut|פיצה|pizza|פיצריה|ספארו|sbarro|kfc|שיפודי התקווה|שיפודי|שיפודיה|שווארמה|פלאפל|חומוס|חומוסיה|שניצליה|סטייק|סטקיה|סושי|sushi|japanika|גפניקה|מסעדה|מסעדת|מסעדות|misada|misadat|restaurant|ביסטרו|bistro|פאב|pub|בירה|קולה|סודה|שתייה|קינוח|גלידה|גלידריה|נקניקיה|נקנקיה|נקניקייה|נקנקייה|הוט דוג|הוטדוג|אנילוס|מנטה ריי|טיפ|משלוח|סינמה סיטי|cinema city|יס פלאנט|yes planet|רב חן|לב סמדר|lev cinema|לב קולנוע|קולנוע|סרט|תיאטרון|הופעה|כרטיסים|לונה פארק|באולינג|בילוי|בילויים|מסיבה|netflix|נטפליקס|spotify|ספוטיפי|ספוטיפיי|disney|דיסני|youtube|יוטיוב|hbo|yes|גולדה|golda|לחמים|lehamim|מקס ברנר|max brenner|ויניליה|vaniglia|אניטה|anita gelato|hummus|falafel|shawarma|הוט סינמה|hot cinema|rav hen|בנדיקט|benedict|ויטרינה|vitrina|כפיצה|cofizz|shipudei hatikva|אייסברג|iceberg|cinema|ice cream|meatbar|מיטבר|dixie|דיקסי|rebar|ריבר|abulafia|אבולעפיה|cafe hillel|קפה הלל|cafe joe|קפה גו|globus max|גלובוס מקס|קולנוע לב|escape room|חדר בריחה|bowling|luna park',
+'מזון לבית':'שופרסל|shufersal|hiper mor|hyper mor|היפר מור|היפרמרקט|hypermarket|היפר|hiper|hyper|רמי לוי|rami levy|ramilevy|ויקטורי|victory|יוחננוף|yochananof|אושר עד|osher ad|טיב טעם|tiv taam|קרפור|carrefour|יינות ביתן|yeinot bitan|חצי חינם|hazi hinam|מחסני השוק|mahsanei hashuk|machsanei hashuk|am pm|אי אם פי אם|קשת טעמים|סופר יודה|super yoda|פרש מרקט|fresh market|גוד מרקט|good market|מגה בעיר|מגה|mega|זול ובגדול|זול סטוק|zol stock|סטופ מרקט|stop market|שוק העיר|סופר ספיר|סופר דוש|נתיב החסד|יש חסד|אקסטרה|אלונה מרקט|מחסני להב|סופר ברקת|שערי רווחה|פוליצר|נטו חיסכון|מעיין אלפיים|king store|קינג סטור|מרקט|market|מינימרקט|מינימרקט השכונה|מרכול|מכולת|מעדנייה|מעדניית|סופר|סופרמרקט|supermarket|grocery|קצביה|קצבייה|קצביית|קצב|אטליז|ירקן|ירקות|פירות|ביצים|לחם|חלב|מאפיה|מאפייה|מאפיית|bakery|אנגל|angel bakery|ברמן|נספרסו|nespresso|אוכל|מזון|אינדומי|שוק|זול סטופ|zol stop|zolstop|קואופ שופ|coop shop|keshet teamim|super yuda|yesh hesed|ניצת הדובדבן|nizat haduvdevan|makolet|שוק הכרמל|shuk hacarmel|מחנה יהודה|mahane yehuda|לחמנינה|lahmanina|rami levi|רמי לוי שיווק|maayan 2000|מעיין 2000|shuk hair|butcher|greengrocer|organic market|יאנגו דלי|ינגו דלי|yango deli|מאפה נאמן|מאפה|בייקרי|בשר|מי עדן|mey eden',
+'אוכל בחוץ ובילויים':'אייס קפה|nonomimi|nono mimi|נונומימי|נונו מימי|וולט|wolt|תן ביס|ten bis|10bis|סיבוס|cibus|pluxee|uber eats|bolt food|מקדונלדס|mcdonalds|mcdonald|בורגר קינג|burger king|בורגר ראנץ|burger ranch|בורגר|burger|המבורגר|bbb|מוזס|moses|אגאדיר|agadir|גירף|giraffe|ארומה|aroma|קפה קפה|cafe cafe|cafe|coffee|קופיקס|cofix|גרג|greg|לנדוור|landwer|ארקפה|arcaffe|רולדין|roladin|סטארבקס|starbucks|ביגה|בית קפה|קפה|קונדיטוריה|קונדיטוריית|דומינוס|דומינו|dominos|domino|פיצה האט|pizza hut|פיצה|pizza|פיצריה|ספארו|sbarro|kfc|שיפודי התקווה|שיפודי|שיפודיה|שווארמה|פלאפל|חומוס|חומוסיה|שניצליה|סטייק|סטקיה|סושי|sushi|japanika|גפניקה|מסעדה|מסעדת|מסעדות|misada|misadat|restaurant|ביסטרו|bistro|פאב|pub|בירה|קולה|סודה|שתייה|קינוח|גלידה|גלידריה|נקניקיה|נקנקיה|נקניקייה|נקנקייה|הוט דוג|הוטדוג|אנילוס|מנטה ריי|טיפ|משלוח|סינמה סיטי|cinema city|יס פלאנט|yes planet|רב חן|לב סמדר|lev cinema|לב קולנוע|קולנוע|סרט|תיאטרון|הופעה|כרטיסים|לונה פארק|באולינג|בילוי|בילויים|מסיבה|גולדה|golda|לחמים|lehamim|מקס ברנר|max brenner|ויניליה|vaniglia|אניטה|anita gelato|hummus|falafel|shawarma|הוט סינמה|hot cinema|rav hen|בנדיקט|benedict|ויטרינה|vitrina|כפיצה|cofizz|shipudei hatikva|אייסברג|iceberg|cinema|ice cream|meatbar|מיטבר|dixie|דיקסי|rebar|ריבר|abulafia|אבולעפיה|cafe hillel|קפה הלל|cafe joe|קפה גו|globus max|גלובוס מקס|קולנוע לב|escape room|חדר בריחה|bowling|luna park|נאפיס|nafis|לב סינמה|סינמה|leaan|eventim|איוונטים|tickchak|טיקצק|zappa|זאפה|קיוסק|kiosk|פיצוציה',
 'פארם':'חיתולים|סופר פארם|סופרפארם|super pharm|superpharm|be pharm|בי פארם|בי דראגסטור|ניו פארם|new pharm|גוד פארם|good pharm|פארם|pharm',
-'דלק וחניה':'פז|paz|פז יילו|paz yellow|yellow|ילו|דלק|delek|סונול|sonol|דור אלון|dor alon|אלונית|alonit|טן|ten|טן דלק|דלק מנטה|תחנת דלק|פנגו|pango|סלופארק|cellopark|אחוזות החוף|איזי פארק|easy park|easypark|סנטרל פארק|centralpark|חניון|חניה|חנייה|parking|ahuzot hahof|gas station|fuel|מנטה|menta|so good|סו גוד|יילו|charging|evcharge|אפקון טעינה|afcon',
-'תחב״צ':'רב קו|rav kav|ravkav|רכבת ישראל|israel railways|רכבת|אגד|egged|דן|מטרופולין|metropoline|קווים|סופרבוס|אפיקים|אוטובוס|moovit|מוביט|הופאון|hopon|gett|גט טקסי|uber|אובר|yango|יאנגו|ינגו|bolt|בולט|מונית|מוניות|taxi',
+'דלק וחניה':'פז|paz|פז יילו|paz yellow|yellow|ילו|דלק|delek|סונול|sonol|דור אלון|dor alon|אלונית|alonit|טן|ten|טן דלק|דלק מנטה|תחנת דלק|פנגו|pango|סלופארק|cellopark|אחוזות החוף|איזי פארק|easy park|easypark|סנטרל פארק|centralpark|חניון|חניה|חנייה|parking|ahuzot hahof|gas station|fuel|מנטה|menta|so good|סו גוד|יילו|charging|evcharge|אפקון טעינה|afcon|henion|henyon|hanion|hanyon|chenyon|haniyon|טסלה|tesla|ev edge|evedge|greenspot|גרינספוט|עמדת טעינה|טעינת רכב',
+'תחב״צ':'רב קו|rav kav|ravkav|רכבת ישראל|israel railways|רכבת|אגד|egged|דן|מטרופולין|metropoline|קווים|סופרבוס|אפיקים|אוטובוס|moovit|מוביט|הופאון|hopon|gett|גט טקסי|uber|אובר|yango|יאנגו|ינגו|bolt|בולט|מונית|מוניות|taxi|lime|bird|אלדן|eldan|hertz|sixt|סיקסט|שלמה סיקסט|shlomo sixt|avis|אוויס|השכרת רכב|car2go|autotel|אוטותל',
 'כבישי אגרה':'כביש 6|כביש שש|kvish 6|highway 6|דרך ארץ|derech eretz|כרמלטון|carmelton|מנהרות הכרמל|חוצה ישראל|cross israel|נתיב מהיר|כביש אגרה',
-'ביגוד והנעלה':'זארה|zara|h&m|קסטרו|castro|פוקס|fox|גולף|golf|רנואר|renuar|טרמינל איקס|טרמינל|terminal x|נייקי|nike|אדידס|adidas|פומה|puma|ריבוק|reebok|מנגו|mango|אמריקן איגל|american eagle|טוונטי פור סבן|twenty four seven|twentyfourseven|הוניגמן|hoodies|הודיס|תמנון|נעלי גלי|סקופ|scoop|גלי|טופ טן|sacara|בגדים|ביגוד|אופנה|נעליים|הנעלה|חולצה|מכנס|מכנסיים|שמלה|חגורה|שילב|shilav|מגה ספורט|foot locker|pull&bear|pull and bear|pull bear|פול אנד בר|ברשקה|bershka|סטרדיווריוס|stradivarius|מסימו דוטי|massimo dutti|יוניקלו|uniqlo|פרימרק|primark|סקצרס|skechers|ניו באלאנס|new balance|ליוויס|levis|לקוסט|lacoste|קרוקס|crocs|המשביר|hamashbir|אלדו|aldo|אינטימיסימי|intimissimi|naot|דלתא|delta galil|under armour|columbia|tommy hilfiger|ralph lauren|lee cooper|factory 54|honigman|golbary|גולברי|comme il faut|yanga|ינגה|adika|אדיקה|converse|vans|timberland|ecco|geox|clarks|victorias secret|ויקטוריה סיקרט|billabong|quiksilver|bonita|בוניטה|story fashion|כפכפים',
-'בריאות':'מכבי|maccabi|כללית|clalit|מאוחדת|meuhedet|לאומית|leumit|קופת חולים|קופח|בית מרקחת|מרקחת|תרופה|תרופות|פארמה|רופא|מרפאה|בית חולים|שיניים|dental|אופטיקה|אופטיקנה|optic|משקפיים|עדשות|פיזיותרפיה|פסיכולוג|מעבדה|רדיולוג|clinic|hospital|medical|erroca|ארוקה|optica halperin|אופטיקה הלפרין|terem|טרם|bikur rofe|ביקור רופא',
+'ביגוד והנעלה':'זארה|zara|h&m|קסטרו|castro|פוקס|fox|גולף|golf|רנואר|renuar|טרמינל איקס|טרמינל|terminal x|נייקי|nike|אדידס|adidas|פומה|puma|ריבוק|reebok|מנגו|mango|אמריקן איגל|american eagle|טוונטי פור סבן|twenty four seven|twentyfourseven|הוניגמן|hoodies|הודיס|תמנון|נעלי גלי|סקופ|scoop|גלי|טופ טן|sacara|בגדים|ביגוד|אופנה|נעליים|הנעלה|חולצה|מכנס|מכנסיים|שמלה|חגורה|שילב|shilav|מגה ספורט|foot locker|pull&bear|pull and bear|pull bear|פול אנד בר|ברשקה|bershka|סטרדיווריוס|stradivarius|מסימו דוטי|massimo dutti|יוניקלו|uniqlo|פרימרק|primark|סקצרס|skechers|ניו באלאנס|new balance|ליוויס|levis|לקוסט|lacoste|קרוקס|crocs|המשביר|hamashbir|אלדו|aldo|אינטימיסימי|intimissimi|naot|דלתא|delta galil|under armour|columbia|tommy hilfiger|ralph lauren|lee cooper|factory 54|honigman|golbary|גולברי|comme il faut|yanga|ינגה|adika|אדיקה|converse|vans|timberland|ecco|geox|clarks|victorias secret|ויקטוריה סיקרט|billabong|quiksilver|bonita|בוניטה|story fashion|כפכפים|delta|אינטימה|intima|h&o|נקסט|next|פנדורה|pandora|מיננה|minene',
+'בריאות':'מכבי|maccabi|כללית|clalit|מאוחדת|meuhedet|לאומית|leumit|קופת חולים|קופח|בית מרקחת|מרקחת|תרופה|תרופות|פארמה|רופא|מרפאה|בית חולים|שיניים|dental|אופטיקה|אופטיקנה|optic|משקפיים|עדשות|פיזיותרפיה|פסיכולוג|מעבדה|רדיולוג|clinic|hospital|medical|erroca|ארוקה|optica halperin|אופטיקה הלפרין|terem|טרם|bikur rofe|ביקור רופא|אסותא|assuta|איכילוב|ichilov',
 'בעלי חיים':'אוכל לכלב|מזון לכלב|אוכל לחתול|מזון לחתול|פט שופ|pet shop|petshop|פטשופ|פט פלוס|פט ווליו|פט מרקט|פטמרקט|אנימל|אנימל שופ|animal shop|זולנד|zooland|ביופארם|וטרינר|חיות|כלב|כלבים|חתול|חתולים|אוכל לכלבים|אוכל לחתולים|מזון לכלבים|מזון לחתולים|מזון כלבים|מזון חתולים|pet market|vet|veterinary|vet clinic|veterinary clinic',
-'תחביבים':'סטימצקי|steimatzky|צומת ספרים|פלייסטיישן|playstation|steam|xbox|nintendo|הולמס פלייס|holmes place|holmes|גו אקטיב|go active|goactive|פיט ספוט|מכון כושר|חדר כושר|כושר|ספורט|פילאטיס|יוגה|בריכה|דקטלון|decathlon|tzomet sfarim|gym|fitness|yoga|pilates|great shape|גרייט שייפ|space fitness|country club|קאנטרי',
-'חופשה/טיול':'אל על|el al|elal|ישראייר|israir|ארקיע|arkia|wizz air|wizzair|ryanair|easyjet|booking|בוקינג|airbnb|agoda|expedia|פתאל|fattal|ישרוטל|isrotel|דן אכדיה|מלון|מלונות|hotel|צימר|נופש|אתר נופש|חופשה|טיול|טיסה|שמורת טבע|רשות הטבע|אגודת הטבע|duty free|ג׳יימס ריצרדסון|james richardson',
+'תחביבים':'סטימצקי|steimatzky|צומת ספרים|פלייסטיישן|playstation|steam|xbox|nintendo|הולמס פלייס|holmes place|holmes|גו אקטיב|go active|goactive|פיט ספוט|מכון כושר|חדר כושר|כושר|ספורט|פילאטיס|יוגה|בריכה|דקטלון|decathlon|tzomet sfarim|gym|fitness|yoga|pilates|great shape|גרייט שייפ|space fitness|country club|קאנטרי|קרוספיט|crossfit|לוטו|lotto|טוטו|toto|מפעל הפיס',
+'חופשה/טיול':'אל על|el al|elal|ישראייר|israir|ארקיע|arkia|wizz air|wizzair|ryanair|easyjet|booking|בוקינג|airbnb|agoda|expedia|פתאל|fattal|ישרוטל|isrotel|דן אכדיה|מלון|מלונות|hotel|צימר|נופש|אתר נופש|חופשה|טיול|טיסה|שמורת טבע|רשות הטבע|אגודת הטבע|duty free|ג׳יימס ריצרדסון|james richardson|delta air|delta airlines|delta air lines',
 'תספורת וקוסמטיקה':'תספורת|מספרה|מספרת|barber|קוסמטיקה|קוסמטיק|קוסמטיקאית|מניקור|פדיקור|סלון יופי|ספא|spa|קרליטה|לק גל|ספורה|sephora|sabon|לאליין|laline|קיקו|kiko|mac cosmetics|lush|kiehls|hair salon|salon|nails|beauty|cosmetics|ציפורניים|bath & body works|bath and body works|barbershop|מספרת גברים',
 'סיגריות':'סיגריות|טבק|עישון|איקוס|iqos|vape|ויפ|tobacco',
-'תיקוני רכב':'מוסך|צמיגים|צמיגי|פנצר|פנצריה|פנצרייה|חלפים|טסט|רישוי|טיפול רכב|טיפול לרכב|איתוראן|ituran|פוינטר|pointer|שטיפת רכב|פחחות|car wash|garage|tires|tyres',
+'תיקוני רכב':'מוסך|צמיגים|צמיגי|פנצר|פנצריה|פנצרייה|חלפים|טסט|רישוי|טיפול רכב|טיפול לרכב|איתוראן|ituran|פוינטר|pointer|שטיפת רכב|פחחות|car wash|garage|tires|tyres|אוטו דיפו|auto depot|קל אוטו|kal auto',
 'מתנות לאירועים ולשמחות':'מתנה|מתנות|חנות מתנות|בלונים|יום הולדת|חתונה|בר מצווה|בת מצווה|ברית|buyme|ביי מי',
 'עזרת/שמרטף':'שמרטף|בייביסיטר|babysitter|מטפלת|עוזרת|מנקה',
 'דמי כיס/ילדים':'דמי כיס|ילדים|צעצועים|toys|טויס|toys r us|טויס אר אס|kfar hashaashuim|כפר השעשועים|red pirate|הפיראט האדום',
 'יהדות/חגים':'בית כנסת|מזוזה|תפילין|אתרוג|לולב|ארבעת המינים|סידור|ציצית|נרות שבת|מעשר|צדקה|תרומה|כשרות|חג|פסח|חנוכה',
 'ביטוח לאומי':'ביטוח לאומי',
-'ביטוחים':'ביטוח|ביטוח בריאות|ביטוח משכנתא|ביטוח נסיעות|ביטוח תכולה|ביטוח חובה|ביטוח מקיף|ביטוח דירה|ביטוח חיים|ביטוח רכב|ביטוח ישיר|מגדל ביטוח|מנורה מבטחים|איילון|שירביט|ליברה|aig',
+'ביטוחים':'ביטוח|ביטוח בריאות|ביטוח משכנתא|ביטוח נסיעות|ביטוח תכולה|ביטוח חובה|ביטוח מקיף|ביטוח דירה|ביטוח חיים|ביטוח רכב|ביטוח ישיר|מגדל ביטוח|מנורה מבטחים|איילון|שירביט|ליברה|aig|הפניקס|הראל|כלל ביטוח|harel insurance|wobi|וובי|libra',
 'חשמל':'חברת חשמל|חשבון חשמל|חשמל|iec',
 'מים וביוב':'תאגיד מים|מים וביוב|מי שבע|מי אביבים|מקורות|הגיחון|מי רעננה|מי כרמל',
 'גז':'סופרגז|supergas|סופר גז|אמישראגז|amisragas|פזגז|pazgas',
@@ -7738,14 +7667,14 @@ const MERCHANTS_EXPENSE={
 'דיור':'שכר דירה|שכירות',
 'משכנתא':'משכנתא',
 'החזר הלוואות + חיוב קבוע':'הלוואה|החזר הלוואה|משכנתה',
-'מנויים ושירותים':'סלקום|cellcom|פרטנר|partner|פלאפון|pelephone|הוט מובייל|hot mobile|גולן טלקום|רמי לוי תקשורת|019 mobile|012 mobile|icloud|apple com bill|google one|youtube premium|chatgpt|openai|anthropic|claude ai',
-'חינוך, חוגים וקייטנות':'קייטנה|חוג',
+'מנויים ושירותים':'סלקום|cellcom|פרטנר|partner|פלאפון|pelephone|הוט מובייל|hot mobile|גולן טלקום|רמי לוי תקשורת|019 mobile|012 mobile|icloud|apple com bill|google one|youtube premium|chatgpt|openai|anthropic|claude ai|netflix|נטפליקס|spotify|ספוטיפי|ספוטיפיי|disney|דיסני|youtube|יוטיוב|hbo|yes|אינטרנט|בזק|bezeq|hot|הוט|google play|microsoft|office 365|adobe|canva|dropbox|apple tv|prime video|amazon prime|תמי 4|תמי4|tami4|tami 4',
+'חינוך, חוגים וקייטנות':'קייטנה|חוג|קורס|לימודים|אוניברסיטה|מכללה|שכר לימוד|בית ספר|צהרון|גן ילדים|שיעור',
 'עמלת פעולות בערוץ ישיר':'עמלת פעולה|עמלת ערוץ ישיר',
 'עמלת SMS':'עמלת sms',
 'ריבית על המינוס':'ריבית חובה|ריבית על חריגה',
 'דמי כרטיס אשראי':'דמי כרטיס|דמי כרטיס אשראי',
 'הזמנות מחו״ל':'aliexpress|ali express|alibaba|temu|shein|ebay|amazon|amzn|asos|iherb|etsy|wish com|taobao|עלי אקספרס',
-'שונות':'משלוח פרחים|סידור פרחים|פרחים|פרחי|תמונה ממוסגרת|מסגור|flowers|florist|מחסני חשמל|mahsanei hashmal|machsanei hashmal|mahsanei chashmal|ksp|איקאה|ikea|הום סנטר|home center|ace|אייס|באג|bug|אמזון|facebook|paybox|פייבוקס|ביט|bit|photo center|אינטרנט|בזק|bezeq|hot|הוט|חשמלאי|אינסטלטור|שיפוץ|ריהוט|מקרר|מזגן|תיקון|קורס|לימודים|אוניברסיטה|מכללה|שכר לימוד|בית ספר|צהרון|גן ילדים|שיעור|ספרים|ספר|הפניקס|הראל|מנורה|הכשרה|כלל ביטוח|עמלת בנק|ריבית|istore|מקס סטוק|max stock|office depot|אופיס דיפו|fox home|פוקס הום|hardware|ivory|איבורי|shekem electric|שקם אלקטריק|naaman|נעמן|kitan|כיתן|lilit|לילית|zara home|golf&co|גולף אנד קו|כלבו|kolbo|electronics|appliances|nespresso|נספרסו'
+'שונות':'משלוח פרחים|סידור פרחים|פרחים|פרחי|תמונה ממוסגרת|מסגור|flowers|florist|מחסני חשמל|mahsanei hashmal|machsanei hashmal|mahsanei chashmal|ksp|איקאה|ikea|הום סנטר|home center|ace|אייס|באג|bug|אמזון|facebook|paybox|פייבוקס|ביט|bit|photo center|חשמלאי|אינסטלטור|שיפוץ|ריהוט|מקרר|מזגן|תיקון|ספרים|ספר|מנורה|הכשרה|עמלת בנק|ריבית|istore|מקס סטוק|max stock|office depot|אופיס דיפו|fox home|פוקס הום|hardware|ivory|איבורי|shekem electric|שקם אלקטריק|naaman|נעמן|kitan|כיתן|lilit|לילית|zara home|golf&co|גולף אנד קו|כלבו|kolbo|electronics|appliances|nespresso|נספרסו|דואר ישראל|israel post|רב בריח|rav bariach|מנעולן|טמבור|tambour|אלקטרה'
 };
 const MERCHANTS_BUSINESS={
 'קידום ממומן':'ממומן|פייסבוק אדס|facebook ads|facebk|facebook|meta ads|meta platforms|גוגל אדס|google ads|adwords|טאבולה|taboola|outbrain|אאוטבריין|tiktok ads|גוגל תקציב',
@@ -8058,7 +7987,7 @@ function renderDashGoals(){
           +'<circle cx="40" cy="40" r="'+R+'" class="dash-ring-track"/>'
           +'<circle cx="40" cy="40" r="'+R+'" class="dash-ring-fill'+(state?' '+state:'')+'" stroke-dasharray="'+C+'" stroke-dashoffset="'+(C*(1-pct))+'"/>'
         +'</svg>'
-        +'<div class="dash-ring-emoji" aria-hidden="true"><div class="dash-ring-emoji-chip cat-tile" style="--ct:'+BUDGET_CHIP_HEX[BUDGET_CHIP_COLOR[cat]||'gray'].sel+'">'+catIconSvg(cat)+'</div></div>'
+        +'<div class="dash-ring-emoji" aria-hidden="true"><div class="dash-ring-emoji-chip cat-tile" style="--ct:'+BUDGET_CHIP_HEX[BUDGET_CHIP_COLOR[cat]||'gray'].sel+'">'+catEmoji(cat)+'</div></div>'
       +'</div>'
       +'<div class="dash-ring-label"><div class="dash-ring-name">'+esc(cat)+'</div></div>'
       +'<div class="dash-ring-meta">'
@@ -8411,7 +8340,7 @@ function renderAnalytics(){
   bd.innerHTML=sorted.length?sorted.map(([cat,amt],i)=>{
     const prev=prevCatT[cat]||0;let trendStr='',trendCls='same';
     if(prev>0){const p=Math.round((amt-prev)/prev*100);if(p>2){trendStr='↑'+p+'%';trendCls='up';}else if(p<-2){trendStr='↓'+Math.abs(p)+'%';trendCls='down';}else{trendStr='≈';trendCls='same';}}
-    return '<div class="breakdown-row"><div class="breakdown-name">'+catIconSvg(cat)+' '+esc(cat)+(cat===_hotCat?' <span class="hot-badge" title="הקטגוריה שגדלה הכי הרבה החודש">🔥</span>':'')+'</div><div class="breakdown-bar-wrap"><div class="breakdown-bar" style="width:'+Math.round(amt/totalE*100)+'%;background:'+COLORS[i%COLORS.length]+'"></div></div><div class="breakdown-amount">'+fmt(amt)+'<br><span style="color:var(--text3)">'+Math.round(amt/totalE*100)+'%</span></div><div class="breakdown-trend '+trendCls+'">'+trendStr+'</div></div>';
+    return '<div class="breakdown-row"><div class="breakdown-name">'+catEmoji(cat)+' '+esc(cat)+(cat===_hotCat?' <span class="hot-badge" title="הקטגוריה שגדלה הכי הרבה החודש">🔥</span>':'')+'</div><div class="breakdown-bar-wrap"><div class="breakdown-bar" style="width:'+Math.round(amt/totalE*100)+'%;background:'+COLORS[i%COLORS.length]+'"></div></div><div class="breakdown-amount">'+fmt(amt)+'<br><span style="color:var(--text3)">'+Math.round(amt/totalE*100)+'%</span></div><div class="breakdown-trend '+trendCls+'">'+trendStr+'</div></div>';
   }).join(''):'<div class="empty"><div class="empty-icon"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg></div><p>אין הוצאות לחודש זה</p><p style="font-size:0.8rem;color:var(--text3);margin:-6px 0 0">הוסף עסקאות כדי לראות את הניתוח</p></div>';
 }
 
@@ -10474,7 +10403,7 @@ function generateInsights(){
   const topCat = Object.entries(catTotals).sort((a,b)=>b[1]-a[1])[0];
   if(topCat && totalExp>0){
     const pct = Math.round(topCat[1]/totalExp*100);
-    const icon = CAT_ICONS[topCat[0]]||'📌';
+    const icon = catIcon(topCat[0]);
     if(pct > 40){
       insights.push({icon, type:'info', text:`<span class="insight-highlight">${esc(topCat[0])}</span> מהווה ${pct}% מסך ההוצאות: ${fmt(topCat[1])}`});
     }
@@ -10691,7 +10620,7 @@ function switchMode(mode){
   payments=_readStored(_modeKey('budget_payments'),[]);
   fixedExpenses=_readStored(_modeKey('budget_fixed'),[]);
   insurances=_readStored(_modeKey('budget_insurances'),[]);
-  const prevBM=userSettings.businessMode;
+  const prevBM=userSettings.businessMode,prevSettings=userSettings;
   userSettings=_readStored(_modeKey('budget_settings'),{"name":"","partnerName":"","currency":"₪","savingsGoal":0,"incomeSources":[]});
   if(!userSettings.incomeSources)userSettings.incomeSources=[];
   _seedIncomeHistory();
@@ -10699,13 +10628,14 @@ function switchMode(mode){
   if(!userSettings.customCats)userSettings.customCats=[];
   if(!userSettings.customFixedCats)userSettings.customFixedCats=[];
   userSettings.businessMode=prevBM;   // feature flag, not "am I in business mode"
+  const avatarShared=_shareAvatar(prevSettings,mode==='business');
   _syncMeta=_loadSyncMeta();
   _rebuildShadow();
   if(_canWriteLocalData())localStorage.setItem(_modeKey('budget_settings'),JSON.stringify(userSettings));
   updateModeSwitcher();
   refreshAll();
   if(_cloudUser)_loadFromCloud(true);
-  if(_syncPending)scheduleCloudSave();
+  if(_syncPending||avatarShared)scheduleCloudSave();
   _renderSyncStatus();
   showToast(mode==='business'?'💼 מצב עסקי פעיל':'🏠 מצב פרטי פעיל');
   };
