@@ -4,6 +4,7 @@ import { lazyScreen } from './lazyRetry.js';
 import { useSession } from './auth/useSession.js';
 import Login from './auth/Login.jsx';
 import NotAdvisor from './auth/NotAdvisor.jsx';
+import ConnectClaude from './auth/ConnectClaude.jsx';
 import LegalGate from './auth/LegalGate.jsx';
 import { useLegalConsent } from './auth/useLegalConsent.js';
 import { useIsAdvisor } from './auth/useIsAdvisor.js';
@@ -35,6 +36,7 @@ const PersonalView = lazyScreen(() => import('./business/PersonalView.jsx'));
 const legacyParams = new URLSearchParams(window.location.search);
 const legacyClient = legacyParams.get('client');
 const legacyTab = legacyParams.get('nav');
+const authorizationId = legacyParams.get('authorization_id');
 
 export default function App() {
   const { session, loading, isRecovery, clearRecovery } = useSession();
@@ -68,6 +70,8 @@ export default function App() {
     return (<><NotAdvisor email={session.user.email} userId={session.user.id} requestStatus={advisorRequestStatus} onSubmitRequest={submitAdvisorRequest} /><Toaster /></>);
   }
 
+
+  if (authorizationId) return <ConnectClaude authorizationId={authorizationId} email={session.user.email} />;
 
   const navigate = setter => async next => {
     if (await requestNavigation()) setter(next);
