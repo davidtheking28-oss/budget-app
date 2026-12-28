@@ -16,3 +16,4 @@ skills-lock.json
 !.env.example
 .claude/skills/cc-design
 .claude/skills/gstack
+docs/שאלות-לאיש-מקצוע.md

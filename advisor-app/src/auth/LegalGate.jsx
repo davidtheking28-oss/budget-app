@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { supabase } from '../supabaseClient.js';
+import { supabase, signOut } from '../supabaseClient.js';
 import Button from '../components/Button.jsx';
 import LegalLinks from '../components/LegalLinks.jsx';
 import { toast } from '../toast.js';
@@ -31,7 +31,7 @@ export default function LegalGate({ onAccepted }) {
           <span>קראתי ואני מסכים/ה לתנאי השימוש ולמדיניות הפרטיות, מתחייב/ת לשמור בסודיות את נתוני הלקוחות, ואני בן/בת 18 ומעלה.</span>
         </label>
         <Button onClick={accept} disabled={!checked || saving}>המשך</Button>
-        <Button variant="ghost" onClick={() => supabase.auth.signOut()}>אני לא מסכים/ה, התנתקות</Button>
+        <Button variant="ghost" onClick={signOut}>אני לא מסכים/ה, התנתקות</Button>
       </div>
     </div>
   );

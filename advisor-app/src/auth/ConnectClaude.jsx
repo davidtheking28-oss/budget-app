@@ -45,7 +45,7 @@ export default function ConnectClaude({ authorizationId, email }) {
             <p className={styles.text}>
               Claude יוכל לקרוא את רשימת הלקוחות, התקציבים, המשימות והפגישות של <b className={styles.email}>{email}</b>. הוא לא יוכל לשנות או למחוק.
             </p>
-            <p className={styles.text}>אשר רק אם התחלת את החיבור בעצמך, ורק אם הלקוחות שלך הסכימו לכך.</p>
+            <p className={styles.text}>אשר רק אם התחלת עכשיו את החיבור בעצמך מתוך Claude, ורק אם הלקוחות שלך הסכימו לכך. אם מישהו שלח לך את הקישור הזה, לחץ ביטול: אישור ייתן לו גישה לנתוני הלקוחות.</p>
             <Button className={styles.cta} onClick={() => decide(true)} disabled={busy}>אשר חיבור</Button>
             <Button variant="ghost" className={styles.cta} onClick={() => decide(false)} disabled={busy}>ביטול</Button>
           </>

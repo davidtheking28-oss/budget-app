@@ -2500,3 +2500,23 @@ test('every built-in category has its own emoji',()=>{
   vm.runInContext(html.match(/const CAT_ICONS=\{[^]*?\n\};/)[0]+html.match(/function catIcon\(.*/)[0]+lists.map(n=>html.match(new RegExp('const '+n+' *=\\[.*?\\];'))[0]).join('')+'globalThis.missing=['+lists.join(',')+"].flat().filter(c=>catIcon(c)==='🏷️')",ctx);
   assert.equal(JSON.stringify(ctx.missing),'[]');
 });
+
+test('a sign-in link cannot swap the account that is already signed in',()=>{
+  const token=sub=>'h.'+Buffer.from(JSON.stringify({sub})).toString('base64url')+'.s';
+  const toasts=[];
+  const accept=user=>functions(['_acceptUrlSession'],{AUTH_STORAGE_KEY:'k',atob,showToast:t=>toasts.push(t),history:{replaceState(){}},location:{pathname:'/',search:''},localStorage:storage(user?{k:JSON.stringify({user:{id:user}})}:{})})._acceptUrlSession;
+  assert.equal(accept('me')(null,{access_token:token('attacker')}),false);
+  assert.equal(toasts.length,1);
+  assert.equal(accept('me')(null,{access_token:token('me')}),true);
+  assert.equal(accept(null)(null,{access_token:token('me')}),true);
+  assert.equal(accept(null)(null,{}),false);
+});
+test('signing out without a connection still removes the session and the synced copy',async()=>{
+  const localStorage=storage({k:'session',budget_local_owner:'me',budget_tx:'[1]'});let reloads=0,dropped=0;
+  const ctx=functions(['_accountKeys','_switchLocalAccount','cloudSignOut'],{localStorage,AUTH_STORAGE_KEY:'k',_flushLocalSave(){},_syncPending:false,_wipeProfileOnSwitch:null,_cloudUser:{id:'me'},_dropPushDevice:async()=>{dropped++;},_sb:{auth:{signOut:async()=>({error:{message:'offline'}})}},location:{reload(){reloads++;}},renderCloudSection(){},showToast(){assert.fail('no success message');}});
+  await ctx.cloudSignOut();
+  assert.equal(localStorage.getItem('k'),null);
+  assert.equal(localStorage.getItem('budget_tx'),null);
+  assert.equal(localStorage.getItem('budget_profile:me'),null);
+  assert.deepEqual([reloads,dropped],[1,1]);
+});

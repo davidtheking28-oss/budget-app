@@ -6,8 +6,21 @@ export function normalizeDescription(desc) {
   return String(desc || '').toLowerCase().replace(/[\d.,!?"'()[\]{}:;₪$%*+#@/\\-]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+function storageKey(store) {
+  let owner;
+  try { owner = JSON.parse(store?.getItem('sb-advisor-auth-token') || 'null')?.user?.id; } catch { /* no session */ }
+  if (!owner) return STORAGE_KEY;
+  const key = STORAGE_KEY + ':' + owner;
+  const old = store.getItem(STORAGE_KEY);
+  if (old) {
+    if (!store.getItem(key)) store.setItem(key, old);
+    store.removeItem(STORAGE_KEY);
+  }
+  return key;
+}
+
 function read(store) {
-  try { return JSON.parse(store?.getItem(STORAGE_KEY) || '{}'); } catch { return {}; }
+  try { return JSON.parse(store?.getItem(storageKey(store)) || '{}'); } catch { return {}; }
 }
 
 export function learnCategory(desc, category, store = globalThis.localStorage) {
@@ -18,7 +31,7 @@ export function learnCategory(desc, category, store = globalThis.localStorage) {
   learned[key] = category;
   const keys = Object.keys(learned);
   if (keys.length > MAX_ENTRIES) keys.slice(0, keys.length - MAX_ENTRIES).forEach(k => delete learned[k]);
-  try { store?.setItem(STORAGE_KEY, JSON.stringify(learned)); } catch { /* storage unavailable */ }
+  try { store?.setItem(storageKey(store), JSON.stringify(learned)); } catch { /* storage unavailable */ }
 }
 
 export function lookupLearnedCategory(desc, store = globalThis.localStorage) {
@@ -39,7 +52,7 @@ export function mergeLearned(entries, store = globalThis.localStorage) {
   for (const { merchant, category } of entries) {
     if (merchant && category && !(merchant in learned)) learned[merchant] = category;
   }
-  try { store?.setItem(STORAGE_KEY, JSON.stringify(learned)); } catch { /* storage unavailable */ }
+  try { store?.setItem(storageKey(store), JSON.stringify(learned)); } catch { /* storage unavailable */ }
 }
 
 export function localLearnedEntries(store = globalThis.localStorage) {

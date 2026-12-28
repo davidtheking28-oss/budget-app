@@ -44,3 +44,16 @@ describe('learnedCategories', () => {
     expect(upserts[0]).toEqual([{ merchant: 'קפה גרג', category: 'תחביבים' }]);
   });
 });
+
+describe('learned categories on a shared computer', () => {
+  it('keeps each advisor separate', () => {
+    const data = {};
+    const store = { getItem: k => data[k] ?? null, setItem: (k, v) => { data[k] = v; }, removeItem: k => { delete data[k]; } };
+    const signIn = id => store.setItem('sb-advisor-auth-token', JSON.stringify({ user: { id } }));
+    store.setItem('advisor_learned_categories', JSON.stringify({ 'קפה גרג': 'תחביבים' }));
+    signIn('a');
+    expect(lookupLearnedCategory('קפה גרג', store)).toBe('תחביבים');
+    signIn('b');
+    expect(lookupLearnedCategory('קפה גרג', store)).toBeNull();
+  });
+});

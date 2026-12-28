@@ -32,6 +32,12 @@ describe('advisor connector tools', () => {
   it('refuses a user who is not a client of this advisor', async () => {
     await expect(callTool(db, 'a', 'client_budget', { client_id: 'other' })).rejects.toThrow('לקוח לא נמצא');
   });
+  it('returns client-written names as short single-line text', () => {
+    const name = 'א\n\nב'.padEnd(500, 'ג');
+    const report = budgetReport({ budgets: { [name]: 1 }, transactions: [] }, '2026-03');
+    expect(report.categories[0].category).toHaveLength(60);
+    expect(report.categories[0].category).not.toContain('\n');
+  });
   it('lists who is over budget', async () => {
     const out = await callTool(db, 'a', 'over_budget', { month: '2026-03' });
     expect(out.clients.map(c => c.client)).toEqual(['לקוח']);

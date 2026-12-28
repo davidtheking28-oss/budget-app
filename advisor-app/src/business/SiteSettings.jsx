@@ -5,6 +5,7 @@ import { toast } from '../toast.js';
 import Skeleton from '../components/Skeleton.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import MfaSettings from './MfaSettings.jsx';
+import ConnectedApps from './ConnectedApps.jsx';
 import { signupMessage } from './clientApp.js';
 import styles from './Business.module.css';
 
@@ -111,6 +112,7 @@ export default function SiteSettings({ advisorId }) {
         </div>
       </section>
       <MfaSettings />
+      <ConnectedApps />
     </div>
   );
 }

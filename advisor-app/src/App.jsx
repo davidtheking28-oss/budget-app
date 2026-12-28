@@ -6,6 +6,8 @@ import Login from './auth/Login.jsx';
 import NotAdvisor from './auth/NotAdvisor.jsx';
 import ConnectClaude from './auth/ConnectClaude.jsx';
 import LegalGate from './auth/LegalGate.jsx';
+import MfaChallenge from './auth/MfaChallenge.jsx';
+import { useMfaGate } from './auth/useMfaGate.js';
 import { useLegalConsent } from './auth/useLegalConsent.js';
 import { useIsAdvisor } from './auth/useIsAdvisor.js';
 import { useAdvisorRequest } from './auth/useAdvisorRequest.js';
@@ -49,6 +51,7 @@ export default function App() {
   useEffect(() => { clearToasts(); }, [viewClientId, homeView]);
   const [legalAccepted, markLegalAccepted] = useLegalConsent(session?.user?.id);
   const isAdvisor = useIsAdvisor(session?.user?.id);
+  const mfa = useMfaGate(session?.user?.id);
   const { status: advisorRequestStatus, submit: submitAdvisorRequest } = useAdvisorRequest(!isAdvisor ? session?.user?.id : null);
   const { theme, toggle: toggleTheme } = useTheme();
   const pendingRequests = usePendingRequestsCount(isAdvisor ? session?.user?.id : null);
@@ -70,6 +73,8 @@ export default function App() {
     return (<><NotAdvisor email={session.user.email} userId={session.user.id} requestStatus={advisorRequestStatus} onSubmitRequest={submitAdvisorRequest} /><Toaster /></>);
   }
 
+  if (mfa.loading) return <div style={{ maxWidth: 360, margin: '20vh auto' }}><Skeleton height="64px" radius="14px" /></div>;
+  if (mfa.factorId) return (<><MfaChallenge factorId={mfa.factorId} onVerified={mfa.refresh} /><Toaster /></>);
 
   if (authorizationId) return <ConnectClaude authorizationId={authorizationId} email={session.user.email} />;
 

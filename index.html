@@ -5692,10 +5692,37 @@ async function savePushPrefs(){
 }
 
 let _wipeProfileOnSwitch=null;
+const AUTH_STORAGE_KEY='sb-fnklrqxwyeibfptaxewf-auth-token';
+async function _dropPushDevice(){
+  try{
+    const reg=await navigator.serviceWorker?.getRegistration();
+    const sub=await reg?.pushManager?.getSubscription();
+    if(!sub)return;
+    await Promise.allSettled([_sb.from('push_subscriptions').delete().eq('endpoint',sub.endpoint).eq('user_id',_cloudUser.id),sub.unsubscribe()]);
+  }catch(e){}
+}
+function _acceptUrlSession(url,params){
+  if(!params.access_token)return !!(params.error||params.error_description||params.error_code);
+  try{
+    const current=JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY)||'null')?.user?.id;
+    if(!current||JSON.parse(atob(params.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).sub===current)return true;
+  }catch(e){}
+  history.replaceState(null,'',location.pathname+location.search);
+  showToast('הקישור שייך לחשבון אחר. כדי להשתמש בו, התנתק קודם');
+  return false;
+}
 async function cloudSignOut(){
   _flushLocalSave();
   _wipeProfileOnSwitch=_syncPending||_hasUnsyncedBudget()?null:(_cloudUser?.id||null);
-  await _sb?.auth.signOut();
+  if(_cloudUser)await _dropPushDevice();
+  const {error}=await _sb.auth.signOut().catch(error=>({error}));
+  if(error){
+    localStorage.removeItem(AUTH_STORAGE_KEY);
+    _switchLocalAccount('guest');
+    if(_wipeProfileOnSwitch)localStorage.removeItem('budget_profile:'+_wipeProfileOnSwitch);
+    location.reload();
+    return;
+  }
   _cloudUser=null;
   renderCloudSection();
   showToast('✓ התנתקת מגיבוי הענן');
@@ -6080,7 +6107,7 @@ function _applyApprovalLock(){
       _applyApprovalLock();
       showToast('הבקשה בוטלה');
     };
-    el.querySelector('#approvalOut').onclick=async()=>{try{await _sb.auth.signOut();}catch(e){}};
+    el.querySelector('#approvalOut').onclick=cloudSignOut;
   }
   if(!_approvalTimer)_approvalTimer=setInterval(()=>{_loadAdvisorLink();},20000);
 }
@@ -6290,7 +6317,7 @@ async function _runClientAgreementCheck(manual){
   q('agCanvas').addEventListener('pointerup',refresh);
   q('agClear').onclick=()=>{pad.clear();refresh();};
   q('agLater').onclick=()=>gate.remove();
-  q('agOut').onclick=async()=>{gate.remove();try{await _sb.auth.signOut();}catch(e){}};
+  q('agOut').onclick=()=>{gate.remove();cloudSignOut();};
   q('agSign').onclick=async()=>{
     const btn=q('agSign');
     if(btn.disabled)return;
@@ -6392,7 +6419,7 @@ async function _ensureLegalConsent(){
   document.body.appendChild(gate);
   const chk=gate.querySelector('#legalGateCheck'),ok=gate.querySelector('#legalGateOk');
   chk.onchange=()=>{ok.disabled=!chk.checked;};
-  gate.querySelector('#legalGateOut').onclick=async()=>{gate.remove();try{await _sb.auth.signOut();}catch(e){}};
+  gate.querySelector('#legalGateOut').onclick=()=>{gate.remove();cloudSignOut();};
   ok.onclick=async()=>{
     ok.disabled=true;
     const {error:e}=await _sb.rpc('accept_legal_documents',{p_terms_version:LEGAL_VERSION,p_privacy_version:LEGAL_VERSION,p_age_18:true,p_method:'gate_checkbox'});
@@ -6888,7 +6915,7 @@ document.addEventListener('DOMContentLoaded',function(){
       if(inv&&_INVITE_RE.test(inv))localStorage.setItem('budget_pending_invite',inv);
     }
   }catch(e){}
-  _sb=window.supabase?.createClient?.(SUPA_URL,SUPA_ANON,{auth:{persistSession:true,autoRefreshToken:true}})||null;
+  _sb=window.supabase?.createClient?.(SUPA_URL,SUPA_ANON,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:_acceptUrlSession}})||null;
   _errSetSender&&_errSetSender(_errSend);
   if(_sb){
     _sb.auth.onAuthStateChange((event,session)=>{

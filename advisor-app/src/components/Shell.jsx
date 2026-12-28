@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { supabase } from '../supabaseClient.js';
+import { supabase, signOut } from '../supabaseClient.js';
 import { toast } from '../toast.js';
 import { useAdvisorProfile } from '../auth/useAdvisorProfile.js';
 import { DEFAULT_BRAND } from '../brandColor.js';
@@ -141,7 +141,7 @@ function AccountMenu({ email, advisorId, up, block }) {
             {profile?.brand_color && <button type="button" className={styles.accountLogoutBtn} onClick={() => pickBrandColor(null)}>איפוס</button>}
           </div>
           <div className={styles.accountDivider} />
-          <button type="button" className={styles.accountLogoutBtn} onClick={() => supabase.auth.signOut()}>
+          <button type="button" className={styles.accountLogoutBtn} onClick={signOut}>
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
               <path d="M16 17l5-5-5-5" />

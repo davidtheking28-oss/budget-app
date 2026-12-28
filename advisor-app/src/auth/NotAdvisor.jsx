@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { supabase } from '../supabaseClient.js';
+import { signOut } from '../supabaseClient.js';
 import Button from '../components/Button.jsx';
 import { toast } from '../toast.js';
 import styles from './NotAdvisor.module.css';
@@ -75,7 +75,7 @@ export default function NotAdvisor({ email, userId, requestStatus, onSubmitReque
           </>
         )}
 
-        <Button variant="ghost" className={styles.cta} onClick={() => supabase.auth.signOut()}>התנתק</Button>
+        <Button variant="ghost" className={styles.cta} onClick={signOut}>התנתק</Button>
       </div>
     </div>
   );

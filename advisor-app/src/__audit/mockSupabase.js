@@ -138,6 +138,8 @@ function builder(table) {
 
 export const SUPA_URL = 'https://mock.supabase.co';
 
+export const signOut = async () => {};
+
 export const supabase = {
   from: table => builder(table),
   rpc: async (fn, params) => {
@@ -236,11 +238,15 @@ export const supabase = {
     getSession: async () => ({ data: { session } }),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
     signOut: async () => ({ error: null }),
+    oauth: {
+      listGrants: async () => ({ data: [{ client: { id: 'mock-client', name: 'Claude' }, scopes: [], granted_at: '2026-12-28T10:00:00Z' }], error: null }),
+      revokeGrant: async () => ({ data: {}, error: null })
+    },
     mfa: {
       getAuthenticatorAssuranceLevel: async () => params.get('mfa') === 'gate'
-        ? { data: { currentLevel: 'aal1', nextLevel: 'aal1' }, error: null }
+        ? { data: { currentLevel: 'aal1', nextLevel: 'aal2' }, error: null }
         : { data: { currentLevel: 'aal2', nextLevel: 'aal2' }, error: null },
-      listFactors: async () => ({ data: { totp: [], all: [] }, error: null }),
+      listFactors: async () => ({ data: { totp: params.get('mfa') === 'gate' ? [{ id: 'mock-factor' }] : [], all: [] }, error: null }),
       enroll: async () => ({ data: { id: 'mock-factor', totp: { qr_code: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>', secret: 'MOCKSECRET' } }, error: null }),
       challengeAndVerify: async () => ({ data: {}, error: null }),
       unenroll: async () => ({ data: {}, error: null })

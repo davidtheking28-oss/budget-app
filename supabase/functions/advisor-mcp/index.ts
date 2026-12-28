@@ -17,12 +17,13 @@ async function authorize(req: Request) {
     global: { headers: { Authorization: `Bearer ${token}` } },
     auth: { persistSession: false, autoRefreshToken: false },
   })
-  const { data } = await db.auth.getUser(token)
-  if (!data?.user) return null
+  const info = await fetch(`${BASE}/auth/v1/oauth/userinfo`, { headers: { apikey: Deno.env.get('SUPABASE_ANON_KEY')!, Authorization: `Bearer ${token}` } })
+  const userId = info.ok ? (await info.json()).sub : (await db.auth.getUser(token)).data?.user?.id
+  if (!userId) return null
   const claims = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
   if (!claims.client_id) return null
-  const { data: advisor } = await db.from('advisors').select('user_id').eq('user_id', data.user.id).maybeSingle()
-  return advisor ? { db, advisorId: data.user.id } : null
+  const { data: advisor } = await db.from('advisors').select('user_id').eq('user_id', userId).maybeSingle()
+  return advisor ? { db, advisorId: userId } : null
 }
 
 Deno.serve(async (req) => {
