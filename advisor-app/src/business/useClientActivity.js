@@ -26,8 +26,14 @@ export function useClientActivity(advisorId) {
       if (!stamps.length) return;
       try { localStorage.setItem(key, stamps[stamps.length - 1]); } catch { /* storage unavailable */ }
       for (const item of activityAnnouncements(documents.data || [], tasks.data || [], names)) {
-        toast(item.title + ' · ' + item.body, 'success');
-        try { if (typeof Notification !== 'undefined' && Notification.permission === 'granted') new Notification(item.title, { body: item.body }); } catch { /* notifications unsupported */ }
+        let notified = false;
+        try {
+          if (!document.hasFocus() && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+            new Notification(item.title, { body: item.body });
+            notified = true;
+          }
+        } catch { /* notifications unsupported */ }
+        if (!notified) toast(item.title + ' · ' + item.body, 'success');
       }
     } finally {
       busy.current = false;
@@ -36,7 +42,7 @@ export function useClientActivity(advisorId) {
 
   useEffect(() => {
     load();
-    const timer = setInterval(() => { if (!document.hidden) load(); }, 30000);
+    const timer = setInterval(load, 30000);
     window.addEventListener('focus', load);
     return () => { clearInterval(timer); window.removeEventListener('focus', load); };
   }, [load]);
