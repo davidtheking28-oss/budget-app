@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.108.2'
+import { isConnectorToken } from '../_shared/connector.js'
 
 const CORS = {
   'Access-Control-Allow-Origin': 'https://davidtheking28-oss.github.io',
@@ -22,7 +23,7 @@ Deno.serve(async (req) => {
 
   try {
     const authHeader = req.headers.get('Authorization')
-    if (!authHeader) return json({ error: 'unauthorized' }, 401)
+    if (!authHeader || isConnectorToken(req)) return json({ error: 'unauthorized' }, 401)
 
     const asUser = createClient(
       Deno.env.get('SUPABASE_URL')!,

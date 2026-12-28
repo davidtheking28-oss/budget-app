@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.108.2'
+import { isConnectorToken } from '../_shared/connector.js'
 
 const CORS = {
   'Access-Control-Allow-Origin':  'https://davidtheking28-oss.github.io',
@@ -24,7 +25,7 @@ async function checkRateLimit(req: Request): Promise<boolean> {
     const authHeader = req.headers.get('Authorization')
     // Fail closed: a bare anon-key caller resolves to no user, and the anon key is
     // public. Letting those through meant uncounted, unlimited Groq calls.
-    if (!authHeader) return false
+    if (!authHeader || isConnectorToken(req)) return false
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL')!,
       Deno.env.get('SUPABASE_ANON_KEY')!,

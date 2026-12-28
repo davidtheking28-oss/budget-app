@@ -1,6 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.108.2'
 import nodemailer from 'npm:nodemailer@6.9.16'
 import { buildMailMessage } from './agreementHtml.js'
+import { isConnectorToken } from '../_shared/connector.js'
 
 const CORS = {
   'Access-Control-Allow-Origin': 'https://davidtheking28-oss.github.io',
@@ -21,7 +22,7 @@ Deno.serve(async (req) => {
     const from = `"שקל שקל" <${mailUser}>`
 
     const authHeader = req.headers.get('Authorization')
-    if (!authHeader) return json({ error: 'unauthorized' }, 401)
+    if (!authHeader || isConnectorToken(req)) return json({ error: 'unauthorized' }, 401)
     const userClient = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
       global: { headers: { Authorization: authHeader } },
     })

@@ -1,6 +1,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import * as webpush from 'jsr:@negrel/webpush@0.5.0'
 import { clientDocumentsNotice, clientRequestNotice, meetingConfirmedNotice, meetingEveNotice } from './notices.ts'
+import { isConnectorToken } from '../_shared/connector.js'
 
 const CORS = {
   'Access-Control-Allow-Origin': 'https://davidtheking28-oss.github.io',
@@ -62,6 +63,7 @@ function paceProjection(spent: number, limit: number, day: number, daysInMonth: 
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
+  if (isConnectorToken(req)) return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401, headers: CORS })
 
   const url = new URL(req.url)
   const vapidKeys = await getVapid()
