@@ -3242,22 +3242,23 @@
 const CAT_ICONS={
   'מזון לבית':'🛒','אוכל בחוץ ובילויים':'🍽️','פארם':'💊','דלק וחניה':'⛽','מתנות לאירועים ולשמחות':'🎁',
   'ביגוד והנעלה':'👕','תחב״צ':'🚌','כבישי אגרה':'🛣️','תספורת וקוסמטיקה':'💇','תחביבים':'🎨','סיגריות':'🚬',
-  'חופשה/טיול':'✈️','עזרת/שמרטף':'👶','תיקוני רכב':'🔧','בריאות':'🩺','בעלי חיים':'🐶','דמי כיס/ילדים':'🧒',
-  'יהדות/חגים':'🕎','ביטוח לאומי':'🏛️','ליווי פיננסי':'🧭','שונות':'🗂️','אחר':'🗂️',
+  'חופשה/טיול':'✈️','עזרת/שמרטף':'👶','תיקוני רכב':'🔧','בריאות':'🩺','בעלי חיים':'🐾','דמי כיס/ילדים':'🪙',
+  'יהדות/חגים':'🕎','ביטוח לאומי':'🏛️','ליווי פיננסי':'🤝','שונות':'🗂️','אחר':'🗂️',
   'דיור':'🏠','משכנתא':'🔑','ועד בית':'🏢','גז':'🔥','ארנונה':'🏙️','מים וביוב':'💧','חשמל':'⚡',
-  'תרומות בהוראת קבע':'💝','חינוך, חוגים וקייטנות':'🎓','ביטוחים':'🛡️','הוראת קבע לחסכון':'🐷',
-  'ריבית על המינוס':'📉','עמלת פעולות בערוץ ישיר':'🧾','עמלת SMS':'💬','דמי כרטיס אשראי':'💳',
+  'תרומות בהוראת קבע':'💝','חינוך, חוגים וקייטנות':'🎓','ביטוחים':'🛡️','הוראת קבע לחסכון':'📈','חיסכון ליעד':'🎯',
+  'ריבית על המינוס':'💸','עמלת פעולות בערוץ ישיר':'🧾','עמלת SMS':'💬','דמי כרטיס אשראי':'💳',
   'החזר הלוואות + חיוב קבוע':'🏦','עסקאות בתשלומים':'📆','מנויים ושירותים':'📺','הזמנות מחו״ל':'🌍',
   'שכר':'💼','שכר בן/בת זוג':'👫','פרילנס':'💻','קצבת ילדים':'🧒','קצבאות':'🏛️','הכנסה מנכס':'🏘️',
   'מזונות':'👪','מתנות':'🎁','השקעות':'📈',
-  'סחורה':'📦','קידום ממומן':'📣','צרכי משרד':'🖨️','קמפיינים':'🎯','שיווק':'🌟','ספקים':'🚚',
+  'סחורה':'📦','קידום ממומן':'📣','צרכי משרד':'🖨️','קמפיינים':'🎯','שיווק':'🚀','ספקים':'🚚',
   'משכורות עובדים':'👥','פרילנסרים':'💻','צילום':'📷','עריכה':'🎬','ביטוח לאומי עובדים':'🏛️',
   'מזומן ללא מעקב':'💵','ביט ללא מעקב':'📱','קורסים מקצועיים':'🎓','רכב ונסיעות':'🚗','אירוח ופגישות':'☕','ייעוץ משפטי':'⚖️','שונות עסק':'🗂️',
-  'משכורת לחשבון הבית':'🏠','שכירות':'🔑','עמלות וריביות בנקים':'📉','הוצאות שנתיות (חלק חודשי)':'📅',
+  'משכורת לחשבון הבית':'🏠','שכירות':'🔑','עמלות וריביות בנקים':'💸','הוצאות שנתיות (חלק חודשי)':'📅',
   'רואה חשבון':'🧮','מקדמות ביטוח לאומי':'🏛️','מקדמות מס הכנסה':'📑','מע״מ':'🧾',
   'סליקה':'💳','העברות':'🔁','ביט':'📱','הפקדות מזומן':'💵'
 };
-function catIcon(c){return CAT_ICONS[String(c||'').replace(/ - חשבון בית$/,'')]||'🏷️';}
+const FUND_ICONS={standing:'📈',trading:'📊',hishtalmut:'🎓',gemel:'🔐',other:'💰'};
+function catIcon(c){return CAT_ICONS[String(c||'').replace(/ - חשבון בית$/,'')]||(_isSavingCat(c)?FUND_ICONS[fixedExpenses.find(r=>r.id===c)?.kind]||'💰':'🏷️');}
 const CAT_COLOR={'אוכל':'amber','ביגוד והנעלה':'amber','בעלי חיים':'amber','תחבורה ונסיעות':'blue','תקשורת':'blue','שכר דירה':'yellow','חשמל ומים':'yellow','גז':'yellow','ארנונה':'yellow','ביטוח':'yellow','ביטוח לאומי':'yellow','ביטוח בריאות':'yellow','ביטוח רכב':'yellow','ביטוח דירה':'yellow','ביטוח חיים':'yellow','תיקונים ואחזקה':'yellow','בילויים':'purple','חופשות וטיולים':'purple','חגים':'purple','מתנות ואירועים':'purple','בריאות':'teal','ספורט':'teal','חינוך':'teal','צדקה':'teal','הלוואות':'red'};
 Object.assign(CAT_COLOR,{
   'מזון לבית':'amber','אוכל בחוץ ובילויים':'purple','פארם':'teal','דלק וחניה':'blue',
@@ -3391,7 +3392,7 @@ Object.assign(BUDGET_CHIP_COLOR,{
   'תרומות בהוראת קבע':'pink','חינוך, חוגים וקייטנות':'purple','ביטוחים':'teal','הוראת קבע לחסכון':'green',
   'ריבית על המינוס':'orange','החזר הלוואות + חיוב קבוע':'pink','עסקאות בתשלומים':'blue','מנויים ושירותים':'purple','שכר':'green'
 });
-function catTile(cat){return '<span class="cat-tile" style="--ct:'+BUDGET_CHIP_HEX[BUDGET_CHIP_COLOR[cat]||'gray'].sel+'">'+catEmoji(cat)+'</span>';}
+function catTile(cat){return '<span class="cat-tile" style="--ct:'+BUDGET_CHIP_HEX[BUDGET_CHIP_COLOR[cat]||(cat==='חיסכון ליעד'||_isSavingCat(cat)?BUDGET_CHIP_COLOR['הוראת קבע לחסכון']:'gray')].sel+'">'+catEmoji(cat)+'</span>';}
 function budgetChipColor(cat){
   const table=document.body.classList.contains('dark')?BUDGET_CHIP_HEX_DARK:BUDGET_CHIP_HEX;
   return table[BUDGET_CHIP_COLOR[cat]||'gray'];
@@ -4804,7 +4805,7 @@ function renderTxCategorized(byCat){
       const cat=row.id,posts=_fundPostsTx(cat,vk),plan=posts?_fxFor(cat,vk):0;
       const amount=planView?plan:posts?actualOf(cat,'saving'):_fxFor(cat,vk)+manualSv(cat);
       const key='sv:'+cat;
-      const rowHtml=_expRowHtml({key,cat,label:cat,iconCat:'הוראת קבע לחסכון',badge:posts?'':'מהמשכורת',amount,editable:!locked,
+      const rowHtml=_expRowHtml({key,cat,label:cat,iconCat:_isSavingCat(cat)?cat:'הוראת קבע לחסכון',badge:posts?'':'מהמשכורת',amount,editable:!locked,
         onEdit:'editFund(\''+attrArg(cat)+'\')',
         onDelete:'deleteFund(\''+attrArg(cat)+'\')',
         body:_expTxListHtml(cat,byCat)+(locked?'':'<button type="button" class="exp-add-row" onclick="event.stopPropagation();editFund(\''+attrArg(cat)+'\')">+ עדכן חיסכון או השקעה</button>')});
@@ -4817,7 +4818,7 @@ function renderTxCategorized(byCat){
       if(!amount&&!entries.length&&(done||past))return;
       const body=(entries.map(t=>'<div class="exp-struct-row"><span>'+heDate(t.date)+'</span><bdi dir="ltr" class="exp-amt">'+(t.amount<0?'-':'')+fmt(t.amount)+'</bdi></div>').join('')||'<div class="budget-tx-empty">אין הפקדות החודש</div>')
         +(past||done?'':'<button type="button" class="exp-add-row" onclick="event.stopPropagation();addToGoal('+_jsId(g.id)+')">+ הפקדה</button>');
-      savingEntries.push({amount,html:_expRowHtml({key:'goal:'+g.id,cat:g.name,label:g.name,iconCat:'הוראת קבע לחסכון',badge:'למטרה',amount,editable:!locked,onEdit:'editGoal('+_jsId(g.id)+')',onDelete:'deleteGoal('+_jsId(g.id)+')',body})});
+      savingEntries.push({amount,html:_expRowHtml({key:'goal:'+g.id,cat:g.name,label:g.name,iconCat:'חיסכון ליעד',badge:'למטרה',amount,editable:!locked,onEdit:'editGoal('+_jsId(g.id)+')',onDelete:'deleteGoal('+_jsId(g.id)+')',body})});
     });
     if(!planView){
       const known=new Set([...svRows.map(r=>r.id),'חיסכון ליעד']),orphans={};
@@ -9461,7 +9462,6 @@ function _fillGoalFund(cur){
   _funds().forEach(r=>sel.add(new Option(r.id,r.id)));
   sel.value=cur&&_funds().some(r=>r.id===cur)?cur:'';
 }
-const FUND_ICONS={standing:'🏦',trading:'📈',hishtalmut:'🎓',gemel:'🛡️',other:'💰'};
 function _goalMonthsLeft(g,key=_curMonthKey()){
   if(!(g.months>0))return 0;
   return g.since?Math.max(0,g.months-_monthsElapsed(g.since,key)):g.months;
