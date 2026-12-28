@@ -1,9 +1,10 @@
 import { useContext, useEffect, useState } from 'react';
 import { supabase } from '../supabaseClient.js';
 import { BudgetModeContext, useClientBudget } from '../budget/useClientBudget.js';
-import { bankProgress, monthActual } from '../budget/bankBalance.js';
+import BankBalance from '../budget/BankBalance.jsx';
+import { monthActual } from '../budget/bankBalance.js';
 import { netWorthFigures } from '../budget/netWorth.js';
-import { MONTH_NAMES, mk } from '../budget/monthUtils.js';
+import { MONTH_NAMES } from '../budget/monthUtils.js';
 import { meetingPosition, meetingsOf, nextMeeting, readJourney, syncJourneyMeetings, meetingStatusLabel } from './journeyMath.js';
 import { fmt } from '../format.js';
 import { screenCache } from '../screenCache.js';
@@ -65,9 +66,6 @@ export default function ClientOverview({ advisorId, clientUserId, linkId, year, 
   const expenses = actual.fixed + actual.variable - actual.savings;
   const left = actual.income - actual.fixed - actual.variable;
   const { netWorth, totalAssets, totalLiabilities } = netWorthFigures(data);
-  const progress = bankProgress(data, mode, now);
-  const selected = progress?.points.find(point => point.key === mk(year, month));
-  const point = selected || progress?.points[progress.points.length - 1];
   const toneOf = value => Math.round(value) < 0 ? styles.negative : Math.round(value) > 0 ? styles.positive : '';
 
   const position = followUp?.journey && meetingPosition(followUp.journey);
@@ -81,10 +79,10 @@ export default function ClientOverview({ advisorId, clientUserId, linkId, year, 
         <Card label={`הכנסות ב${MONTH_NAMES[month]}`} value={fmt(actual.income)} onOpen={() => onOpen('budget')} />
         <Card label={`הוצאות ב${MONTH_NAMES[month]}`} value={fmt(expenses)} note={Math.round(actual.savings) > 0 ? `ועוד ${fmt(actual.savings)} לחיסכון` : ''} onOpen={() => onOpen('budget')} />
         <Card label={`נשאר ב${MONTH_NAMES[month]}`} value={fmt(left)} tone={toneOf(left)} onOpen={() => onOpen('budget')} />
-        <Card label={point ? `יתרה בעו"ש ב־1 ב${MONTH_NAMES[point.month]}` : 'יתרה בעו"ש'} value={point ? fmt(point.balance) : 'טרם הוזנה'} tone={point && point.balance < 0 ? styles.negative : ''} note={point ? '' : 'להזנה בלשונית תקציב'} onOpen={() => onOpen('budget')} />
         <Card label="שווי נקי" value={fmt(netWorth)} tone={toneOf(netWorth)} note={`נכסים ${fmt(totalAssets)} · התחייבויות ${fmt(totalLiabilities)}`} onOpen={() => onOpen('assets')} />
         {followUp && !followUp.error && <Card label="פגישה" value={position.number ? `פגישה ${position.number} מתוך ${position.total}` : 'הפגישות הושלמו'} note={upcoming ? [upcoming.date ? formatDay(upcoming.date) : 'טרם נקבע מועד', upcoming.date && time ? `בשעה ${time}` : '', upcoming.status ? meetingStatusLabel(upcoming.status) : ''].filter(Boolean).join(' · ') : ''} />}
       </div>
+      <BankBalance clientUserId={clientUserId} advisorId={advisorId} />
       {!followUp && <Skeleton height="160px" radius="18px" />}
       {followUp?.error && <ErrorState onRetry={retry} />}
       {followUp && !followUp.error && (

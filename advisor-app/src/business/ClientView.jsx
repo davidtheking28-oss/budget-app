@@ -10,7 +10,6 @@ import Budget from '../budget/Budget.jsx';
 import CombinedSummary from '../budget/CombinedSummary.jsx';
 import Credit from '../budget/Credit.jsx';
 import ObligationTiles from '../budget/ObligationTiles.jsx';
-import BankBalance from '../budget/BankBalance.jsx';
 import Crm from '../crm/Crm.jsx';
 import ClientDocuments from './ClientDocuments.jsx';
 import ClientAgreement from './ClientAgreement.jsx';
@@ -245,7 +244,6 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
           {view === 'mapping' && suspense(<EconomicMapping key={`${clientIdOrNull}:${mode}`} clientUserId={clientIdOrNull} advisorId={advisorId} />)}
           {view === 'budget' && (
             <>
-              {period === 'month' && <BankBalance key={`bank:${clientIdOrNull}:${mode}`} clientUserId={clientIdOrNull} advisorId={advisorId} />}
               <Budget onEditLinkedExpense={editLinkedExpense} key={`${clientIdOrNull}:${mode}:${ym.year}:${ym.month}`} period={period} actionsHost={period === 'avg' ? avgActionsHost : null} onPeriodChange={changePeriod} onDirtyChange={setDirty} focusCategory={null} clientUserId={clientIdOrNull} advisorId={advisorId} year={ym.year} month={ym.month} />
               {(period === 'month' || period === 'year') && <CombinedSummary yearly={period === 'year'} key={`${clientIdOrNull}:${ym.year}:${ym.month}`} clientUserId={clientIdOrNull} advisorId={advisorId} year={ym.year} month={ym.month} />}
             </>
