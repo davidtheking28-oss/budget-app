@@ -1,7 +1,7 @@
 import { useContext, useState } from 'react';
 import { BudgetModeContext, useClientBudget } from '../budget/useClientBudget.js';
 import { useEconomicMapping } from '../mapping/useEconomicMapping.js';
-import { SUMMARY_ROWS, summaryNow, summaryStart } from '../budget/startSummary.js';
+import { SUMMARY_ROWS, relevantRows, summaryNow, summaryStart } from '../budget/startSummary.js';
 import { localISODate } from '../budget/monthUtils.js';
 import { fmt, parseAmount } from '../format.js';
 import { toast } from '../toast.js';
@@ -64,7 +64,7 @@ export default function StartSummary({ clientUserId, advisorId }) {
           </tr>
         </thead>
         <tbody>
-          {SUMMARY_ROWS.map(row => {
+          {(form ? SUMMARY_ROWS : relevantRows(start, now.values)).map(row => {
             const before = start?.[row.key] ?? null;
             const after = now.values[row.key];
             const change = before === null || after === null ? null : Math.round(after - before);

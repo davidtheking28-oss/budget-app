@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { summaryNow, summaryStart } from './startSummary.js';
+import { relevantRows, summaryNow, summaryStart } from './startSummary.js';
 
 const today = new Date(2026, 11, 15);
 const manual = (type, category, amount) => ({ type, category, amount, manual: true, monthly: true, source_month: 'manual' });
@@ -32,6 +32,12 @@ describe('startSummary', () => {
     const { values, source } = summaryNow(data, null, 'personal', today);
     expect(values.income).toBe(8000);
     expect(source).toContain('מקורות ההכנסה');
+  });
+
+  it('leaves out rows with nothing to show, such as loans a client does not have', () => {
+    const now = { income: 10000, expenses: 3000, savings: 0, loans: 0, bank: 0, netWorth: null };
+    expect(relevantRows(null, now).map(row => row.key)).toEqual(['income', 'expenses', 'bank']);
+    expect(relevantRows({ loans: 900 }, now).map(row => row.key)).toContain('loans');
   });
 
   it('falls back to the current mapping, and to empty values without one', () => {

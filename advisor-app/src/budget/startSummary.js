@@ -13,6 +13,10 @@ export const SUMMARY_ROWS = [
   { key: 'netWorth', label: 'שווי נקי', better: 1 }
 ];
 
+export function relevantRows(start, now) {
+  return SUMMARY_ROWS.filter(({ key }) => [start?.[key], now[key]].some(value => value !== null && value !== undefined && (value !== 0 || (key !== 'loans' && key !== 'savings'))));
+}
+
 function mappingFigures(source) {
   if (!source) return null;
   const transactions = source.transactions || [];
