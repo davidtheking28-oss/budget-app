@@ -14,42 +14,50 @@ const RATE_LIMIT_MAX = 40
 const MAX_IMAGE_CHARS = 4_000_000
 const MAX_WAIT_SECONDS = 300
 
-async function checkRateLimit(req: Request): Promise<boolean> {
+type Limit = { error?: string, retry_after?: number, release?: () => Promise<unknown> }
+
+async function checkRateLimit(req: Request): Promise<Limit> {
   try {
     const authHeader = req.headers.get('Authorization')
     // Fail closed: a bare anon-key caller resolves to no user, and the anon key is
     // public. Letting those through meant uncounted, unlimited Groq calls.
-    if (!authHeader || isConnectorToken(req)) return false
+    if (!authHeader || isConnectorToken(req)) return { error: 'unauthorized' }
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL')!,
       Deno.env.get('SUPABASE_ANON_KEY')!,
       { global: { headers: { Authorization: authHeader } } },
     )
     const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return false
+    if (!user) return { error: 'unauthorized' }
     const since = new Date(Date.now() - RATE_LIMIT_WINDOW_MS).toISOString()
-    const { count } = await supabase
+    const { data: recent, error: readErr } = await supabase
       .from('ai_requests')
-      .select('id', { count: 'exact', head: true })
+      .select('created_at')
       .eq('user_id', user.id)
       .gte('created_at', since)
-    if ((count ?? 0) >= RATE_LIMIT_MAX) return false
+      .order('created_at', { ascending: false })
+      .limit(RATE_LIMIT_MAX)
+    if (readErr) return { error: 'rate_limited' }
+    if (recent.length >= RATE_LIMIT_MAX) {
+      const free = new Date(recent[recent.length - 1].created_at).getTime() + RATE_LIMIT_WINDOW_MS
+      return { error: 'rate_limited', retry_after: Math.max(1, Math.ceil((free - Date.now()) / 1000)) }
+    }
     const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
     const { count: dayCount } = await supabase
       .from('ai_requests')
       .select('id', { count: 'exact', head: true })
       .eq('user_id', user.id)
       .gte('created_at', dayAgo)
-    if ((dayCount ?? 0) >= DAILY_LIMIT_MAX) return false
+    if ((dayCount ?? 0) >= DAILY_LIMIT_MAX) return { error: 'daily_limit' }
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
-    const { error: capErr } = await admin.from('ai_requests').insert({ user_id: user.id })
-    if (capErr) return false
-    return true
+    const { data: row, error: capErr } = await admin.from('ai_requests').insert({ user_id: user.id }).select('id').single()
+    if (capErr) return { error: 'rate_limited' }
+    return { release: async () => await admin.from('ai_requests').delete().eq('id', row.id) }
   } catch (err) {
     // Fail CLOSED: a transient DB/auth hiccup must not hand out an unmetered
     // pass to a shared paid API key. Better a retryable error than open quota.
     console.error('rate limit check failed', err)
-    return false
+    return { error: 'rate_limited' }
   }
 }
 
@@ -122,8 +130,8 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
 
   try {
-    const allowed = await checkRateLimit(req)
-    if (!allowed) return json({ error: 'rate_limited' }, 429)
+    const { release, ...limit } = await checkRateLimit(req)
+    if (limit.error) return json(limit, limit.error === 'unauthorized' ? 401 : 429)
 
     const GROQ_KEY = Deno.env.get('GROQ_API_KEY')
     if (!GROQ_KEY) return json({ error: 'not_configured' }, 503)
@@ -171,7 +179,8 @@ If the page is not a statement page with transaction lines (e.g. a cover page, a
     ])
     if ('truncated' in out) return json({ error: 'truncated' }, 422)
     if ('error' in out && out.error.status === 429) {
-      const wait = out.error.retryAfter || 20
+      await release?.()
+      const wait = Math.ceil(out.error.retryAfter) || 20
       return json(wait > MAX_WAIT_SECONDS ? { error: 'daily_limit' } : { error: 'busy', retry_after: wait }, 429)
     }
     if ('error' in out) return json({ error: 'upstream', status: out.error.status }, 502)
@@ -190,7 +199,7 @@ If the page is not a statement page with transaction lines (e.g. a cover page, a
         const type = refund || kind === 'income' || kind === 'credit' ? 'income' : 'expense'
         const validCats = type === 'income' ? incomeCategories : expenseCategories
         return {
-          date: typeof t.date === 'string' ? t.date : null,
+          date: isDay(t.date) ? t.date : null,
           desc: typeof t.desc === 'string' ? t.desc : '',
           amount: Math.abs(toNumber(t.amount)),
           balance: Number.isFinite(toNumber(t.balance)) ? toNumber(t.balance) : null,
@@ -203,7 +212,7 @@ If the page is not a statement page with transaction lines (e.g. a cover page, a
     const document_type = parsed.document_type === 'bank' || parsed.document_type === 'card' ? parsed.document_type : null
     const statement_month = /^\d{4}-(0[1-9]|1[0-2])$/.test(parsed.statement_month || '') ? parsed.statement_month : null
     const day_balances = (Array.isArray(parsed.day_balances) ? parsed.day_balances : [])
-      .filter((d: { date?: unknown; balance?: unknown }) => typeof d?.date === 'string' && Number.isFinite(toNumber(d.balance)))
+      .filter((d: { date?: unknown; balance?: unknown }) => isDay(d?.date) && Number.isFinite(toNumber(d.balance)))
       .map((d: { date: string; balance: unknown }) => ({ date: d.date, balance: toNumber(d.balance) }))
     return json({ transactions, day_balances, document_type, statement_month, page_looks_like_statement: !!parsed.page_looks_like_statement }, 200)
   } catch (err) {
@@ -211,6 +220,8 @@ If the page is not a statement page with transaction lines (e.g. a cover page, a
     return json({ error: 'server' }, 500)
   }
 })
+
+const isDay = (value: unknown) => typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(value)
 
 function json(body: unknown, status: number) {
   return new Response(JSON.stringify(body), {

@@ -1,10 +1,6 @@
-const DATE = /^(\d{1,2})[/.](\d{1,2})[/.](\d{2}|\d{4})$/;
-const LATIN = /^[A-Za-z0-9&*.'/-]*[A-Za-z][A-Za-z0-9&*.'/-]*$/;
+import { isoDay } from './cardSheet.js';
 
-function isoDate(text) {
-  const m = DATE.exec(text);
-  return m ? `${m[3].length === 2 ? '20' + m[3] : m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : null;
-}
+const LATIN = /^[A-Za-z0-9&*.'/-]*[A-Za-z][A-Za-z0-9&*.'/-]*$/;
 
 function toAmount(text) {
   const clean = text.replace(/[₪\s,]/g, '');
@@ -69,6 +65,7 @@ export function parseCardLines(lines) {
   let columns = null;
   let section = [];
   let billed = null;
+  let sections = 0;
   for (const line of lines) {
     const header = columnsOf(line);
     if (header) { columns = header; continue; }
@@ -76,15 +73,16 @@ export function parseCardLines(lines) {
     const text = line.map(i => i.str).join(' ');
     if (/^סה["״]כ/.test(text)) {
       const total = toAmount(line.at(-1).str);
-      const day = line.map(i => isoDate(i.str)).find(Boolean);
+      const day = line.map(i => isoDay(i.str)).find(Boolean);
       if (total === null || !day || !section.length) return null;
       if (Math.abs(section.reduce((sum, t) => sum + t.signed, 0) - total) > 0.005) return null;
-      transactions.push(...section.map(t => ({ ...t, month: day.slice(0, 7) })));
+      transactions.push(...section.map(t => ({ ...t, month: day.slice(0, 7), section: String(sections) })));
       billed ||= day.slice(0, 7);
       section = [];
+      sections++;
       continue;
     }
-    const date = isoDate(line[0].str);
+    const date = isoDay(line[0].str);
     if (!date) continue;
     const cells = cellsOf(line, columns);
     const signed = cells['חיוב'] ? toAmount(textOf(cells['חיוב'])) : null;

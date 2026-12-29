@@ -1,4 +1,5 @@
 import { FIXED_KEYS, SAVINGS_KEYS } from './mappingTemplates.js';
+import { merchantNorm } from './merchants.js';
 
 const SAVINGS_CATEGORY = 'הוראת קבע לחסכון';
 
@@ -15,47 +16,127 @@ export function manualMonthly(t) {
   return isPeriodTotal(t) ? amount / MANUAL_PERIOD_MONTHS : amount;
 }
 
-const CARD_CHARGE = /כרטיסי? אשראי|ישראכרט|ישרכרט|לאומי\s*(קארד|ויזה)|דיינרס|אמריקן אקספרס|מסטרקא?רד|מקס\s*איט|max\s*(it|איט)|isracard|visa cal|ויזה\s*כאל|(^|\s)(כאל|max|cal)(\s|$)|חיוב.{0,20}(ויזה|כאל|מקס)/i;
-const NOT_CARD_CHARGE = /דמי|ביטוח|עמל/;
+export const CARD_CATEGORY = 'אשראי ללא פירוט';
+const CARD_CHARGE = /כרטיסי? אשראי|חיוב כרטיס|ישראכרט|ישרכרט|לאומי\s*(קארד|ויזה)|דיינרס|אמריקן אקספרס|אמקס|יורוקרד|מא?סטר\s?קא?רד|מקס\s*איט|max\s*(it|איט)|isracard|visa cal|ויזה\s*כאל|(^|\s)(כאל|max|cal)(\s|$)|חיוב.{0,20}(ויזה|כאל|מקס)|^((הוק|הרשאה|הוראת קבע)\s+)?(מקס|ויזה)(\s+\(.\))?$/i;
+const NOT_CARD_CHARGE = /דמי|ביטוח|עמל|הלוו?א|משכנת|סטוק|stock|cal super/i;
 
 export function looksLikeCardCharge(t) {
-  const desc = String(t.desc || '');
+  const desc = String(t.desc || '').replace(/["'`´׳״’.]/g, '').trim();
   return t.type !== 'income' && !NOT_CARD_CHARGE.test(desc) && CARD_CHARGE.test(desc);
 }
 
-export function dropRepeatedAcrossFiles(rows) {
-  const key = t => (typeof t.balance === 'number' && t.date ? [t.date, t.amount, t.balance] : [t.date, t.desc, t.amount, t.type, t.source_month]).join('|');
-  const perFile = new Map();
-  for (const t of rows) {
-    const counts = perFile.get(key(t)) || perFile.set(key(t), new Map()).get(key(t));
-    counts.set(t.file, (counts.get(t.file) || 0) + 1);
+const digitsOf = text => text.replace(/\D+/g, ' ').trim();
+
+function sameName(a, b) {
+  const [x, y] = [merchantNorm(a), merchantNorm(b)];
+  if (x === y) return true;
+  if (Math.min(x.length, y.length) < 4 || digitsOf(x) !== digitsOf(y)) return false;
+  if (x.includes(y) || y.includes(x)) return true;
+  let row = Array.from({ length: y.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= x.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= y.length; j++) next.push(Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1)));
+    row = next;
   }
-  const left = new Map([...perFile].map(([k, counts]) => [k, Math.max(...counts.values())]));
-  return rows.filter(t => {
-    const k = key(t);
-    if (!left.get(k)) return false;
-    left.set(k, left.get(k) - 1);
-    return true;
-  });
+  return row.at(-1) <= Math.max(x.length, y.length) * 0.25;
+}
+
+function sameLine(a, b) {
+  if (typeof a.balance === 'number' && typeof b.balance === 'number') return a.balance === b.balance;
+  if (a.file === b.file) return false;
+  const bank = a.doc === 'bank' && b.doc === 'bank' && a.date;
+  return a.type === b.type && (bank || a.source_month === b.source_month) && sameName(a.desc, b.desc);
+}
+
+export function dropRepeatedAcrossFiles(rows) {
+  const pages = new Map();
+  const sizes = new Map();
+  for (const t of rows) {
+    const page = `${t.file}|${t.page ?? ''}`;
+    (pages.get(page) || pages.set(page, []).get(page)).push({ ...t });
+    sizes.set(t.file, (sizes.get(t.file) || 0) + 1);
+  }
+  const key = t => t.date + '|' + t.amount;
+  const seen = new Map();
+  const kept = [];
+  for (const own of pages.values()) {
+    const taken = new Set();
+    const twins = own.map(t => {
+      const twin = (seen.get(key(t)) || []).find(k => !taken.has(k) && sameLine(k, t));
+      if (twin) taken.add(twin);
+      return twin;
+    });
+    // two card files read in full are either the same statement or two different cards
+    const shared = file => twins.filter(k => k?.file === file).length * 2 >= Math.min(own.length, sizes.get(file));
+    const fresh = own.filter((t, i) => {
+      const twin = twins[i];
+      if (!twin || (t.exact && twin.exact && !shared(twin.file))) return true;
+      if (typeof twin.balance !== 'number' && typeof t.balance === 'number') twin.balance = t.balance;
+      return false;
+    });
+    for (const t of fresh) (seen.get(key(t)) || seen.set(key(t), []).get(key(t))).push(t);
+    kept.push(...fresh);
+  }
+  return kept;
+}
+
+const followingMonth = month => {
+  const [y, m] = String(month).split('-').map(Number);
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+};
+const totalOf = list => list.reduce((sum, n) => sum + n, 0);
+const bits = n => n.toString(2).replace(/0/g, '').length;
+
+function groupsOf(count) {
+  if (count > 10) return [...Array.from({ length: count }, (_, i) => [i]), Array.from({ length: count }, (_, i) => i)];
+  return Array.from({ length: 2 ** count - 1 }, (_, n) => n + 1).sort((a, b) => bits(a) - bits(b)).map(mask => Array.from({ length: count }, (_, i) => i).filter(i => mask & (1 << i)));
 }
 
 export function excludeCardTotals(rows) {
   const months = new Map();
-  for (const t of rows.filter(r => r.doc === 'card')) {
-    const files = months.get(t.source_month) || months.set(t.source_month, new Map()).get(t.source_month);
-    files.set(t.file, (files.get(t.file) || 0) + (Number(t.amount) || 0));
+  for (const t of rows) {
+    if (t.doc !== 'card') continue;
+    const units = months.get(t.source_month) || months.set(t.source_month, new Map()).get(t.source_month);
+    const unit = `${t.file}|${t.section ?? ''}`;
+    units.set(unit, (units.get(unit) || 0) + (Number(t.amount) || 0));
   }
-  const charges = rows.filter(t => t.doc === 'bank' && months.has(t.source_month) && looksLikeCardCharge(t));
-  const covered = new Set();
-  for (const [month, files] of months) {
-    const own = charges.filter(t => t.source_month === month);
-    const [y, m] = String(month).split('-').map(Number);
-    const following = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
-    const near = [...own, ...rows.filter(t => t.doc === 'bank' && t.source_month === following && looksLikeCardCharge(t))];
-    const paid = [...files.values()].map(total => near.find(t => Math.abs(t.amount - total) < 0.01));
-    for (const t of paid.every(Boolean) ? paid : own) covered.add(t);
+  const details = [...months].sort(([a], [b]) => (a < b ? -1 : 1)).map(([month, units]) => ({ month, open: [...units.values()] }));
+  const lumps = rows.filter(t => t.doc === 'bank' && !t.excluded && looksLikeCardCharge(t));
+  const covered = new Map();
+  const free = month => lumps.filter(t => t.source_month === month && !covered.has(t));
+  const monthsToTry = [month => month, followingMonth];
+
+  for (const at of monthsToTry) {
+    for (const detail of details) {
+      const used = new Set();
+      for (const group of groupsOf(detail.open.length)) {
+        if (group.some(i => used.has(i))) continue;
+        const total = totalOf(group.map(i => detail.open[i]));
+        const lump = free(at(detail.month)).find(t => Math.abs(t.amount - total) < 0.01);
+        if (!lump) continue;
+        covered.set(lump, {});
+        group.forEach(i => used.add(i));
+      }
+      detail.open = detail.open.filter((_, i) => !used.has(i));
+    }
   }
-  return rows.map(t => (covered.has(t) ? { ...t, excluded: true } : t));
+
+  // A statement that equals no charge still replaces one: whatever it does not explain stays counted as its own line.
+  const gaps = [];
+  for (const at of monthsToTry) {
+    for (const detail of details) {
+      const total = totalOf(detail.open);
+      const options = free(at(detail.month)).sort((a, b) => a.amount - b.amount);
+      if (total <= 0 || !options.length) continue;
+      const enough = options.find(t => t.amount >= total);
+      const chosen = enough ? [enough] : options;
+      chosen.forEach(t => covered.set(t, { inexact: true }));
+      detail.open = [];
+      const gap = Math.round((totalOf(chosen.map(t => t.amount)) - total) * 100) / 100;
+      if (gap > 0) gaps.push({ doc: 'card', gap: true, date: chosen[0].date || null, desc: 'חלק מחיוב האשראי שלא מופיע בפירוט', amount: gap, type: 'expense', category: CARD_CATEGORY, source_month: detail.month, file: chosen[0].file });
+    }
+  }
+  return [...rows.map(t => (covered.has(t) ? { ...t, excluded: true, ...covered.get(t) } : t)), ...gaps];
 }
 
 function statementMonthCount(allTransactions) {

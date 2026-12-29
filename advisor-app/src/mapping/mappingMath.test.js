@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeCategoryAverages, computeCashflowSummary, looksLikeCardCharge, excludeCardTotals, computeExpenseTypeBreakdown, computeMappingRows, mortgageMappingAmount } from './mappingMath.js';
+import { computeCategoryAverages, computeCashflowSummary, looksLikeCardCharge, dropRepeatedAcrossFiles, excludeCardTotals, computeExpenseTypeBreakdown, computeMappingRows, mortgageMappingAmount } from './mappingMath.js';
 
 describe('computeCategoryAverages', () => {
   it('averages a category over 3 full months', () => {
@@ -251,15 +251,14 @@ describe('mapping monthly row consistency', () => {
 });
 
 describe('statement cleanup', () => {
-  it('drops a statement uploaded twice but keeps two real identical purchases', async () => {
-    const { dropRepeatedAcrossFiles } = await import('./mappingMath.js');
+  it('drops a statement uploaded twice but keeps two real identical purchases', () => {
     const row = file => ({ date: '2026-11-01', desc: 'x', amount: 15, type: 'expense', source_month: '2026-11', file });
     expect(dropRepeatedAcrossFiles([row(1), row(1), row(2), row(2)])).toHaveLength(2);
   });
-  it('excludes the card total from the bank page only when that month has a card file', async () => {
-    const total = { doc: 'bank', desc: 'כאל', type: 'expense', source_month: '2026-11' };
+  it('excludes the card total from the bank page only when that month has a card file', () => {
+    const total = { doc: 'bank', desc: 'כאל', type: 'expense', amount: 50, source_month: '2026-11' };
     expect(excludeCardTotals([total])[0].excluded).toBeUndefined();
-    expect(excludeCardTotals([total, { doc: 'card', desc: 'y', type: 'expense', source_month: '2026-11' }])[0].excluded).toBe(true);
+    expect(excludeCardTotals([total, { doc: 'card', desc: 'y', type: 'expense', amount: 50, source_month: '2026-11' }])[0].excluded).toBe(true);
     expect(excludeCardTotals([{ ...total, desc: 'ביטוח ישראכרט' }, { doc: 'card', source_month: '2026-11' }])[0].excluded).toBeUndefined();
   });
 });
@@ -277,7 +276,66 @@ describe('card charges matched to their statement', () => {
     expect(skipped([lump(100, '2027-01'), lump(80), buy(100)])).toEqual([100]);
   });
 
-  it('drops every card charge of the month when a statement matches none of them', () => {
-    expect(skipped([lump(150), lump(80), buy(100)])).toEqual([150, 80]);
+  const counted = rows => excludeCardTotals(rows).filter(t => !t.excluded).reduce((sum, t) => sum + t.amount, 0);
+
+  it('keeps the month total right when the statement is partial', () => {
+    const rows = [lump(150), lump(80), buy(100)];
+    expect(skipped(rows)).toEqual([150]);
+    expect(counted(rows)).toBe(230);
+    expect(excludeCardTotals(rows).find(t => t.gap)).toMatchObject({ amount: 50, category: 'אשראי ללא פירוט', source_month: '2026-12' });
+    expect(excludeCardTotals(rows)[0].inexact).toBe(true);
+  });
+
+  it('counts a charge of the following month once even without an exact match', () => {
+    expect(counted([lump(120, '2027-01'), buy(100)])).toBe(120);
+  });
+
+  it('matches each statement by itself, also when one is partial', () => {
+    expect(skipped([lump(100), lump(500), buy(100, 'c'), buy(300, 'd')])).toEqual([100, 500]);
+    expect(counted([lump(100), lump(500), buy(100, 'c'), buy(300, 'd')])).toBe(600);
+  });
+
+  it('adds up screenshots of the same card', () => {
+    const rows = [lump(150), lump(90), buy(100, 'c'), buy(50, 'd'), buy(90, 'e')];
+    expect(skipped(rows)).toEqual([150, 90]);
+    expect(excludeCardTotals(rows).some(t => t.gap || t.inexact)).toBe(false);
+  });
+
+  it('matches two cards inside one file and two equal charges separately', () => {
+    expect(skipped([lump(100), lump(60), { ...buy(100), section: '0' }, { ...buy(60), section: '1' }])).toEqual([100, 60]);
+    expect(skipped([lump(100), lump(100), buy(100, 'c'), buy(100, 'd')])).toEqual([100, 100]);
+  });
+
+  it.each(['מקס', 'הו"ק מקס', 'כ.א.ל', 'כא"ל', 'ויזה', 'אמקס', 'יורוקרד', 'מאסטרקארד', 'חיוב כרטיס 1234'])('recognizes %s as a card charge', desc => {
+    expect(looksLikeCardCharge({ type: 'expense', desc })).toBe(true);
+  });
+  it.each(['MAX STOCK חיפה', 'הלוואה מקס איט', 'הלוואת ישראכרט', 'החזר הלואת כאל', 'CAL SUPERMARKET', 'דמי כרטיס אשראי'])('does not take %s for a card charge', desc => {
+    expect(looksLikeCardCharge({ type: 'expense', desc })).toBe(false);
+  });
+});
+
+describe('overlapping files', () => {
+  const row = (desc, file, extra) => ({ doc: 'bank', date: '2026-11-01', desc, amount: 15, type: 'expense', source_month: '2026-11', file, ...extra });
+
+  it('counts a row once when one copy has no balance or a slightly different name', () => {
+    const out = dropRepeatedAcrossFiles([row('חברת החשמל', 1), row('חברת החשמ', 2, { balance: 500 })]);
+    expect(out).toHaveLength(1);
+    expect(out[0].balance).toBe(500);
+  });
+  it('counts a row that repeats on two pages of one file once', () => {
+    expect(dropRepeatedAcrossFiles([row('א', 1, { page: 0, balance: 85 }), row('א', 1, { page: 1, balance: 85 })])).toHaveLength(1);
+    expect(dropRepeatedAcrossFiles([row('א', 1, { page: 0 }), row('א', 1, { page: 1 })])).toHaveLength(2);
+  });
+  it('keeps different payments of the same amount and day', () => {
+    expect(dropRepeatedAcrossFiles([row('חברת החשמל', 1), row('עיריית חולון', 2)])).toHaveLength(2);
+    expect(dropRepeatedAcrossFiles([row('שיק 1001', 1), row('שיק 1002', 2)])).toHaveLength(2);
+    expect(dropRepeatedAcrossFiles([row('א', 1, { balance: 100 }), row('א', 2, { balance: 85 })])).toHaveLength(2);
+  });
+  it('keeps payments of different months and equal purchases on two cards', () => {
+    const card = (desc, file, month = '2026-11') => ({ doc: 'card', exact: true, date: '2026-10-01', desc, amount: 15, type: 'expense', source_month: month, file });
+    expect(dropRepeatedAcrossFiles([card('ריהוט', 1), card('ריהוט', 2, '2026-12')])).toHaveLength(2);
+    const first = ['אוטובוס', 'קפה דוגמה', 'חנות ספרים'].map(d => card(d, 1));
+    expect(dropRepeatedAcrossFiles([...first, card('אוטובוס', 2), card('מאפייה כפרית', 2), card('גלידרייה', 2)])).toHaveLength(6);
+    expect(dropRepeatedAcrossFiles([...first, ...first.map(t => ({ ...t, file: 2 }))])).toHaveLength(3);
   });
 });

@@ -56,6 +56,7 @@ describe('recurring charges', () => {
       { desc: 'ICLOUD 12', amount: 10.9, month: '2026-10' }, { desc: 'ICLOUD 34', amount: 10.9, month: '2026-11' },
       { desc: 'העברה ליוסי', amount: 500, month: '2026-10' }, { desc: 'העברה ליוסי', amount: 500, month: '2026-11' }
     ];
+    expect(() => recurringCharges([{ desc: 'constructor', amount: 5, month: '2026-10' }])).not.toThrow();
     const found = recurringCharges(tx, ['icloud']);
     expect(found.map(r => [r.desc, r.amount, r.months])).toEqual([['NETFLIX.COM', 56.57, 3]]);
   });

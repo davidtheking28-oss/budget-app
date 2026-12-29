@@ -1,4 +1,4 @@
-import { looksLikeCardCharge } from './mappingMath.js';
+import { dropRepeatedAcrossFiles, excludeCardTotals, looksLikeCardCharge } from './mappingMath.js';
 
 const cents = n => Math.round(Number(n) * 100);
 const signed = t => (t.type === 'income' ? 1 : -1) * cents(t.amount);
@@ -22,6 +22,30 @@ export function fixDirections(rows) {
   });
 }
 
+function fixUnlinkedDirections(rows, classify) {
+  const bank = rows.filter(t => t.doc === 'bank' && t.date && hasBalance(t));
+  const before = t => cents(t.balance) - signed(t);
+  return rows.map(t => {
+    if (!bank.includes(t) || t.picked) return t;
+    const older = bank.filter(o => o !== t && o.date <= t.date);
+    if (older.some(o => cents(o.balance) === before(t))) return t;
+    const flipped = cents(t.balance) + signed(t);
+    if (!older.some(o => cents(o.balance) === flipped && before(o) !== cents(t.balance))) return t;
+    return classify({ ...t, type: t.type === 'income' ? 'expense' : 'income', category: null });
+  });
+}
+
+export function combineStatements(kept, added, classify = t => t) {
+  const before = kept.filter(t => !t.gap).map(t => {
+    if (!t.excluded || t.picked || !looksLikeCardCharge(t)) return t;
+    const plain = { ...t };
+    delete plain.excluded;
+    delete plain.inexact;
+    return plain;
+  });
+  return excludeCardTotals(fixUnlinkedDirections(dropRepeatedAcrossFiles([...before, ...added]), classify));
+}
+
 function spreadDayBalances(rows) {
   const left = new Map();
   for (const t of rows) if (typeof t.day_balance === 'number') left.set(t.date, cents(t.day_balance));
@@ -34,7 +58,8 @@ function spreadDayBalances(rows) {
 }
 
 export function checkStatements(transactions) {
-  const rows = spreadDayBalances(transactions.filter(t => !t.manual && t.doc === 'bank' && t.date)).filter(hasBalance);
+  const bank = transactions.filter(t => !t.manual && t.doc === 'bank');
+  const rows = spreadDayBalances(bank.filter(t => t.date)).filter(hasBalance);
   const byBefore = new Map();
   for (const t of rows) {
     const before = cents(t.balance) - signed(t);
@@ -51,14 +76,14 @@ export function checkStatements(transactions) {
   const runs = rows.filter(t => !linked.has(t)).map(first => {
     let last = first;
     while (next.has(last)) last = next.get(last);
-    return { from: first.date, to: last.date, before: cents(first.balance) - signed(first), after: cents(last.balance) };
+    return { first, from: first.date, to: last.date, before: cents(first.balance) - signed(first), after: cents(last.balance) };
   }).sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to));
   const gaps = runs.slice(1).map((run, i) => ({ from: runs[i].to, to: run.from, net: (run.before - runs[i].after) / 100 }));
   const dates = rows.map(t => t.date).sort();
-  return { count: rows.length, from: dates[0] || null, to: dates.at(-1) || null, gaps };
+  return { count: rows.length, unchecked: bank.length - rows.length, first: runs[0]?.first || null, from: dates[0] || null, to: dates.at(-1) || null, gaps };
 }
 
 export function cardChargesWithoutDetail(transactions) {
-  const rows = transactions.filter(t => !t.manual && !t.excluded && t.doc === 'bank' && looksLikeCardCharge(t));
+  const rows = transactions.filter(t => !t.manual && !t.excluded && (t.gap || (t.doc === 'bank' && looksLikeCardCharge(t))));
   return { count: rows.length, total: rows.reduce((sum, t) => sum + (Number(t.amount) || 0), 0) };
 }

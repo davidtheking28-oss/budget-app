@@ -41,7 +41,7 @@ export function lookupLearnedCategory(desc, store = globalThis.localStorage, sco
   const key = normalizeDescription(desc);
   if (!key) return null;
   const learned = read(store);
-  if (learned[scoped(scope, key)]) return learned[scoped(scope, key)];
+  if (Object.hasOwn(learned, scoped(scope, key))) return learned[scoped(scope, key)];
   let best = null;
   let bestLen = 0;
   for (const [stored, cat] of Object.entries(learned)) {
@@ -56,7 +56,7 @@ export function lookupLearnedCategory(desc, store = globalThis.localStorage, sco
 export function mergeLearned(entries, store = globalThis.localStorage) {
   const learned = read(store);
   for (const { merchant, category } of entries) {
-    if (merchant && category && !(merchant in learned)) learned[merchant] = category;
+    if (merchant && category && !Object.hasOwn(learned, merchant)) learned[merchant] = category;
   }
   try { store?.setItem(storageKey(store), JSON.stringify(learned)); } catch { /* storage unavailable */ }
 }
@@ -70,7 +70,7 @@ export async function syncLearnedFromAccount(client, store = globalThis.localSto
   if (error) return false;
   const remote = new Set((data || []).map(r => r.merchant));
   mergeLearned(data || [], store);
-  const missing = localLearnedEntries(store).filter(e => !remote.has(e.merchant));
+  const missing = localLearnedEntries(store).filter(e => !remote.has(e.merchant) && e.merchant.length >= 2 && e.merchant.length <= 120);
   if (missing.length) await client.from('advisor_merchant_rules').upsert(missing, { onConflict: 'advisor_id,merchant' });
   return true;
 }

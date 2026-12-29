@@ -11,6 +11,10 @@ describe('learnedCategories', () => {
     expect(normalizeDescription('  רמי לוי 123, סניף-4 ')).toBe('רמי לוי סניף');
   });
 
+  it('does not trip on a merchant named like a built-in property', () => {
+    expect(lookupLearnedCategory('constructor', memoryStore())).toBeNull();
+  });
+
   it('returns the learned category for the same merchant', () => {
     const store = memoryStore();
     learnCategory('קפה גרג 2231', 'תחביבים', store);

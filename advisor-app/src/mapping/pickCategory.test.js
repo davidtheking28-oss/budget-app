@@ -9,10 +9,15 @@ describe('statement line classification', () => {
   it.each([
     ['לאומי ויזה', CARD_CATEGORY], ['לאומי למשכנתאות', 'משכנתא'], ['הו"ק הלואה', 'החזר הלוואות + חיוב קבוע'],
     ['רכישת ניירות ערך', 'הוראת קבע לחסכון'], ['הע. אינטרנט', 'שונות'], ['המרת קנ במטח', 'הזמנות מחו״ל'],
-    ['משיכה מבנקט', 'מזומן ללא מעקב'], ['העברה בביט', 'ביט ללא מעקב'], ['חברת החשמל', 'חשמל'], ['הרשאה ישראכרט (י)', CARD_CATEGORY], ['אלמוני קופ״ג בע״מ (י)', 'הוראת קבע לחסכון']
+    ['משיכה מבנקט', 'מזומן ללא מעקב'], ['העברה בביט', 'ביט ללא מעקב'], ['חברת החשמל', 'חשמל'], ['הרשאה ישראכרט (י)', CARD_CATEGORY], ['אלמוני קופ״ג בע״מ (י)', 'הוראת קבע לחסכון'],
+    ['הלוואת ישראכרט', 'החזר הלוואות + חיוב קבוע'], ['החזר הלואת כאל', 'החזר הלוואות + חיוב קבוע'], ['ביטוח משכנתא', 'ביטוחים'], ['דמי ניהול ני"ע', 'עמלת פעולות בערוץ ישיר'], ['העברה-שכר דירה', 'דיור'], ['העברה לועד בית', 'ועד בית'], ['הפק.לפקדון', 'הוראת קבע לחסכון']
   ])('expense %s', (desc, category) => expect(bank(desc)).toBe(category));
 
-  it.each([['בטוח לאומי ח-י', 'קצבאות'], ['משכורת', 'שכר'], ['העמדת הלוואה', NOT_COUNTED], ['מכירת אש כספית ניהול', NOT_COUNTED], ['פדיון פיקדון', NOT_COUNTED], ['הפועלים-ביט', 'אחר']])('income %s', (desc, category) => expect(bank(desc, 'income')).toBe(category));
+  it.each([['בטוח לאומי ח-י', 'קצבאות'], ['משכורת', 'שכר'], ['העמדת הלוואה', NOT_COUNTED], ['מכירת אש כספית ניהול', NOT_COUNTED], ['פדיון פיקדון', NOT_COUNTED], ['פירעון פיקדון', NOT_COUNTED], ['שבירת פק"מ', NOT_COUNTED], ['משיכה מפיקדון', NOT_COUNTED], ['אשראי - העמדה', NOT_COUNTED], ['הלוואות זיכוי', NOT_COUNTED], ['ריבית פיקדון', 'אחר'], ['קצבת נכות', 'קצבאות'], ['הפועלים-ביט', 'אחר']])('income %s', (desc, category) => expect(bank(desc, 'income')).toBe(category));
+
+  it('keeps the daily takings of a business as income', () => {
+    expect(bank('פדיון יומי', 'income', true)).toBe('סליקה');
+  });
 
   it('uses the branch printed by the card company for an unknown merchant', () => {
     const card = (desc, branch, business) => pickCategory({ desc, branch, category: null }, 'expense', business, 'card').category;

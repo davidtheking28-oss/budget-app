@@ -1,10 +1,10 @@
 import { categorizeByDictionary } from './categorizeDict.js';
 import { lookupLearnedCategory, normalizeDescription } from './learnedCategories.js';
-import { looksLikeCardCharge } from './mappingMath.js';
+import { CARD_CATEGORY, looksLikeCardCharge } from './mappingMath.js';
 import { merchantNorm } from './merchants.js';
 import { SAVINGS_CATEGORY } from './mappingTemplates.js';
 
-export const CARD_CATEGORY = 'אשראי ללא פירוט';
+export { CARD_CATEGORY };
 export const NOT_COUNTED = 'לא לחשב';
 
 const LOAN = 'החזר הלוואות + חיוב קבוע';
@@ -17,12 +17,16 @@ export function learnScope(type, business) {
 }
 
 const EXPENSE_LINES = [
+  [/ביטוח.*(משכנתא|הלוו?אה)/, 'ביטוחים', 'ביטוחים'],
+  [/^(?!.*(sms|הקצאת|כרטיס)).*(^| )(עמ|עמל(ה|ת))( |$)|דמי (ניהול|משמרת) (ניע|ניירות)|שיק חוזר|פנקסי? שיק/, 'עמלת פעולות בערוץ ישיר', 'עמלות וריביות בנקים'],
+  [/שכר דירה|(^| )שכד( |$)/, 'דיור', 'שכירות'],
+  [/ועד בית/, 'ועד בית', 'ועד בית'],
+  [/(^| )ל?(פי?קדונ|פקמ|פתמ|חי?סכונ)( |$)/, SAVINGS_CATEGORY, SAVINGS_CATEGORY],
   [/משכנתא|למשכנתאות/, 'משכנתא', LOAN],
-  [/(^| )(ה)?הלו?ואה( |$)|(^| )הלואות( |$)/, LOAN, LOAN],
+  [/(^| )(ה)?הלוו?א(ה|ת|ות)( |$)/, LOAN, LOAN],
   [/ניירות ערכ|ניע( |$)|קנ[יי]*ת אש |כספית|(^| )קופג( |$)|קופת גמל|השתלמות/, SAVINGS_CATEGORY, SAVINGS_CATEGORY],
-  [/(^| )עמל(ה|ת)( |$)/, 'עמלת פעולות בערוץ ישיר', 'עמלות וריביות בנקים'],
   [/המרת .*(מטח|קנ)/, 'הזמנות מחו״ל', 'שונות'],
-  [/(^| )(ב|ל)?(ביט|bit|paybox|פייבוקס)( |$)/, 'ביט ללא מעקב', 'ביט ללא מעקב'],
+  [/(^| )(ב|ל|מ)?(ביט|bit|paybox|פייבוקס)( |$)/, 'ביט ללא מעקב', 'ביט ללא מעקב'],
   [/משיכ.*(מזומנ|בנקט|כספומט)|(^| )כספומט( |$)/, 'מזומן ללא מעקב', 'מזומן ללא מעקב'],
   [/(^| )(הע|העב|העברה|העברת)( |$)/, 'שונות', 'שונות']
 ];
@@ -51,8 +55,8 @@ export function branchCategory(branch, business) {
   return hit ? hit[business ? 2 : 1] : null;
 }
 
-const NOT_INCOME = /הלוואה|הלואה|פדיונ|מכירת (אש|ניע|ניירות|קרנ)|כספית|פירעונ פקדונ|פרעונ פקדונ/;
-const BENEFITS = /בי?טוח לאומי/;
+const NOT_INCOME = /^(?!.*(ריבית|דיבידנד|פדיונ יומי)).*(הלוו?א(ה|ת|ות)|פי?דיונ|מכיר(ת|ה) (אש( |$)|אגח|ניע|ניירות|מניות|קרנ)|ניע( |$)|כספית|העמדת אשראי|אשראי העמדה|(^| )מ?(פי?קדונ|פקמ|פתמ|חי?סכונ)( |$))/;
+const BENEFITS = /בי?טוח לאומי|(^| )ב לאומי|המלל|קצבת|דמי אבטלה/;
 
 export function bankLineCategory(desc, type, business) {
   const text = merchantNorm(desc);

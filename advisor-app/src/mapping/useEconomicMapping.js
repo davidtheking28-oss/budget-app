@@ -120,6 +120,14 @@ export function useEconomicMapping(clientUserId, advisorId, mode = 'personal') {
     return fetchEntry(clientUserId);
   }, [clientUserId]);
 
+  const fetchLatest = useCallback(async () => {
+    invalidate(clientUserId);
+    await fetchEntry(clientUserId);
+    const latest = cache.get(clientUserId);
+    if (!latest || latest.error) return { ok: false };
+    return { ok: true, row: (mode === 'business' ? latest.data?.business : latest.data) ?? null };
+  }, [clientUserId, mode]);
+
   const save = useCallback(async (row) => {
     if (!clientUserId) return;
     if (cache.get(clientUserId)?.error?.message === 'access_revoked') return false;
@@ -185,6 +193,7 @@ export function useEconomicMapping(clientUserId, advisorId, mode = 'personal') {
     error: entry?.error ?? null,
     save,
     reload,
+    fetchLatest,
     markUploadFailure
   };
 }
