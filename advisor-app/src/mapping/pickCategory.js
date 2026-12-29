@@ -130,7 +130,7 @@ const choiceKey = (t, type) => (type === 'income' ? 'i|' : 'e|') + normalizeDesc
 export function clientChoices(lists) {
   const choices = {};
   for (const t of lists.flat()) {
-    if (t?.picked && !t.manual) choices[choiceKey(t, t.type)] = t.excluded ? NOT_COUNTED : t.category;
+    if (t?.picked && !t.manual) choices[choiceKey(t, t.type)] = { category: t.excluded ? NOT_COUNTED : t.category, picked: true, ...(t.settled ? { settled: true } : {}) };
   }
   return choices;
 }
@@ -138,7 +138,7 @@ export function clientChoices(lists) {
 export function pickCategory(t, type, business, doc, choices = {}) {
   const fallback = type === 'income' ? 'אחר' : 'שונות';
   const chosen = choices[choiceKey(t, type)];
-  if (chosen) return { category: chosen, picked: true };
+  if (chosen) return chosen;
   if (doc === 'bank' && looksLikeCardCharge({ desc: t.desc, type })) return { category: CARD_CATEGORY };
   const learned = isGenericLine(t.desc) ? null : lookupLearnedCategory(t.desc, undefined, learnScope(type, business));
   if (learned) return { category: learned };
@@ -151,10 +151,14 @@ export function pickCategory(t, type, business, doc, choices = {}) {
   return { category: (known !== 'שונות' && known) || fromModel || known || fallback };
 }
 
-export function applyCategory(tx, { category, picked }) {
+export const isUnidentified = t => !t.manual && !t.excluded && !t.settled && (!t.category || t.category === 'שונות' || (t.type === 'income' && t.category === 'אחר'));
+
+export function applyCategory(tx, { category, picked, settled }) {
   const out = { ...tx, category: category === NOT_COUNTED ? (tx.type === 'income' ? 'אחר' : 'שונות') : category };
   if (category === NOT_COUNTED) out.excluded = true;
   else delete out.excluded;
   if (picked) out.picked = true;
+  if (settled) out.settled = true;
+  else delete out.settled;
   return out;
 }

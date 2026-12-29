@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { CARD_CATEGORY, NOT_COUNTED, applyCategory, clientChoices, isGenericLine, isNamelessLine, learnScope, pickCategory, sameChoice } from './pickCategory.js';
+import { CARD_CATEGORY, NOT_COUNTED, applyCategory, clientChoices, isGenericLine, isNamelessLine, isUnidentified, learnScope, pickCategory, sameChoice } from './pickCategory.js';
 import { learnCategory } from './learnedCategories.js';
 
 const bank = (desc, type = 'expense', business = false, choices) => pickCategory({ desc, category: null }, type, business, 'bank', choices).category;
@@ -61,6 +61,17 @@ describe('statement line classification', () => {
     const choices = clientChoices([[applyCategory(first, { category: 'דיור', picked: true })]]);
     expect(pickCategory(first, 'expense', false, 'bank', choices)).toEqual({ category: 'דיור', picked: true });
     expect(pickCategory(second, 'expense', false, 'bank', choices)).toEqual({ category: 'שונות' });
+  });
+
+  it('lists a line as unidentified until a category is chosen, also when the choice is the general one', () => {
+    const line = { desc: 'העברה לדן כהן', date: '2026-11-02', amount: 900, type: 'expense', category: 'שונות' };
+    expect(isUnidentified(line)).toBe(true);
+    expect(isUnidentified(applyCategory(line, { category: 'שונות', picked: true }))).toBe(true);
+    const settled = applyCategory(line, { category: 'שונות', picked: true, settled: true });
+    expect(isUnidentified(settled)).toBe(false);
+    expect(isUnidentified(applyCategory(line, pickCategory(line, 'expense', false, 'bank', clientChoices([[settled]]))))).toBe(false);
+    expect(isUnidentified({ ...line, type: 'income', category: 'אחר' })).toBe(true);
+    expect(isUnidentified({ ...line, category: 'דיור' })).toBe(false);
   });
 
   it('leaves an excluded line out and brings it back', () => {

@@ -5,7 +5,7 @@ import { useEconomicMapping } from './useEconomicMapping.js';
 import { computeCategoryAverages, computeCashflowSummary, looksLikeCardCharge, computeExpenseTypeBreakdown, computeMappingRows } from './mappingMath.js';
 import { loadCrowd, merchantVoteRows, recurringCharges } from './categorizeDict.js';
 import { learnCategory, syncLearnedFromAccount } from './learnedCategories.js';
-import { NOT_COUNTED, applyCategory, clientChoices, isGenericLine, learnScope, sameChoice } from './pickCategory.js';
+import { NOT_COUNTED, applyCategory, clientChoices, isGenericLine, isUnidentified, learnScope, sameChoice } from './pickCategory.js';
 import { parseCardRows, readXlsx } from './cardSheet.js';
 import { linesOf, parseCardLines } from './cardPdf.js';
 import { cardChargesWithoutDetail, checkStatements, combineStatements, countInternal, internalTransfers } from './statementCheck.js';
@@ -617,17 +617,18 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
     toast('המיפוי שוחזר', 'success');
   }
 
-  async function reassignCategory(index, category) {
+  async function reassignCategory(index, category, settled) {
     const target = data.transactions[index];
     const same = (t, i) => i === index || (!t.manual && !t.internal && sameChoice(target, t));
-    const transactions = data.transactions.map((t, i) => (same(t, i) ? applyCategory(t, { category, picked: true }) : t));
+    const transactions = data.transactions.map((t, i) => (same(t, i) ? applyCategory(t, { category, picked: true, settled }) : t));
+    const teaches = ![NOT_COUNTED, 'שונות', 'אחר'].includes(category) && !isGenericLine(target?.desc);
     const changed = transactions.filter((t, i) => t !== data.transactions[i]).length;
-    if (category !== NOT_COUNTED && !isGenericLine(target?.desc)) learnCategory(target?.desc, category, undefined, learnScope(target?.type, business));
+    if (teaches) learnCategory(target?.desc, category, undefined, learnScope(target?.type, business));
     const { averages, monthsCovered } = computeCategoryAverages(transactions);
     const ok = await save({ period_start: data.period_start, period_end: data.period_end, transactions, category_averages: averages, months_covered: monthsCovered });
     if (ok === false) return;
     toast(changed > 1 ? `הקטגוריה עודכנה ב-${changed} תנועות של אותו בית עסק` : 'הקטגוריה עודכנה', 'success');
-    if (target?.doc === 'card' && target.type !== 'income' && category !== NOT_COUNTED && !isGenericLine(target.desc)) {
+    if (target?.doc === 'card' && target.type !== 'income' && teaches) {
       const votes = merchantVoteRows([target], business, category);
       if (votes.length) supabase.from('merchant_votes').upsert(votes, { onConflict: 'user_id,merchant,business' }).then(() => {}, () => {});
     }
@@ -667,7 +668,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
     const ok = await save({ ...data, dismissed_recurring: [...new Set([...(data.dismissed_recurring || []), r.key])] });
     if (ok !== false) toast('לא נציע אותו שוב', 'success');
   }
-  const unclassified = (data?.transactions || []).map((t, i) => ({ t, i })).filter(({ t }) => !t.manual && !t.excluded && (!t.category || t.category === 'שונות' || (t.type === 'income' && t.category === 'אחר')));
+  const unclassified = (data?.transactions || []).map((t, i) => ({ t, i })).filter(({ t }) => isUnidentified(t));
   const statementCheck = checkStatements(data?.transactions || []);
   const verifiedCard = (data?.transactions || []).filter(t => t.verified);
   const cardLumps = cardChargesWithoutDetail(data?.transactions || []);
@@ -1010,7 +1011,8 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
               <div key={i} className={styles.txRow}>
                 <span className={styles.txDate}>{t.date || '—'}</span>
                 <span className={styles.txDesc} title={t.desc}>{t.desc}</span>
-                <select className={styles.txCat} aria-label={'קטגוריה עבור ' + t.desc} value={t.category || (t.type === 'income' ? 'אחר' : 'שונות')} onChange={e => reassignCategory(i, e.target.value)}>
+                <select className={styles.txCat} aria-label={'קטגוריה עבור ' + t.desc} value="" onChange={e => reassignCategory(i, e.target.value, true)}>
+                  <option value="" disabled>לא זוהה</option>
                   {(t.type === 'income' ? set.incomeCats : set.expenseCats).map(c => <option key={c} value={c}>{c}</option>)}
                   <option value={NOT_COUNTED}>{t.type === 'income' ? 'לא הכנסה (העברה, הלוואה)' : 'לא הוצאה (העברה בין חשבונות)'}</option>
                 </select>
