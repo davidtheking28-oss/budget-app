@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cardChargesWithoutDetail, checkStatements, combineStatements, fixDirections } from './statementCheck.js';
+import { cardChargesWithoutDetail, checkStatements, combineStatements, countInternal, fixDirections, internalTransfers } from './statementCheck.js';
 import { dropRepeatedAcrossFiles } from './mappingMath.js';
 
 const tx = (date, amount, balance, desc = 'תנועה', file = 1) => ({ date, desc, amount: Math.abs(amount), type: amount > 0 ? 'income' : 'expense', balance, doc: 'bank', source_month: date.slice(0, 7), file });
@@ -45,6 +45,42 @@ describe('statement balance check', () => {
     const out = combineStatements([], [...page.slice(0, 3), later, ...earlier], t => ({ ...t, category: 'חדש' }));
     expect(out.find(t => t.balance === 650)).toMatchObject({ type: 'income', category: 'חדש' });
     expect(combineStatements([], [tx('2026-08-01', 100, 600), tx('2026-08-01', 100, 500)]).map(t => t.type)).toEqual(['income', 'income']);
+  });
+
+  describe('transfers between two accounts of the client', () => {
+    const row = (date, amount, balance, desc, file) => ({ ...tx(date, amount, balance, desc, file), category: amount > 0 ? 'אחר' : 'שונות' });
+    const a = (desc = 'העברה באינטרנט') => [row('2026-08-01', -100, 9000, 'חשמל', 1), row('2026-08-10', -3000, 6000, desc, 1), row('2026-08-20', -50, 5950, 'מים', 1)];
+    const b = (date = '2026-08-11', desc = 'העברה מחשבון אחר', amount = 3000) => [row('2026-08-02', -10, 500, 'עמלה', 2), row(date, amount, 500 + amount, desc, 2), row('2026-08-22', -20, 480 + amount, 'עמלה', 2)];
+    const left = rows => rows.filter(t => t.excluded).map(t => t.amount);
+
+    it('leaves both sides out and shows them as one pair', () => {
+      const out = combineStatements([], [...a(), ...b()]);
+      expect(left(out)).toEqual([3000, 3000]);
+      expect(internalTransfers(out)).toMatchObject([{ out: { date: '2026-08-10' }, in: { date: '2026-08-11' } }]);
+    });
+
+    it('keeps counting anything that is not clearly the same money', () => {
+      expect(left(combineStatements([], [...a(), ...b('2026-08-16')]))).toEqual([]);
+      expect(left(combineStatements([], [...a(), ...b('2026-08-11', 'העברה מחשבון אחר', 2999)]))).toEqual([]);
+      expect(left(combineStatements([], [...a(), ...b('2026-08-11', 'משכורת')]))).toEqual([]);
+      expect(left(combineStatements([], [...a('ביט'), ...b()]))).toEqual([]);
+      expect(left(combineStatements([], [...a().map(t => (t.amount === 3000 ? { ...t, category: 'דיור' } : t)), ...b()]))).toEqual([]);
+      expect(left(combineStatements([], [row('2026-08-10', -3000, 6000, 'העברה', 1), row('2026-08-11', 3000, 9000, 'העברה', 1)]))).toEqual([]);
+    });
+
+    it('finds the pair when the second account is added later, and respects a pair that was returned', () => {
+      const first = combineStatements([], a());
+      const both = combineStatements(first, b());
+      expect(left(both)).toEqual([3000, 3000]);
+      const returned = both.map(t => (t.internal ? { ...countInternal(t), keep_counted: true } : t));
+      expect(left(combineStatements(returned, []))).toEqual([]);
+      expect(left(combineStatements(both, []))).toEqual([3000, 3000]);
+    });
+
+    it('matches each side once', () => {
+      const twice = [...a(), row('2026-08-21', -3000, 2950, 'העברה באינטרנט', 1)];
+      expect(left(combineStatements([], [...twice, ...b()]))).toHaveLength(2);
+    });
   });
 
   it('says how many rows had no balance to check', () => {

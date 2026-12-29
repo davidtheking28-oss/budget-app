@@ -1,4 +1,5 @@
 import { dropRepeatedAcrossFiles, excludeCardTotals, looksLikeCardCharge } from './mappingMath.js';
+import { merchantNorm } from './merchants.js';
 
 const cents = n => Math.round(Number(n) * 100);
 const signed = t => (t.type === 'income' ? 1 : -1) * cents(t.amount);
@@ -36,14 +37,14 @@ function fixUnlinkedDirections(rows, classify) {
 }
 
 export function combineStatements(kept, added, classify = t => t) {
-  const before = kept.filter(t => !t.gap).map(t => {
+  const before = kept.filter(t => !t.gap).map(t => (t.internal ? countInternal(t) : t)).map(t => {
     if (!t.excluded || t.picked || !looksLikeCardCharge(t)) return t;
     const plain = { ...t };
     delete plain.excluded;
     delete plain.inexact;
     return plain;
   });
-  return excludeCardTotals(fixUnlinkedDirections(dropRepeatedAcrossFiles([...before, ...added]), classify));
+  return excludeCardTotals(excludeInternalTransfers(fixUnlinkedDirections(dropRepeatedAcrossFiles([...before, ...added]), classify)));
 }
 
 function spreadDayBalances(rows) {
@@ -117,9 +118,54 @@ function accountsOf(runs) {
   return accounts;
 }
 
+const balancedRows = bank => spreadDayBalances(bank.filter(t => t.date).map(t => ({ ...t, source: t }))).filter(hasBalance);
+
+const MONEY_OUT = /(^| )(הע|העב|העברה|העברת)( |$)/;
+const MONEY_IN = /(^| )(הע|העב|העברה|העברת|זיכוי|מבנק|מבנקימ|הפקדה|הפקדת)( |$)/;
+const DAYS_APART = 3;
+const daysBetween = (a, b) => Math.abs(new Date(a) - new Date(b)) / 86400000;
+
+export function countInternal(t) {
+  const out = { ...t };
+  delete out.excluded;
+  delete out.internal;
+  return out;
+}
+
+export function excludeInternalTransfers(rows) {
+  const accountOf = new Map();
+  accountsOf(runsOf(balancedRows(rows.filter(t => !t.manual && t.doc === 'bank')))).forEach((groups, i) => {
+    for (const t of groups.flatMap(rowsIn)) accountOf.set(t.source, i);
+  });
+  const open = [...accountOf.keys()].filter(t => !t.excluded && !t.picked && !t.keep_counted);
+  const incoming = open.filter(t => t.type === 'income' && ['אחר', 'העברות'].includes(t.category) && MONEY_IN.test(merchantNorm(t.desc)));
+  const pairs = open
+    .filter(t => t.type !== 'income' && ['שונות', 'משכורת לחשבון הבית'].includes(t.category) && MONEY_OUT.test(merchantNorm(t.desc)))
+    .flatMap(out => incoming
+      .filter(t => accountOf.get(t) !== accountOf.get(out) && cents(t.amount) === cents(out.amount) && daysBetween(t.date, out.date) <= DAYS_APART)
+      .map(t => ({ out, in: t, days: daysBetween(t.date, out.date) })))
+    .sort((a, b) => a.days - b.days);
+  const paired = new Map();
+  for (const p of pairs) {
+    if (paired.has(p.out) || paired.has(p.in)) continue;
+    const id = `${p.out.date}|${p.out.amount}|${paired.size / 2}`;
+    paired.set(p.out, id);
+    paired.set(p.in, id);
+  }
+  return rows.map(t => (paired.has(t) ? { ...t, excluded: true, internal: paired.get(t) } : t));
+}
+
+export function internalTransfers(transactions) {
+  const ids = [...new Set(transactions.map(t => t.internal).filter(Boolean))];
+  return ids.map(id => {
+    const own = transactions.filter(t => t.internal === id);
+    return { id, out: own.find(t => t.type !== 'income'), in: own.find(t => t.type === 'income') };
+  }).filter(p => p.out && p.in);
+}
+
 export function checkStatements(transactions) {
   const bank = transactions.filter(t => !t.manual && t.doc === 'bank');
-  const rows = spreadDayBalances(bank.filter(t => t.date)).filter(hasBalance);
+  const rows = balancedRows(bank);
   const accounts = accountsOf(runsOf(rows)).map(groups => groups
     .flatMap(g => g.runs.map(run => ({ ...run, group: g })))
     .sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to)));
@@ -130,7 +176,7 @@ export function checkStatements(transactions) {
     ...(run.group !== runs[i].group ? { separate: true } : {})
   })));
   const dates = rows.map(t => t.date).sort();
-  return { count: rows.length, unchecked: bank.length - rows.length, accounts: accounts.length, firsts: accounts.map(runs => runs[0].first), from: dates[0] || null, to: dates.at(-1) || null, gaps };
+  return { count: rows.length, unchecked: bank.length - rows.length, accounts: accounts.length, firsts: accounts.map(runs => runs[0].first.source), from: dates[0] || null, to: dates.at(-1) || null, gaps };
 }
 
 export function cardChargesWithoutDetail(transactions) {

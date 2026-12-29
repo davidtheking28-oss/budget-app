@@ -8,7 +8,7 @@ import { learnCategory, normalizeDescription, syncLearnedFromAccount } from './l
 import { NOT_COUNTED, applyCategory, clientChoices, isGenericLine, learnScope } from './pickCategory.js';
 import { parseCardRows, readXlsx } from './cardSheet.js';
 import { linesOf, parseCardLines } from './cardPdf.js';
-import { cardChargesWithoutDetail, checkStatements, combineStatements } from './statementCheck.js';
+import { cardChargesWithoutDetail, checkStatements, combineStatements, countInternal, internalTransfers } from './statementCheck.js';
 import { classifier, rowsOfFile } from './statementRows.js';
 import { resizeImageToJpeg } from './resizeImage.js';
 import { EXPENSE_CATS, INCOME_CATS, chartTheme } from '../categories.js';
@@ -620,7 +620,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
   async function reassignCategory(index, category) {
     const target = data.transactions[index];
     const merchant = normalizeDescription(target?.desc);
-    const same = (t, i) => i === index || (!t.manual && t.type === target?.type && merchant.length >= 3 && normalizeDescription(t.desc) === merchant);
+    const same = (t, i) => i === index || (!t.manual && !t.internal && t.type === target?.type && merchant.length >= 3 && normalizeDescription(t.desc) === merchant);
     const transactions = data.transactions.map((t, i) => (same(t, i) ? applyCategory(t, { category, picked: true }) : t));
     const changed = transactions.filter((t, i) => t !== data.transactions[i]).length;
     if (category !== NOT_COUNTED && !isGenericLine(target?.desc)) learnCategory(target?.desc, category, undefined, learnScope(target?.type, business));
@@ -632,6 +632,13 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
       const votes = merchantVoteRows([target], business, category);
       if (votes.length) supabase.from('merchant_votes').upsert(votes, { onConflict: 'user_id,merchant,business' }).then(() => {}, () => {});
     }
+  }
+
+  async function countTransfer(id) {
+    const transactions = data.transactions.map(t => (t.internal === id ? { ...countInternal(t), keep_counted: true } : t));
+    const { averages, monthsCovered } = computeCategoryAverages(transactions);
+    const ok = await save({ period_start: data.period_start, period_end: data.period_end, transactions, category_averages: averages, months_covered: monthsCovered });
+    if (ok !== false) toast('שתי התנועות חזרו לחישוב', 'success');
   }
 
   async function linkToBudget(kind) {
@@ -666,7 +673,8 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
   const verifiedCard = (data?.transactions || []).filter(t => t.verified);
   const cardLumps = cardChargesWithoutDetail(data?.transactions || []);
   const inexactCharges = (data?.transactions || []).filter(t => t.excluded && t.inexact);
-  const notIncome = (data?.transactions || []).map((t, i) => ({ t, i })).filter(({ t }) => !t.manual && t.excluded && !looksLikeCardCharge(t));
+  const notIncome = (data?.transactions || []).map((t, i) => ({ t, i })).filter(({ t }) => !t.manual && t.excluded && !t.internal && !looksLikeCardCharge(t));
+  const ownTransfers = internalTransfers(data?.transactions || []);
   const loanCandidates = recurringCandidates(LOAN_CATEGORY, (budgetData?.loans || []).filter(l => !l.closed && !isLoanEnded(l)).map(l => l.name));
   const savingsCandidates = recurringCandidates(SAVINGS_CATEGORY, (budgetData?.assets || []).map(a => a.name));
 
@@ -962,6 +970,15 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
                 </div>
               </div>
             )}
+            {ownTransfers.map(p => (
+              <div key={p.id} className={styles.linkRow}>
+                <div>
+                  <div className={styles.linkDesc}>העברה בין שני חשבונות של הלקוח, {fmt(p.out.amount)}</div>
+                  <div className={styles.linkMeta}>יצא ב־{dayLabel(p.out.date)}: {p.out.desc} · נכנס ב־{dayLabel(p.in.date)}: {p.in.desc} · לא נספר כהוצאה ולא כהכנסה</div>
+                </div>
+                <Button variant="ghost" onClick={() => countTransfer(p.id)}>החזר לחישוב</Button>
+              </div>
+            ))}
             {notIncome.map(({ t, i }) => (
               <div key={'skip-' + i} className={styles.linkRow}>
                 <div>
