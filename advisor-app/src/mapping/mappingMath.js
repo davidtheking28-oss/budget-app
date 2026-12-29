@@ -43,6 +43,7 @@ function sameName(a, b) {
 
 function sameLine(a, b) {
   if (typeof a.balance === 'number' && typeof b.balance === 'number') return a.balance === b.balance;
+  if (typeof a.day_balance === 'number' && typeof b.day_balance === 'number' && a.day_balance !== b.day_balance) return false;
   if (a.file === b.file) return false;
   const bank = a.doc === 'bank' && b.doc === 'bank' && a.date;
   return a.type === b.type && (bank || a.source_month === b.source_month) && sameName(a.desc, b.desc);

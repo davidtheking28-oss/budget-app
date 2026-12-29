@@ -48,7 +48,32 @@ describe('statement balance check', () => {
   });
 
   it('says how many rows had no balance to check', () => {
-    expect(checkStatements([...page, tx('2026-08-04', -5, undefined)])).toMatchObject({ count: 4, unchecked: 1, first: { date: '2026-08-02' } });
+    expect(checkStatements([...page, tx('2026-08-04', -5, undefined)])).toMatchObject({ count: 4, unchecked: 1, accounts: 1, firsts: [{ date: '2026-08-02' }] });
+  });
+
+  const second = [tx('2026-08-04', -200, 7800, 'ב', 2), tx('2026-08-12', 1000, 8800, 'ב', 2), tx('2026-08-20', -300, 8500, 'ב', 2)];
+
+  it('checks two accounts separately, also when a later page continues one of them', () => {
+    const more = [tx('2026-09-02', -20, 880, 'א', 3), tx('2026-09-03', -500, 8000, 'ב', 4)];
+    expect(checkStatements([...page, ...second, ...more])).toMatchObject({ count: 9, accounts: 2, gaps: [] });
+    expect(checkStatements([...second, ...page]).firsts.map(t => t.date)).toEqual(['2026-08-02', '2026-08-04']);
+  });
+
+  it('still finds a missing row and a misread amount inside each of two accounts', () => {
+    expect(checkStatements([...page, second[0], second[2]])).toMatchObject({ gaps: [{ from: '2026-08-04', to: '2026-08-20', net: 1000 }] });
+    expect(checkStatements([...page.filter(t => t.amount !== 50), ...second])).toMatchObject({ accounts: 2, gaps: [{ from: '2026-08-03', to: '2026-08-19', net: -50 }] });
+  });
+
+  it('does not take a hole in one account for a second account', () => {
+    const later = [tx('2026-08-25', -20, 480, 'x', 2), tx('2026-08-28', -30, 450, 'x', 2)];
+    expect(checkStatements([...page, ...later])).toMatchObject({ accounts: 1, gaps: [{ from: '2026-08-19', to: '2026-08-25', net: -400, separate: true }] });
+  });
+
+  it('keeps the daily balances of two accounts apart', () => {
+    const day = (date, amount, day_balance, file) => ({ ...tx(date, amount, undefined, 'עמלה', file), day_balance });
+    const rows = [day('2026-10-20', 40, 1740, 1), day('2026-10-22', -8.8, 1731.2, 1), day('2026-10-24', -10, 1721.2, 1), day('2026-10-21', 100, 500, 2), day('2026-10-22', -8.8, 491.2, 2), day('2026-10-23', -10, 481.2, 2)];
+    expect(dropRepeatedAcrossFiles(rows)).toHaveLength(6);
+    expect(checkStatements(rows)).toMatchObject({ count: 6, accounts: 2, gaps: [] });
   });
 
   it('recomputes the card match when a missing statement is added later', () => {

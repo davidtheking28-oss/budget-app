@@ -930,8 +930,11 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
               <div className={styles.linkRow}>
                 <div>
                   <div className={styles.linkDesc}>{statementCheck.gaps.length ? 'עו״ש: יש פערים ברצף היתרות' : 'עו״ש: כל הסכומים תואמים ליתרות'}</div>
+                  {statementCheck.accounts > 1 && <div className={styles.linkMeta}>זוהו {statementCheck.accounts} חשבונות עו״ש, וכל אחד נבדק בנפרד. אם יש רק חשבון אחד, כדאי לבדוק שלא חסרים דפים.</div>}
                   <div className={styles.linkMeta}>{statementCheck.count} תנועות נבדקו, מ־{dayLabel(statementCheck.from)} עד {dayLabel(statementCheck.to)}{statementCheck.unchecked > 0 && `. ${countOf(statementCheck.unchecked, 'תנועה אחת לא נבדקה', 'תנועות לא נבדקו')}, כי אין לידן יתרה`}</div>
-                  <div className={styles.linkMeta}>בתנועה הראשונה, {statementCheck.first.desc} ({fmt(statementCheck.first.amount)}), אי אפשר לבדוק מהיתרות אם היא הכנסה או הוצאה. נרשמה כ{statementCheck.first.type === 'income' ? 'הכנסה' : 'הוצאה'}.</div>
+                  {statementCheck.firsts.map((first, i) => (
+                    <div key={i} className={styles.linkMeta}>בתנועה הראשונה{statementCheck.accounts > 1 && ` בחשבון ${i + 1}`}, {first.desc} ({fmt(first.amount)}), אי אפשר לבדוק מהיתרות אם היא הכנסה או הוצאה. נרשמה כ{first.type === 'income' ? 'הכנסה' : 'הוצאה'}.</div>
+                  ))}
                 </div>
               </div>
             )}
@@ -939,7 +942,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
               <div key={i} className={styles.linkRow}>
                 <div>
                   <div className={styles.linkDesc}>{gap.from === gap.to ? `ב־${dayLabel(gap.from)}` : `בין ${dayLabel(gap.from)} ל־${dayLabel(gap.to)}`}: חסרה תנועה או שסכום נקרא לא נכון</div>
-                  <div className={styles.linkMeta}>הפרש של {fmt(Math.abs(gap.net))} ביתרה</div>
+                  <div className={styles.linkMeta}>הפרש של {fmt(Math.abs(gap.net))} ביתרה{gap.separate && '. אם אלה דפים של שני חשבונות שונים, אין כאן בעיה'}</div>
                 </div>
               </div>
             ))}
