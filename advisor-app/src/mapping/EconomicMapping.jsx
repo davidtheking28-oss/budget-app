@@ -3,8 +3,12 @@ import { Chart as ChartJS, BarElement, ArcElement, CategoryScale, LinearScale, T
 import { Bar, Doughnut } from 'react-chartjs-2';
 import { useEconomicMapping } from './useEconomicMapping.js';
 import { computeCategoryAverages, computeCashflowSummary, looksLikeCardCharge, dropRepeatedAcrossFiles, excludeCardTotals, computeExpenseTypeBreakdown, computeMappingRows } from './mappingMath.js';
-import { categorizeByDictionary, loadCrowd, merchantVoteRows, recurringCharges } from './categorizeDict.js';
-import { learnCategory, lookupLearnedCategory, normalizeDescription, syncLearnedFromAccount } from './learnedCategories.js';
+import { loadCrowd, merchantVoteRows, recurringCharges } from './categorizeDict.js';
+import { learnCategory, normalizeDescription, syncLearnedFromAccount } from './learnedCategories.js';
+import { NOT_COUNTED, applyCategory, clientChoices, isGenericLine, learnScope, pickCategory } from './pickCategory.js';
+import { parseCardRows, readXlsx } from './cardSheet.js';
+import { linesOf, parseCardLines } from './cardPdf.js';
+import { cardChargesWithoutDetail, checkStatements, fixDirections } from './statementCheck.js';
 import { resizeImageToJpeg } from './resizeImage.js';
 import { EXPENSE_CATS, INCOME_CATS, chartTheme } from '../categories.js';
 import { useClientBudget, BudgetModeContext } from '../budget/useClientBudget.js';
@@ -21,7 +25,7 @@ import layout from './MappingLayout.module.css';
 const LOAN_CATEGORY = 'החזר הלוואות + חיוב קבוע';
 const INSURANCE_MOVE_CATS = ['ביטוח חובה', 'ביטוח מקיף'];
 const FOREIGN_ORDERS_CATEGORY = 'הזמנות מחו״ל';
-const MAPPING_EXPENSE_CATS = [...EXPENSE_CATS.slice(0, -1), FOREIGN_ORDERS_CATEGORY, ...FIXED_KEYS.filter(c => !EXPENSE_CATS.includes(c)), 'שונות'];
+const MAPPING_EXPENSE_CATS = [...EXPENSE_CATS.slice(0, -1), FOREIGN_ORDERS_CATEGORY, ...FIXED_KEYS.filter(c => !EXPENSE_CATS.includes(c)), 'ביט ללא מעקב', 'מזומן ללא מעקב', 'שונות'];
 const INCOME_ADD_CATS = [...INCOME_TEMPLATE.map(t => t.key), ...INCOME_CATS.filter(c => c !== 'אחר' && !INCOME_TEMPLATE.some(t => t.key === c))];
 const FIXED_ADD_CATS = [...FIXED_TEMPLATE.map(t => t.key), ...FIXED_KEYS.filter(c => !FIXED_TEMPLATE.some(t => t.key === c))];
 const VARIABLE_ADD_CATS = [...VARIABLE_TEMPLATE.map(t => t.key), ...MAPPING_EXPENSE_CATS.filter(c => !FIXED_KEYS.includes(c) && !SAVINGS_KEYS.includes(c) && !VARIABLE_TEMPLATE.some(t => t.key === c))];
@@ -56,6 +60,7 @@ import { fmt } from '../format.js';
 import Amount from '../components/Amount.jsx';
 
 const MAX_DIM = 1500;
+const PHOTO_DIM = 2000;
 const CONCURRENCY = 3;
 
 function monthOptions() {
@@ -75,6 +80,11 @@ function monthLabel(dateStr) {
   return `${Number(m)}/${y}`;
 }
 
+function dayLabel(date) {
+  const [y, m, d] = date.split('-');
+  return `${Number(d)}.${Number(m)}.${y.slice(2)}`;
+}
+
 function monthEndDate(ym) {
   const [y, m] = ym.split('-').map(Number);
   const d = new Date(y, m, 0);
@@ -90,10 +100,24 @@ async function loadPdfjs() {
   return pdfjsLib;
 }
 
-async function rasterizePdf(file, maxDim, onPage) {
+async function openPdf(file) {
   const pdfjsLib = await loadPdfjs();
-  const buf = await file.arrayBuffer();
-  const doc = await pdfjsLib.getDocument({ data: buf }).promise;
+  return pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+}
+
+async function readCardSheet(file) {
+  const result = parseCardRows(await readXlsx(await file.arrayBuffer()));
+  if (!result) throw new Error('קובץ האקסל לא נראה כמו פירוט של כרטיס אשראי. אפשר להעלות אותו כתמונה או כ־PDF.');
+  return result;
+}
+
+async function readCardPdf(doc) {
+  const lines = [];
+  for (let i = 1; i <= doc.numPages; i++) lines.push(...linesOf((await (await doc.getPage(i)).getTextContent()).items));
+  return parseCardLines(lines);
+}
+
+async function rasterizePdf(doc, maxDim, onPage) {
   const pages = [];
   for (let i = 1; i <= doc.numPages; i++) {
     const page = await doc.getPage(i);
@@ -109,6 +133,18 @@ async function rasterizePdf(file, maxDim, onPage) {
     onPage?.(i, doc.numPages);
   }
   return pages;
+}
+
+async function uniqueFiles(files) {
+  const seen = new Set();
+  const out = [];
+  for (const file of files) {
+    const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+    const key = Array.from(new Uint8Array(digest)).join();
+    if (!seen.has(key)) out.push(file);
+    seen.add(key);
+  }
+  return out;
 }
 
 async function runPool(items, concurrency, worker) {
@@ -147,51 +183,48 @@ async function callParseStatement(page, monthHint, business, attempt = 0) {
   return body;
 }
 
-function pickCategory(t, type, business) {
-  const fallback = type === 'income' ? 'אחר' : 'שונות';
-  if (business) return categorizeByDictionary(t.desc, type, true) || t.category || fallback;
-  const fromModel = t.category || null;
-  if (fromModel === SAVINGS_CATEGORY) return fromModel;
-  if (type === 'income') return fromModel || categorizeByDictionary(t.desc, type) || fallback;
-  const known = categorizeByDictionary(t.desc, type);
-  return lookupLearnedCategory(t.desc) || (known !== 'שונות' && known) || fromModel || known || fallback;
-}
-
-async function processQueue(queue, setQueue, business) {
+async function processQueue(queue, setQueue, business, choices) {
   const allTx = [];
   const finalItems = [];
   for (const item of queue) {
     setQueue(q => q.map(x => (x.id === item.id ? { ...x, status: 'rasterizing' } : x)));
     try {
-      const pages = item.kind === 'pdf'
-        ? await rasterizePdf(item.file, MAX_DIM, (n, total) => {
+      const pdf = item.kind === 'pdf' ? await openPdf(item.file) : null;
+      const exact = pdf ? await readCardPdf(pdf) : item.kind === 'sheet' ? await readCardSheet(item.file) : null;
+      const pages = exact ? [] : pdf
+        ? await rasterizePdf(pdf, MAX_DIM, (n, total) => {
           setQueue(q => q.map(x => (x.id === item.id ? { ...x, status: `מעבד עמוד ${n}/${total}` } : x)));
         })
-        : [await resizeImageToJpeg(item.file, MAX_DIM)];
+        : [await resizeImageToJpeg(item.file, PHOTO_DIM)];
       const monthHint = item.monthTag !== 'auto' ? item.monthTag : undefined;
-      const pageResults = await runPool(pages, CONCURRENCY, async (page, idx) => {
+      const pageResults = exact ? [exact] : await runPool(pages, CONCURRENCY, async (page, idx) => {
         setQueue(q => q.map(x => (x.id === item.id ? { ...x, status: `שולח עמוד ${idx + 1}/${pages.length}` } : x)));
         return callParseStatement(page, monthHint, business);
       });
       const doc = pageResults.find(r => r.document_type)?.document_type;
       const billed = pageResults.find(r => /^\d{4}-\d{2}$/.test(r.statement_month || ''))?.statement_month;
       for (const r of pageResults) {
-        for (const t of (r.transactions || [])) {
+        const dayBalances = Object.fromEntries((r.day_balances || []).map(d => [d.date, d.balance]));
+        for (const t of (doc === 'bank' ? fixDirections(r.transactions || []) : r.transactions || [])) {
           const sourceMonth = item.monthTag !== 'auto'
             ? item.monthTag
-            : r.statement_month || billed || (t.date && /^\d{4}-\d{2}/.test(t.date) ? t.date.slice(0, 7) : null);
+            : t.month || (doc !== 'bank' && (r.statement_month || billed)) || (t.date && /^\d{4}-\d{2}/.test(t.date) ? t.date.slice(0, 7) : null) || r.statement_month || billed;
           if (!sourceMonth) continue;
-          const type = t.type === 'income' && !t.refund ? 'income' : 'expense';
-          allTx.push({
+          if (item.months && doc === 'bank' && !item.months.includes(sourceMonth)) continue;
+          const refund = t.refund && doc !== 'bank';
+          const type = t.type === 'income' && !refund ? 'income' : 'expense';
+          allTx.push(applyCategory({
             date: t.date || null,
-            desc: t.refund ? 'זיכוי · ' + (t.desc || '') : t.desc || '',
-            amount: t.refund ? -Math.abs(t.amount) : t.amount,
+            desc: refund ? 'זיכוי · ' + (t.desc || '') : t.desc || '',
+            amount: refund ? -Math.abs(t.amount) : t.amount,
             type,
-            category: pickCategory(t.refund ? { ...t, category: null } : t, type, business),
             source_month: sourceMonth,
             ...(doc ? { doc } : {}),
+            ...(typeof t.balance === 'number' ? { balance: t.balance } : {}),
+            ...(typeof dayBalances[t.date] === 'number' ? { day_balance: dayBalances[t.date] } : {}),
+            ...(t.verified ? { verified: true } : {}),
             file: item.id
-          });
+          }, pickCategory(t.refund ? { ...t, category: null } : t, type, business, doc, choices)));
         }
       }
       setQueue(q => q.map(x => (x.id === item.id ? { ...x, status: 'done' } : x)));
@@ -210,15 +243,16 @@ async function processQueue(queue, setQueue, business) {
   return { allTx, finalItems };
 }
 
-const MAX_FILES = 8;
+const MAX_FILES = 20;
 
-function addFiles(setQueue, fileList, defaultMonth, onDropped) {
+function addFiles(setQueue, fileList, defaultMonth, onDropped, months) {
   const added = Array.from(fileList).map(file => ({
     id: Date.now() + Math.random(),
     file,
     name: file.name,
-    kind: file.type === 'application/pdf' ? 'pdf' : 'image',
+    kind: file.type === 'application/pdf' ? 'pdf' : /\.xlsx$/i.test(file.name) ? 'sheet' : 'image',
     monthTag: defaultMonth,
+    ...(months ? { months } : {}),
     status: 'queued',
     error: null
   }));
@@ -247,6 +281,12 @@ function donutColor(items, i, dark) {
   return dark ? DONUT_RAMP_DARK[at] : DONUT_RAMP[at];
 }
 
+const UNCLASSIFIED_GROUPS = [
+  { title: 'מהעו״ש', docs: ['bank'] },
+  { title: 'מפירוט כרטיסי האשראי', docs: ['card'] },
+  { title: 'סוג הדף לא זוהה', docs: [undefined, null] }
+];
+
 const monthsLabel = n => (n === 1 ? 'חודש אחד' : `${n} חודשים`);
 
 export default function EconomicMapping({ clientUserId, advisorId }) {
@@ -257,6 +297,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
   const { data: budgetData, save: saveBudget } = useClientBudget(clientUserId, advisorId);
   const [queue, setQueue] = useState([]);
   const [processing, setProcessing] = useState(false);
+  const [loadingDocs, setLoadingDocs] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [confirmText, setConfirmText] = useState(null);
   const [confirmingRestoreIndex, setConfirmingRestoreIndex] = useState(null);
@@ -323,11 +364,32 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
     );
   }
 
-  function pickFiles(fileList) {
+  async function pickFiles(fileList) {
     if (!fileList?.length) return;
-    addFiles(setQueue, fileList, 'auto', dropped => {
+    const picked = Array.from(fileList);
+    const files = await uniqueFiles(picked);
+    if (files.length < picked.length) toast('קובץ שנבחר פעמיים נוסף פעם אחת', 'success');
+    addFiles(setQueue, files, 'auto', dropped => {
       toast(`ניתן להעלות עד ${MAX_FILES} קבצים בבת אחת — ${dropped} קבצים לא נוספו`, 'error');
     });
+  }
+
+  async function pickClientDocuments() {
+    setLoadingDocs(true);
+    const { data: rows, error: err } = await supabase.from('client_documents').select('kind, period_month, path, file_name, mime, size').eq('client_id', clientUserId).is('removed_at', null).order('period_month');
+    const loaded = await Promise.all((rows || []).map(async r => {
+      const { data: blob } = await supabase.storage.from('client-documents').download(r.path);
+      return blob ? new File([blob], r.file_name, { type: r.mime || blob.type }) : null;
+    }));
+    setLoadingDocs(false);
+    if (err || loaded.some(f => !f)) { toast('לא הצלחנו לטעון את המסמכים, נסה שוב', 'error'); return; }
+    const files = await uniqueFiles(loaded);
+    if (!files.length) { toast('הלקוח עוד לא העלה מסמכים', 'error'); return; }
+    setQueue([]);
+    addFiles(setQueue, files.slice(0, MAX_FILES), 'auto', null, [...new Set(rows.map(r => r.period_month.slice(0, 7)))]);
+    const repeated = rows.length - files.length;
+    if (files.length > MAX_FILES) toast(`נטענו ${MAX_FILES} מתוך ${files.length} מסמכים`, 'error');
+    else toast(`נטענו ${files.length} מסמכים${repeated ? `, בלי ${repeated} שהועלו פעמיים` : ''}`, 'success');
   }
 
   function onDrop(e) {
@@ -354,11 +416,11 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
     }
     setConfirmText(null);
     setProcessing(true);
-    if (!business) await syncLearnedFromAccount(supabase);
+    await syncLearnedFromAccount(supabase);
     await loadCrowd(supabase);
-    const { allTx: parsedTx, finalItems } = await processQueue(queue, setQueue, business);
-    const data = latest.current;
-    const kept = retrying ? (data?.transactions || []).filter(t => !t.manual) : [];
+    const { allTx: parsedTx, finalItems } = await processQueue(queue, setQueue, business, clientChoices([...(latest.current?.snapshots || []).map(s => s.transactions || []), latest.current?.transactions || []]));
+    const current = latest.current;
+    const kept = retrying ? (current?.transactions || []).filter(t => !t.manual) : [];
     const statementTx = excludeCardTotals(dropRepeatedAcrossFiles([...kept, ...parsedTx]));
     if (!parsedTx.length) {
       toast('לא זוהו תנועות בקבצים שהועלו', 'error');
@@ -368,7 +430,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
     }
     // a file that finished without throwing but produced no transactions is more likely
     // a silent parse miss than a genuinely empty statement — flag it instead of saving quietly
-    const allTx = [...statementTx, ...(data?.transactions || []).filter(t => t.manual)];
+    const allTx = [...statementTx, ...(current?.transactions || []).filter(t => t.manual)];
     const emptyFiles = queue.filter(x =>
       x.status === 'done' && x.monthTag !== 'auto' && !allTx.some(t => t.source_month === x.monthTag)
     );
@@ -377,14 +439,14 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
     const months = [...new Set(statementTx.map(t => t.source_month))].sort();
     // archive the mapping being replaced so the advisor can show the client how the
     // numbers moved between statement uploads, months later
-    const snapshots = data?.transactions?.some(t => !t.manual)
-      ? [...(data.snapshots || []), {
-          period_start: data.period_start,
-          period_end: data.period_end,
-          transactions: data.transactions,
-          saved_at: data.updated_at || new Date().toISOString()
+    const snapshots = current?.transactions?.some(t => !t.manual)
+      ? [...(current.snapshots || []), {
+          period_start: current.period_start,
+          period_end: current.period_end,
+          transactions: current.transactions,
+          saved_at: current.updated_at || new Date().toISOString()
         }].slice(-12)
-      : (data?.snapshots || []);
+      : (current?.snapshots || []);
     const failed = finalItems.filter(x => x.status === 'error');
     const ok = await save({
       period_start: `${months[0]}-01`,
@@ -406,7 +468,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
       // ones — otherwise a partial-batch failure disappears the moment the save succeeds
       setQueue(failed);
       if (failed.length) toast(`${failed.length} קבצים לא עובדו בהצלחה — ניתן להסיר או להעלות מחדש`, 'error');
-      const misses = merchantVoteRows(parsedTx.filter(t => t.type === 'expense' && t.category === 'שונות'), business, null);
+      const misses = merchantVoteRows(parsedTx.filter(t => t.type === 'expense' && t.category === 'שונות' && !isGenericLine(t.desc)), business, null);
       if (misses.length) supabase.from('merchant_votes').upsert(misses, { onConflict: 'user_id,merchant,business', ignoreDuplicates: true }).then(() => {}, () => {});
     }
   }
@@ -506,14 +568,14 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
     const target = data.transactions[index];
     const merchant = normalizeDescription(target?.desc);
     const same = (t, i) => i === index || (!t.manual && t.type === target?.type && merchant.length >= 3 && normalizeDescription(t.desc) === merchant);
-    const transactions = data.transactions.map((t, i) => (same(t, i) ? { ...t, category } : t));
+    const transactions = data.transactions.map((t, i) => (same(t, i) ? applyCategory(t, { category, picked: true }) : t));
     const changed = transactions.filter((t, i) => t !== data.transactions[i]).length;
-    if (!business && target?.type !== 'income') learnCategory(target?.desc, category);
+    if (category !== NOT_COUNTED && !isGenericLine(target?.desc)) learnCategory(target?.desc, category, undefined, learnScope(target?.type, business));
     const { averages, monthsCovered } = computeCategoryAverages(transactions);
     const ok = await save({ period_start: data.period_start, period_end: data.period_end, transactions, category_averages: averages, months_covered: monthsCovered });
     if (ok === false) return;
     toast(changed > 1 ? `הקטגוריה עודכנה ב-${changed} תנועות של אותו בית עסק` : 'הקטגוריה עודכנה', 'success');
-    if (target?.type !== 'income') {
+    if (target?.type !== 'income' && category !== NOT_COUNTED) {
       const votes = merchantVoteRows([target], business, category);
       if (votes.length) supabase.from('merchant_votes').upsert(votes, { onConflict: 'user_id,merchant,business' }).then(() => {}, () => {});
     }
@@ -547,6 +609,10 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
     if (ok !== false) toast('לא נציע אותו שוב', 'success');
   }
   const unclassified = (data?.transactions || []).map((t, i) => ({ t, i })).filter(({ t }) => !t.manual && !t.excluded && (!t.category || t.category === 'שונות' || (t.type === 'income' && t.category === 'אחר')));
+  const statementCheck = checkStatements(data?.transactions || []);
+  const verifiedCard = (data?.transactions || []).filter(t => t.verified);
+  const cardLumps = cardChargesWithoutDetail(data?.transactions || []);
+  const notIncome = (data?.transactions || []).map((t, i) => ({ t, i })).filter(({ t }) => !t.manual && t.excluded && !looksLikeCardCharge(t));
   const loanCandidates = recurringCandidates(LOAN_CATEGORY, (budgetData?.loans || []).filter(l => !l.closed && !isLoanEnded(l)).map(l => l.name));
   const savingsCandidates = recurringCandidates(SAVINGS_CATEGORY, (budgetData?.assets || []).map(a => a.name));
 
@@ -734,7 +800,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
             ref={fileInputRef}
             className={styles.fileInput}
             type="file"
-            accept="image/*,application/pdf"
+            accept="image/*,application/pdf,.xlsx"
             multiple
             onChange={e => { pickFiles(e.target.files); e.target.value = ''; }}
             disabled={processing || queue.length >= MAX_FILES}
@@ -750,7 +816,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
               <path d="M12 15V3M7 8l5-5 5 5" />
               <path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
             </svg>
-            <span>גרור עד {MAX_FILES} קבצים, עו״ש ופירוט אשראי של 3 החודשים האחרונים (PDF או תמונות), או לחץ לבחירה</span>
+            <span>גרור עד {MAX_FILES} קבצים, עו״ש ופירוט אשראי של 3 החודשים האחרונים (PDF, אקסל או תמונות), או לחץ לבחירה</span>
             <span className={styles.dropHint}>החודש וסוג הדף מזוהים אוטומטית. אפשר לקבוע חודש ידנית לכל קובץ.</span>
           </label>
         </div>
@@ -790,26 +856,80 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
           </div>
         )}
         <div className={styles.actions}>
+          <Button variant="ghost" onClick={pickClientDocuments} disabled={processing || loadingDocs}>{loadingDocs ? 'טוען…' : 'טען מהמסמכים של הלקוח'}</Button>
           <Button onClick={() => process(false)} disabled={!queue.length || processing}>{processing ? 'מעבד…' : 'עבד וחשב מיפוי'}</Button>
         </div>
       </div>
+
+      {(verifiedCard.length > 0 || statementCheck.count > 0 || cardLumps.count > 0 || notIncome.length > 0) && (
+        <div className={styles.card + ' ' + styles.cardStandalone}>
+          <h2 className={styles.cardTitle}>בדיקת דפי החשבון</h2>
+          <div className={styles.linkList}>
+            {statementCheck.count > 0 && (
+              <div className={styles.linkRow}>
+                <div>
+                  <div className={styles.linkDesc}>{statementCheck.gaps.length ? 'עו״ש: יש פערים ברצף היתרות' : 'עו״ש: כל הסכומים תואמים ליתרות'}</div>
+                  <div className={styles.linkMeta}>{statementCheck.count} תנועות נבדקו, מ־{dayLabel(statementCheck.from)} עד {dayLabel(statementCheck.to)}</div>
+                </div>
+              </div>
+            )}
+            {statementCheck.gaps.map((gap, i) => (
+              <div key={i} className={styles.linkRow}>
+                <div>
+                  <div className={styles.linkDesc}>{gap.from === gap.to ? `ב־${dayLabel(gap.from)}` : `בין ${dayLabel(gap.from)} ל־${dayLabel(gap.to)}`}: חסרה תנועה או שסכום נקרא לא נכון</div>
+                  <div className={styles.linkMeta}>הפרש של {fmt(Math.abs(gap.net))} ביתרה</div>
+                </div>
+              </div>
+            ))}
+            {cardLumps.count > 0 && (
+              <div className={styles.linkRow}>
+                <div>
+                  <div className={styles.linkDesc}>עו״ש: חיובי אשראי בלי פירוט, {fmt(cardLumps.total)}</div>
+                  <div className={styles.linkMeta}>בעו״ש מופיע רק הסכום הכולל. כדי לסווג לפי בתי עסק צריך את פירוט העסקאות של הכרטיס.</div>
+                </div>
+              </div>
+            )}
+            {notIncome.map(({ t, i }) => (
+              <div key={'skip-' + i} className={styles.linkRow}>
+                <div>
+                  <div className={styles.linkDesc}>{t.desc}</div>
+                  <div className={styles.linkMeta}>{fmt(t.amount)} · לא נספר {t.type === 'income' ? 'כהכנסה' : 'כהוצאה'}</div>
+                </div>
+                <Button variant="ghost" onClick={() => reassignCategory(i, t.type === 'income' ? 'אחר' : 'שונות')}>החזר לחישוב</Button>
+              </div>
+            ))}
+            {verifiedCard.length > 0 && (
+              <div className={styles.linkRow}>
+                <div>
+                  <div className={styles.linkDesc}>כרטיסי אשראי: הפירוט תואם לסך החיוב</div>
+                  <div className={styles.linkMeta}>{verifiedCard.length} תנועות, {fmt(verifiedCard.reduce((sum, t) => sum + t.amount, 0))}</div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {unclassified.length > 0 && (
         <div className={styles.card + ' ' + styles.cardStandalone}>
           <h2 className={styles.cardTitle}>תנועות ללא סיווג</h2>
           <div className={styles.coverageNote}>{unclassified.length === 1 ? 'תנועה אחת מדפי החשבון לא זוהתה' : `${unclassified.length} תנועות מדפי החשבון לא זוהו`}. בחירת קטגוריה מעדכנת את כל התנועות של אותו בית עסק ונלמדת להעלאות הבאות.</div>
-          <div className={styles.list}>
-            {unclassified.map(({ t, i }) => (
+          {UNCLASSIFIED_GROUPS.map(group => ({ ...group, rows: unclassified.filter(({ t }) => group.docs.includes(t.doc)) })).filter(group => group.rows.length).map(group => (
+          <div key={group.title} className={styles.list}>
+            <h3 className={styles.linkDesc}>{group.title}</h3>
+            {group.rows.map(({ t, i }) => (
               <div key={i} className={styles.txRow}>
                 <span className={styles.txDate}>{t.date || '—'}</span>
                 <span className={styles.txDesc} title={t.desc}>{t.desc}</span>
                 <select className={styles.txCat} aria-label={'קטגוריה עבור ' + t.desc} value={t.category || (t.type === 'income' ? 'אחר' : 'שונות')} onChange={e => reassignCategory(i, e.target.value)}>
                   {(t.type === 'income' ? set.incomeCats : set.expenseCats).map(c => <option key={c} value={c}>{c}</option>)}
+                  <option value={NOT_COUNTED}>{t.type === 'income' ? 'לא הכנסה (העברה, הלוואה)' : 'לא הוצאה (העברה בין חשבונות)'}</option>
                 </select>
                 <span className={styles.txAmt + (t.type === 'income' ? ' ' + styles.txAmtIncome : '')}>{t.type === 'income' ? '+' : ''}{fmt(t.amount)}</span>
               </div>
             ))}
           </div>
+          ))}
         </div>
       )}
 

@@ -24,7 +24,7 @@ export function looksLikeCardCharge(t) {
 }
 
 export function dropRepeatedAcrossFiles(rows) {
-  const key = t => [t.date, t.desc, t.amount, t.type, t.source_month].join('|');
+  const key = t => (typeof t.balance === 'number' && t.date ? [t.date, t.amount, t.balance] : [t.date, t.desc, t.amount, t.type, t.source_month]).join('|');
   const perFile = new Map();
   for (const t of rows) {
     const counts = perFile.get(key(t)) || perFile.set(key(t), new Map()).get(key(t));
@@ -40,8 +40,22 @@ export function dropRepeatedAcrossFiles(rows) {
 }
 
 export function excludeCardTotals(rows) {
-  const cardMonths = new Set(rows.filter(t => t.doc === 'card').map(t => t.source_month));
-  return rows.map(t => (t.doc === 'bank' && cardMonths.has(t.source_month) && looksLikeCardCharge(t) ? { ...t, excluded: true } : t));
+  const months = new Map();
+  for (const t of rows.filter(r => r.doc === 'card')) {
+    const files = months.get(t.source_month) || months.set(t.source_month, new Map()).get(t.source_month);
+    files.set(t.file, (files.get(t.file) || 0) + (Number(t.amount) || 0));
+  }
+  const charges = rows.filter(t => t.doc === 'bank' && months.has(t.source_month) && looksLikeCardCharge(t));
+  const covered = new Set();
+  for (const [month, files] of months) {
+    const own = charges.filter(t => t.source_month === month);
+    const [y, m] = String(month).split('-').map(Number);
+    const following = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+    const near = [...own, ...rows.filter(t => t.doc === 'bank' && t.source_month === following && looksLikeCardCharge(t))];
+    const paid = [...files.values()].map(total => near.find(t => Math.abs(t.amount - total) < 0.01));
+    for (const t of paid.every(Boolean) ? paid : own) covered.add(t);
+  }
+  return rows.map(t => (covered.has(t) ? { ...t, excluded: true } : t));
 }
 
 function statementMonthCount(allTransactions) {

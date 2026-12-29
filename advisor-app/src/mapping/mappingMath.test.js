@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeCategoryAverages, computeCashflowSummary, looksLikeCardCharge, computeExpenseTypeBreakdown, computeMappingRows, mortgageMappingAmount } from './mappingMath.js';
+import { computeCategoryAverages, computeCashflowSummary, looksLikeCardCharge, excludeCardTotals, computeExpenseTypeBreakdown, computeMappingRows, mortgageMappingAmount } from './mappingMath.js';
 
 describe('computeCategoryAverages', () => {
   it('averages a category over 3 full months', () => {
@@ -257,10 +257,27 @@ describe('statement cleanup', () => {
     expect(dropRepeatedAcrossFiles([row(1), row(1), row(2), row(2)])).toHaveLength(2);
   });
   it('excludes the card total from the bank page only when that month has a card file', async () => {
-    const { excludeCardTotals } = await import('./mappingMath.js');
     const total = { doc: 'bank', desc: 'כאל', type: 'expense', source_month: '2026-11' };
     expect(excludeCardTotals([total])[0].excluded).toBeUndefined();
     expect(excludeCardTotals([total, { doc: 'card', desc: 'y', type: 'expense', source_month: '2026-11' }])[0].excluded).toBe(true);
     expect(excludeCardTotals([{ ...total, desc: 'ביטוח ישראכרט' }, { doc: 'card', source_month: '2026-11' }])[0].excluded).toBeUndefined();
+  });
+});
+
+describe('card charges matched to their statement', () => {
+  const lump = (amount, month = '2026-12') => ({ doc: 'bank', desc: 'הרשאה ישראכרט', type: 'expense', amount, source_month: month, file: 'b' });
+  const buy = (amount, file = 'c') => ({ doc: 'card', desc: 'חנות', type: 'expense', amount, source_month: '2026-12', file });
+  const skipped = rows => excludeCardTotals(rows).filter(t => t.excluded).map(t => t.amount);
+
+  it('drops only the charge whose statement was uploaded', () => {
+    expect(skipped([lump(150), lump(80), buy(100), buy(50)])).toEqual([150]);
+  });
+
+  it('finds the charge of last month purchases in the following month', () => {
+    expect(skipped([lump(100, '2027-01'), lump(80), buy(100)])).toEqual([100]);
+  });
+
+  it('drops every card charge of the month when a statement matches none of them', () => {
+    expect(skipped([lump(150), lump(80), buy(100)])).toEqual([150, 80]);
   });
 });

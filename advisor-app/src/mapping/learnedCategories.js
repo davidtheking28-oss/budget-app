@@ -23,9 +23,12 @@ function read(store) {
   try { return JSON.parse(store?.getItem(storageKey(store)) || '{}'); } catch { return {}; }
 }
 
-export function learnCategory(desc, category, store = globalThis.localStorage) {
-  const key = normalizeDescription(desc);
-  if (key.length < 2 || !category || NEUTRAL.includes(category)) return;
+const scoped = (scope, key) => (scope ? scope + '|' + key : key);
+
+export function learnCategory(desc, category, store = globalThis.localStorage, scope = '') {
+  const name = normalizeDescription(desc);
+  const key = scoped(scope, name);
+  if (name.length < 2 || !category || NEUTRAL.includes(category)) return;
   const learned = read(store);
   delete learned[key];
   learned[key] = category;
@@ -34,14 +37,17 @@ export function learnCategory(desc, category, store = globalThis.localStorage) {
   try { store?.setItem(storageKey(store), JSON.stringify(learned)); } catch { /* storage unavailable */ }
 }
 
-export function lookupLearnedCategory(desc, store = globalThis.localStorage) {
+export function lookupLearnedCategory(desc, store = globalThis.localStorage, scope = '') {
   const key = normalizeDescription(desc);
   if (!key) return null;
   const learned = read(store);
-  if (learned[key]) return learned[key];
+  if (learned[scoped(scope, key)]) return learned[scoped(scope, key)];
   let best = null;
   let bestLen = 0;
-  for (const [k, cat] of Object.entries(learned)) {
+  for (const [stored, cat] of Object.entries(learned)) {
+    const at = stored.indexOf('|');
+    if ((at < 0 ? '' : stored.slice(0, at)) !== scope) continue;
+    const k = stored.slice(at + 1);
     if (k.length > bestLen && k.length >= 3 && key.includes(k)) { best = cat; bestLen = k.length; }
   }
   return best;
