@@ -12,6 +12,7 @@ const DAILY_LIMIT_MAX = 300
 // call per "process" click — a legitimate 15-page upload must never trip this mid-run.
 const RATE_LIMIT_MAX = 40
 const MAX_IMAGE_CHARS = 4_000_000
+const MAX_WAIT_SECONDS = 300
 
 async function checkRateLimit(req: Request): Promise<boolean> {
   try {
@@ -96,7 +97,7 @@ Use the guide only for categories that appear in the allowed list.`
 const MODELS = ['qwen/qwen3.8-27b']
 
 async function callGroq(key: string, messages: unknown[]) {
-  let last = { status: 0, detail: 'no model tried' }
+  let last = { status: 0, detail: 'no model tried', retryAfter: 0 }
   for (const model of MODELS) {
     const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
@@ -110,7 +111,7 @@ async function callGroq(key: string, messages: unknown[]) {
     const text = ai?.choices?.[0]?.message?.content
     if (res.ok && ai?.choices?.[0]?.finish_reason === 'length') return { truncated: true as const }
     if (res.ok && text) return { text, model }
-    last = { status: res.status, detail: ai?.error?.message ?? 'no text in response' }
+    last = { status: res.status, detail: ai?.error?.message ?? 'no text in response', retryAfter: Number(res.headers.get('retry-after')) || 0 }
     console.error('groq failed', model, res.status, String(last.detail).slice(0, 200))
     if (res.status !== 429 && res.status !== 404) break   // real error, not "model unavailable"
   }
@@ -169,6 +170,10 @@ If the page is not a statement page with transaction lines (e.g. a cover page, a
       },
     ])
     if ('truncated' in out) return json({ error: 'truncated' }, 422)
+    if ('error' in out && out.error.status === 429) {
+      const wait = out.error.retryAfter || 20
+      return json(wait > MAX_WAIT_SECONDS ? { error: 'daily_limit' } : { error: 'busy', retry_after: wait }, 429)
+    }
     if ('error' in out) return json({ error: 'upstream', status: out.error.status }, 502)
     const text = out.text
 

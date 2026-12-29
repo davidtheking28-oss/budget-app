@@ -61,7 +61,8 @@ import Amount from '../components/Amount.jsx';
 
 const MAX_DIM = 1500;
 const PHOTO_DIM = 2000;
-const CONCURRENCY = 3;
+const CONCURRENCY = 1;
+const MAX_WAITS = 6;
 
 function monthOptions() {
   const now = new Date();
@@ -162,10 +163,11 @@ async function runPool(items, concurrency, worker) {
 
 const PARSE_ERRORS = {
   rate_limited: 'נשלחו יותר מדי עמודים בזמן קצר. נסה שוב בעוד כעשר דקות.',
+  daily_limit: 'מכסת הקריאה היומית של תמונות נגמרה. אפשר להמשיך מחר, או להעלות את הפירוט כקובץ אקסל או PDF.',
   truncated: 'יש בעמוד יותר מדי שורות לקריאה אחת. נסה לפצל את הקובץ או לצלם חצי עמוד בכל פעם.'
 };
 
-async function callParseStatement(page, monthHint, business, attempt = 0) {
+async function callParseStatement(page, monthHint, business, onWait, attempt = 0, waits = 0) {
   const { data: { session } } = await supabase.auth.getSession();
   const res = await fetch(SUPA_URL + '/functions/v1/parse-statement', {
     method: 'POST',
@@ -174,9 +176,14 @@ async function callParseStatement(page, monthHint, business, attempt = 0) {
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok || body.error) {
+    if (body.error === 'busy' && waits < MAX_WAITS) {
+      onWait();
+      await new Promise(resolve => setTimeout(resolve, (body.retry_after + 1) * 1000));
+      return callParseStatement(page, monthHint, business, onWait, attempt, waits + 1);
+    }
     if (attempt < 2 && (res.status === 502 || (res.status === 429 && body.error !== 'rate_limited'))) {
       await new Promise(resolve => setTimeout(resolve, 4000));
-      return callParseStatement(page, monthHint, business, attempt + 1);
+      return callParseStatement(page, monthHint, business, onWait, attempt + 1, waits);
     }
     throw new Error(PARSE_ERRORS[body.error] || 'לא ניתן היה לקרוא את הקובץ כרגע. נסה שוב בעוד כמה דקות.');
   }
@@ -198,8 +205,9 @@ async function processQueue(queue, setQueue, business, choices) {
         : [await resizeImageToJpeg(item.file, PHOTO_DIM)];
       const monthHint = item.monthTag !== 'auto' ? item.monthTag : undefined;
       const pageResults = exact ? [exact] : await runPool(pages, CONCURRENCY, async (page, idx) => {
-        setQueue(q => q.map(x => (x.id === item.id ? { ...x, status: `שולח עמוד ${idx + 1}/${pages.length}` } : x)));
-        return callParseStatement(page, monthHint, business);
+        const show = status => setQueue(q => q.map(x => (x.id === item.id ? { ...x, status } : x)));
+        show(`קורא עמוד ${idx + 1}/${pages.length}`);
+        return callParseStatement(page, monthHint, business, () => show(`ממתין לתור לקריאת עמוד ${idx + 1}/${pages.length}, לא לסגור את הדף`));
       });
       const doc = pageResults.find(r => r.document_type)?.document_type;
       const billed = pageResults.find(r => /^\d{4}-\d{2}$/.test(r.statement_month || ''))?.statement_month;
