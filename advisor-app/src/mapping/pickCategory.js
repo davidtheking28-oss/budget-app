@@ -12,6 +12,15 @@ const GENERIC = /(^| )(מ|ל|ב)?(העברה|העברת|הע|העב|ביט|bit|p
 
 export const isGenericLine = desc => GENERIC.test(merchantNorm(desc));
 
+const NO_NAME = new RegExp(`^([א-ת]|\\d+|[ומלבה]{0,2}(${merchantNorm('העברה העברת העברות הע העב ביט bit paybox פייבוקס משיכה משיכת הפקדה הפקדת הפק שיק שיקים זיכוי החזר אינטרנט אפליקציה אפליקציית סלולר סלולרי טלפון נייד מיידית מידית דרך באמצעות בנק בנקט בנקאית כספומט מכשיר מזומן חשבון חשבונות סניף אחר אחרת אל בין כסף כספים הוראת קבע הפועלים פועלים לאומי דיסקונט מזרחי טפחות יהב מרכנתיל בינלאומי').replaceAll(' ', '|')}))$`);
+
+export const isNamelessLine = desc => isGenericLine(desc) && merchantNorm(desc).split(' ').every(word => NO_NAME.test(word));
+
+export function sameChoice(a, b) {
+  const name = normalizeDescription(a?.desc);
+  return a?.type === b?.type && name.length >= 3 && normalizeDescription(b?.desc) === name && !isNamelessLine(a.desc);
+}
+
 export function learnScope(type, business) {
   return (business ? 'b' : '') + (type === 'income' ? 'i' : '');
 }
@@ -116,19 +125,19 @@ export function bankLineCategory(desc, type, business) {
   return TRANSFER.test(text) ? transferCategory(desc, business) : null;
 }
 
-const choiceKey = (desc, type) => (type === 'income' ? 'i|' : 'e|') + normalizeDescription(desc);
+const choiceKey = (t, type) => (type === 'income' ? 'i|' : 'e|') + normalizeDescription(t.desc) + (isNamelessLine(t.desc) ? `|${t.date}|${t.amount}` : '');
 
 export function clientChoices(lists) {
   const choices = {};
   for (const t of lists.flat()) {
-    if (t?.picked && !t.manual) choices[choiceKey(t.desc, t.type)] = t.excluded ? NOT_COUNTED : t.category;
+    if (t?.picked && !t.manual) choices[choiceKey(t, t.type)] = t.excluded ? NOT_COUNTED : t.category;
   }
   return choices;
 }
 
 export function pickCategory(t, type, business, doc, choices = {}) {
   const fallback = type === 'income' ? 'אחר' : 'שונות';
-  const chosen = choices[choiceKey(t.desc, type)];
+  const chosen = choices[choiceKey(t, type)];
   if (chosen) return { category: chosen, picked: true };
   if (doc === 'bank' && looksLikeCardCharge({ desc: t.desc, type })) return { category: CARD_CATEGORY };
   const learned = isGenericLine(t.desc) ? null : lookupLearnedCategory(t.desc, undefined, learnScope(type, business));

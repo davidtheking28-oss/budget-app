@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { CARD_CATEGORY, NOT_COUNTED, applyCategory, clientChoices, isGenericLine, learnScope, pickCategory } from './pickCategory.js';
+import { CARD_CATEGORY, NOT_COUNTED, applyCategory, clientChoices, isGenericLine, isNamelessLine, learnScope, pickCategory, sameChoice } from './pickCategory.js';
 import { learnCategory } from './learnedCategories.js';
 
 const bank = (desc, type = 'expense', business = false, choices) => pickCategory({ desc, category: null }, type, business, 'bank', choices).category;
@@ -47,6 +47,20 @@ describe('statement line classification', () => {
     expect(bank('מפייבוקס שלי-י', 'income')).toBe('אחר');
     expect(isGenericLine('מפייבוקס שלי-י')).toBe(true);
     expect(isGenericLine('קפה גרג')).toBe(false);
+  });
+
+  it.each(['העברה באינטרנט', 'הע. אינטרנט', 'העברה לבנק אחר', 'שיק 10452', 'זיכוי מבנק הפועלים', 'העברה בביט', 'העברה דרך האפליקציה', 'העברה מחשבון 12-345-678'])('sees no name in %s', desc => expect(isNamelessLine(desc)).toBe(true));
+  it.each(['העברה לדן כהן', 'העברה באינטרנט לדנה', 'העברה לביטוח לאומי', 'מפייבוקס שלי-י', 'קפה גרג', 'בנק הפועלים'])('sees a name in %s', desc => expect(isNamelessLine(desc)).toBe(false));
+
+  it('keeps a choice on a nameless line to that line only', () => {
+    const line = (desc, date, amount) => ({ desc, date, amount, type: 'expense' });
+    const first = line('העברה באינטרנט', '2026-11-02', 900);
+    const second = line('העברה באינטרנט', '2026-11-09', 350);
+    expect(sameChoice(first, second)).toBe(false);
+    expect(sameChoice(line('העברה לדן כהן', '2026-11-02', 900), line('העברה לדן כהן', '2026-12-02', 100))).toBe(true);
+    const choices = clientChoices([[applyCategory(first, { category: 'דיור', picked: true })]]);
+    expect(pickCategory(first, 'expense', false, 'bank', choices)).toEqual({ category: 'דיור', picked: true });
+    expect(pickCategory(second, 'expense', false, 'bank', choices)).toEqual({ category: 'שונות' });
   });
 
   it('leaves an excluded line out and brings it back', () => {

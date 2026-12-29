@@ -4,8 +4,8 @@ import { Bar, Doughnut } from 'react-chartjs-2';
 import { useEconomicMapping } from './useEconomicMapping.js';
 import { computeCategoryAverages, computeCashflowSummary, looksLikeCardCharge, computeExpenseTypeBreakdown, computeMappingRows } from './mappingMath.js';
 import { loadCrowd, merchantVoteRows, recurringCharges } from './categorizeDict.js';
-import { learnCategory, normalizeDescription, syncLearnedFromAccount } from './learnedCategories.js';
-import { NOT_COUNTED, applyCategory, clientChoices, isGenericLine, learnScope } from './pickCategory.js';
+import { learnCategory, syncLearnedFromAccount } from './learnedCategories.js';
+import { NOT_COUNTED, applyCategory, clientChoices, isGenericLine, learnScope, sameChoice } from './pickCategory.js';
 import { parseCardRows, readXlsx } from './cardSheet.js';
 import { linesOf, parseCardLines } from './cardPdf.js';
 import { cardChargesWithoutDetail, checkStatements, combineStatements, countInternal, internalTransfers } from './statementCheck.js';
@@ -619,8 +619,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
 
   async function reassignCategory(index, category) {
     const target = data.transactions[index];
-    const merchant = normalizeDescription(target?.desc);
-    const same = (t, i) => i === index || (!t.manual && !t.internal && t.type === target?.type && merchant.length >= 3 && normalizeDescription(t.desc) === merchant);
+    const same = (t, i) => i === index || (!t.manual && !t.internal && sameChoice(target, t));
     const transactions = data.transactions.map((t, i) => (same(t, i) ? applyCategory(t, { category, picked: true }) : t));
     const changed = transactions.filter((t, i) => t !== data.transactions[i]).length;
     if (category !== NOT_COUNTED && !isGenericLine(target?.desc)) learnCategory(target?.desc, category, undefined, learnScope(target?.type, business));
@@ -1003,7 +1002,7 @@ export default function EconomicMapping({ clientUserId, advisorId }) {
       {unclassified.length > 0 && (
         <div className={styles.card + ' ' + styles.cardStandalone}>
           <h2 className={styles.cardTitle}>תנועות ללא סיווג</h2>
-          <div className={styles.coverageNote}>{unclassified.length === 1 ? 'תנועה אחת מדפי החשבון לא זוהתה' : `${unclassified.length} תנועות מדפי החשבון לא זוהו`}. בחירת קטגוריה מעדכנת את כל התנועות של אותו בית עסק ונלמדת להעלאות הבאות.</div>
+          <div className={styles.coverageNote}>{unclassified.length === 1 ? 'תנועה אחת מדפי החשבון לא זוהתה' : `${unclassified.length} תנועות מדפי החשבון לא זוהו`}. בחירת קטגוריה מעדכנת את כל התנועות של אותו בית עסק ונלמדת להעלאות הבאות. בתנועה בלי שם, כמו "העברה באינטרנט", הבחירה חלה רק על אותה שורה.</div>
           {UNCLASSIFIED_GROUPS.map(group => ({ ...group, rows: unclassified.filter(({ t }) => group.docs.includes(t.doc)) })).filter(group => group.rows.length).map(group => (
           <div key={group.title} className={styles.list}>
             <h3 className={styles.linkDesc}>{group.title}</h3>
