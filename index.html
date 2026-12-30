@@ -137,7 +137,6 @@
     #page-analytics .budget-tx-date{font-size:0.875rem;margin-top:6px;}
     #page-analytics input[data-task-id]{width:24px!important;height:24px!important;}
     body.dark #page-analytics input[data-task-id]{color-scheme:dark;}
-    #page-analytics .meeting-summary-label{color:var(--text2);font-weight:700;}
     #page-dashboard .dash-card-title{font-size:1rem;font-weight:800;}
     #page-dashboard .dash-ring-item{border:1px solid var(--border);}
     #page-dashboard #recentTxList .tx-desc-name,#page-transactions .tx-desc-name{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.45;}
@@ -484,9 +483,6 @@
     .budget-tx-desc-wrap{text-align:right;min-width:0;}
     .budget-tx-desc{font-size:0.87rem;font-weight:700;color:var(--text);}
     .budget-tx-date{font-size:0.74rem;color:var(--text3);margin-top:2px;font-family:var(--font-num);font-variant-numeric:tabular-nums lining-nums;}
-    .meeting-summary{margin-top:10px;padding-top:10px;border-top:1px solid var(--border);}
-    .meeting-summary-label{font-size:0.68rem;color:var(--text3);margin-bottom:3px;}
-    .meeting-summary-body{font-size:0.82rem;color:var(--text2);line-height:1.5;}
     .budget-tx-amt{font-family:var(--font-num);font-weight:800;color:var(--red);white-space:nowrap;font-variant-numeric:tabular-nums lining-nums;}
     .budget-tx-bottom{display:flex;align-items:center;justify-content:space-between;gap:10px;}
     .budget-tx-del{width:44px;height:44px;border-radius:50%;border:1px solid var(--border);background:none;display:flex;align-items:center;justify-content:center;color:var(--text3);cursor:pointer;flex-shrink:0;-webkit-tap-highlight-color:transparent;}
@@ -1732,8 +1728,6 @@
       .settings-row-label{font-size:1rem;}
       .dash-ring-item{padding:10px 12px;gap:8px 10px;}
       .tx-meta,.budget-tx-date{font-size:0.8125rem;line-height:1.5;}
-      .meeting-summary-label{font-size:0.8125rem;}
-      .meeting-summary-body{font-size:0.875rem;line-height:1.6;}
       #page-settings .form-stack{gap:12px;}
       #page-settings .settings-section{margin-bottom:0;padding:16px;}
       #page-settings .btn,#page-settings .set-dd-trigger,#page-settings .set-dd-opt{font-size:0.875rem;line-height:1.45;text-align:start;overflow-wrap:anywhere;}
@@ -6687,7 +6681,7 @@ async function _loadAdvisorTasks(){
   try{
     const [tasksRes,meetingsRes]=await Promise.all([
       _sb.from('advisor_tasks').select('*').eq('client_id',clientId).eq('advisor_id',advisorId).eq('for_client',true).order('due_date',{ascending:true,nullsFirst:false}),
-      _sb.from('advisor_meetings').select('*').eq('client_id',clientId).eq('advisor_id',advisorId).eq('for_client',true).order('scheduled_at',{ascending:true})
+      _sb.from('advisor_meetings').select('id,scheduled_at,notes,status,requested_by_client').eq('client_id',clientId).eq('advisor_id',advisorId).eq('for_client',true).order('scheduled_at',{ascending:true})
     ]);
     if(!current())return;
     if(tasksRes.error||meetingsRes.error)throw tasksRes.error||meetingsRes.error;
@@ -6809,18 +6803,14 @@ function renderTasksPage(){
   noAdvisor.style.display='none';content.style.display='';
   if(document.getElementById('page-analytics')?.classList.contains('active'))_markAdvisorItemsSeen();else _updateTasksBadge();
   const meetingsList=document.getElementById('meetingsList');
-  // A meeting with no summary was never followed up on — once its date has passed
-  // it's just clutter, not a record of anything. Keep past meetings only when the
-  // advisor left a summary, so real notes aren't silently dropped.
   const _now=Date.now();
-  const _visibleMeetings=_advisorMeetings.filter(m=>new Date(m.scheduled_at).getTime()>=_now||m.summary);
+  const _visibleMeetings=_advisorMeetings.filter(m=>new Date(m.scheduled_at).getTime()>=_now);
   meetingsList.innerHTML=_visibleMeetings.length?_visibleMeetings.map(m=>
     '<div class="task-card'+(m.status==='confirmed'?' is-done':m.status==='declined'?' is-declined':'')+'">'
       +'<div class="task-card-status">'+(m.status==='confirmed'?'הפגישה אושרה':m.status==='declined'?'הפגישה לא אושרה':m.requested_by_client?'ממתינה לאישור היועץ':'ממתינה לאישור שלך')+'</div>'
       +'<div class="task-card-title" style="text-decoration:none;color:var(--text)">'+esc(m.notes||'פגישת ייעוץ')+'</div>'
       +'<div class="task-card-due">מועד הפגישה: '+_heDateTime(m.scheduled_at)+'</div>'
       +(m.status!=='confirmed'&&m.status!=='declined'&&!m.requested_by_client&&new Date(m.scheduled_at).getTime()>=_now?'<div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="meeting-alert-btn confirm" onclick="_respondMeeting(\''+m.id+'\',\'confirmed\')">אשר</button><button type="button" class="meeting-alert-btn decline" onclick="_respondMeeting(\''+m.id+'\',\'declined\')">דחה</button></div>':'')
-      +(m.summary?'<div class="meeting-summary"><div class="meeting-summary-label">סיכום הפגישה</div><div class="meeting-summary-body">'+esc(m.summary).replace(/\n/g,'<br>')+'</div></div>':'')
     +'</div>'
   ).join(''):'<div class="budget-tx-empty">אין פגישות מתוזמנות</div>';
   const tasksList=document.getElementById('clientTasksList');

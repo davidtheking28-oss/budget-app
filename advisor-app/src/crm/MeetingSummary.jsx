@@ -57,7 +57,7 @@ export default function MeetingSummary({ meeting, tasks, onSave, onAddTasks, onD
   return <details className={styles.summaryBlock}><summary>{meeting.summary?.trim() ? 'סיכום פגישה שמור, החלטות והמשך עבודה' : 'סיכום, החלטות והמשך עבודה'}</summary>
     <label className={styles.fieldLabel}>סיכום פגישה<textarea disabled={busy} className={styles.textarea} aria-label="סיכום פגישה" value={summary} onChange={e => { textDirty.current = true; setSummary(e.target.value); }} /></label>
     <label className={styles.fieldLabel}>החלטות שהתקבלו<textarea disabled={busy} className={styles.textarea} aria-label="החלטות שהתקבלו" value={decisions} onChange={e => { textDirty.current = true; setDecisions(e.target.value); }} /></label>
-    <p className={styles.meta}>הסיכום מוצג ללקוח בהתאם להרשאת הפגישה. ההחלטות נשמרות בתיק הפגישה.</p>
+    <p className={styles.meta}>הסיכום וההחלטות מוצגים רק לך, ולא באפליקציה של הלקוח.</p>
     <div className={styles.workflowActions}><Button disabled={!changed || busy} onClick={save}>שמור סיכום והחלטות</Button><Button variant="ghost" disabled={!summary.trim() || busy} onClick={suggest}>הצע משימות המשך</Button></div>
     <details ref={followRef} className={styles.followup}>
       <summary>משימות המשך מהפגישה ({tasks.length})</summary>
