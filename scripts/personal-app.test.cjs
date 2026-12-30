@@ -381,7 +381,7 @@ test('failed advisor reads preserve the last task and meeting lists',async()=>{
  for(const thrown of [false,true]){
   const tasks=[{id:'cached-task'}],meetings=[{id:'cached-meeting'}];
   const query={select(){return this;},eq(){return this;},order:async()=>({error:{message:'offline'},data:null})};
-  const ctx=functions(['_loadAdvisorTasks'],{_advisorTaskRequest:0,_advisorTaskPending:new Set(),_advisorTasks:tasks,_advisorMeetings:meetings,_advisorTasksError:false,_cloudUser:{id:'client'},_advisorLink:{status:'active'},_sb:{from:()=>{if(thrown)throw new Error('offline');return query;}}});
+  const ctx=functions(['_loadAdvisorTasks'],{_advisorTaskRequest:0,_advisorTaskPending:new Set(),_advisorTasks:tasks,_advisorMeetings:meetings,_advisorTasksError:false,_cloudUser:{id:'client'},_advisorLink:{status:'active'},_sb:{rpc:async()=>({error:{message:'offline'},data:null}),from:()=>{if(thrown)throw new Error('offline');return query;}}});
   await ctx._loadAdvisorTasks();assert.equal(ctx._advisorTasks,tasks);assert.equal(ctx._advisorMeetings,meetings);assert.equal(ctx._advisorTasksError,true);
  }
 });
@@ -838,7 +838,7 @@ test('explicit custom fixed names do not get merged into legacy housing names',(
 
 
 test('advisor tasks from an earlier signed-in client cannot overwrite the current account',async()=>{
- const pending=[];const sb={from:()=>{const query={select:()=>query,eq:()=>query,order:()=>new Promise(resolve=>pending.push(resolve))};return query;}};
+ const pending=[];const sb={from:()=>{const query={select:()=>query,eq:()=>query,order:()=>new Promise(resolve=>pending.push(resolve))};return query;},rpc:()=>new Promise(resolve=>pending.push(resolve))};
  const ctx=functions(['_loadAdvisorTasks'],{_sb:sb,_cloudUser:{id:'first'},_advisorLink:{status:'active',advisor_id:'advisor'},_advisorTasks:[],_advisorMeetings:[],_advisorTasksError:false,_advisorTaskRequest:0,_advisorTaskPending:new Set()});
  const read=ctx._loadAdvisorTasks();ctx._cloudUser={id:'second'};pending[0]({data:[{id:'private-first-client'}]});pending[1]({data:[]});await read;assert.equal(ctx._advisorTasks.length,0);
 });

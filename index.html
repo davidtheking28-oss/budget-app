@@ -5082,19 +5082,13 @@ function _applyAdvisorGate(){
 }
 
 // ── Advisor-meeting alerts: pending confirmation + same-day reminder ──
-// RLS on advisor_meetings already scopes this to the signed-in client's own rows
-// (see supabase/migrations/031_meeting_confirmation.sql), so no advisor-relationship
-// check is needed here — an unrelated user simply gets an empty result.
 async function _loadMeetingAlerts(){
   if(!_cloudUser||!_sb)return;
   try{
     const todayStart=new Date();todayStart.setHours(0,0,0,0);
-    const {data,error}=await _sb.from('advisor_meetings').select('id,scheduled_at,notes,status,requested_by_client')
-      .eq('client_id',_cloudUser.id).eq('for_client',true).neq('status','declined')
-      .gte('scheduled_at',todayStart.toISOString())
-      .order('scheduled_at',{ascending:true});
+    const {data,error}=await _sb.rpc('client_meetings');
     if(error)throw error;
-    _renderMeetingAlerts(data||[]);
+    _renderMeetingAlerts((data||[]).filter(m=>m.status!=='declined'&&new Date(m.scheduled_at)>=todayStart));
   }catch(e){_DEBUG&&console.warn('meeting alerts load',e);}
 }
 function _renderMeetingAlerts(meetings){
@@ -5141,9 +5135,7 @@ async function _respondMeeting(id,status){
   const btns=el?el.querySelectorAll('.meeting-alert-btn'):[];
   btns.forEach(b=>b.disabled=true);
   if(el)el.style.opacity='0.5';
-  const payload={status};
-  if(status==='declined')payload.decline_note=declineNote;
-  const {error}=await _sb.from('advisor_meetings').update(payload).eq('id',id).eq('client_id',_cloudUser.id);
+  const {error}=await _sb.rpc('respond_client_meeting',{p_id:id,p_status:status,p_decline_note:declineNote});
   if(error){showToast('שגיאה בעדכון הפגישה ❌');if(el){el.style.opacity='1';btns.forEach(b=>b.disabled=false);}return;}
   showToast(status==='confirmed'?'✓ הפגישה אושרה':'הפגישה נדחתה');
   _loadMeetingAlerts();
@@ -6681,12 +6673,12 @@ async function _loadAdvisorTasks(){
   try{
     const [tasksRes,meetingsRes]=await Promise.all([
       _sb.from('advisor_tasks').select('*').eq('client_id',clientId).eq('advisor_id',advisorId).eq('for_client',true).order('due_date',{ascending:true,nullsFirst:false}),
-      _sb.from('advisor_meetings').select('id,scheduled_at,notes,status,requested_by_client').eq('client_id',clientId).eq('advisor_id',advisorId).eq('for_client',true).order('scheduled_at',{ascending:true})
+      _sb.rpc('client_meetings')
     ]);
     if(!current())return;
     if(tasksRes.error||meetingsRes.error)throw tasksRes.error||meetingsRes.error;
     _advisorTasks=(tasksRes.data||[]).map(row=>{const pending=_advisorTaskPending.has(row.id)&&_advisorTasks.find(t=>t.id===row.id);return pending?{...row,done:pending.done,done_at:pending.done_at,done_by:pending.done_by}:row;});
-    _advisorMeetings=meetingsRes.data||[];
+    _advisorMeetings=(meetingsRes.data||[]).filter(m=>m.advisor_id===advisorId);
   }catch(e){if(current())_advisorTasksError=true;}
 }
 function _advisorSeenSet(){
