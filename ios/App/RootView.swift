@@ -35,7 +35,10 @@ struct RootView: View {
             }
         }
         .overlay(alignment: .bottom) { toast }
+        .overlay { if !model.ready { splash } }
         .overlay { if model.loadFailed { offline } }
+        .animation(.smooth(duration: 0.35), value: model.ready)
+        .task { model.load() }
         .animation(.smooth(duration: 0.3), value: chromeHidden)
         .animation(.smooth(duration: 0.3), value: model.toast)
         .tint(.accentColor)
@@ -80,6 +83,21 @@ struct RootView: View {
                 .allowsHitTesting(false)
                 .transition(.opacity.combined(with: .move(edge: .bottom)))
         }
+    }
+
+    private var splash: some View {
+        VStack(spacing: 20) {
+            Image("Logo")
+                .resizable()
+                .frame(width: 112, height: 112)
+                .clipShape(.rect(cornerRadius: 26, style: .continuous))
+            Text("שקל שקל").font(.title.bold())
+            ProgressView()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color("LaunchBackground"), ignoresSafeAreaEdges: .all)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("splash")
     }
 
     private var offline: some View {
@@ -134,17 +152,20 @@ struct TopBar: View {
         }
     }
 
+    private var monthTitle: String { monthNames[model.state.month] + " " + String(model.state.year) }
+
     private var monthControl: some View {
         HStack(spacing: 0) {
             arrow("chevron.backward", "חודש קודם", -1)
             Button { pickingMonth = true } label: {
-                Text("\(monthNames[model.state.month]) \(String(model.state.year))")
+                Text(verbatim: "\u{2067}" + monthTitle + "\u{2069}")
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
                     .contentTransition(.numericText())
                     .frame(minWidth: 116, minHeight: 44)
                     .contentShape(.rect)
             }
+            .accessibilityLabel(Text(verbatim: monthTitle))
             .accessibilityHint("בחירת חודש")
             arrow("chevron.forward", "חודש הבא", 1)
         }

@@ -26,8 +26,9 @@
     const el = document.getElementById('modeSwitcher');
     return !!el && el.style.display !== 'none' && main.querySelector('.page.active')?.id === 'page-dashboard';
   };
-  let last = '';
+  let last = '', painted = false;
   const send = () => {
+    if (!painted) return;
     const badge = document.getElementById('navTasksBadge');
     const value = JSON.stringify({
       page: (document.querySelector('.page.active')?.id || 'page-dashboard').slice(5),
@@ -53,5 +54,5 @@
   new MutationObserver(queue).observe(document.documentElement, {
     subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style', 'inert', 'hidden']
   });
-  queue();
+  requestAnimationFrame(() => requestAnimationFrame(() => { painted = true; send(); }));
 })();

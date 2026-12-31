@@ -32,9 +32,21 @@ final class ShekelUITests: XCTestCase {
 
     private func tabButton(_ title: String) -> XCUIElement { app.tabBars.buttons[title] }
 
+    private var monthButton: XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".+ 20[0-9]{2}")).firstMatch
+    }
+
+    private func waitForHome() {
+        let greeting = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "היי דנה")).firstMatch
+        XCTAssertTrue(greeting.waitForExistence(timeout: 180))
+        XCTAssertTrue(tabButton("ראשי").waitForExistence(timeout: 60))
+        XCTAssertTrue(app.descendants(matching: .any)["splash"].waitForNonExistence(timeout: 30))
+        XCTAssertGreaterThan(greeting.frame.minY, monthButton.frame.maxY)
+    }
+
     func test1Demo() throws {
         launchDemo()
-        XCTAssertTrue(tabButton("ראשי").waitForExistence(timeout: 60))
+        waitForHome()
         try shot("01-home")
         for (name, title) in [("02-transactions", "תזרים"), ("03-summary", "סיכום"), ("04-tasks", "משימות")] {
             tabButton(title).tap()
@@ -43,7 +55,7 @@ final class ShekelUITests: XCTestCase {
         }
         tabButton("ראשי").tap()
 
-        let label = app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".+ 20[0-9]{2}")).firstMatch
+        let label = monthButton
         let before = label.label
         app.buttons["חודש קודם"].tap()
         XCTAssertTrue(NSPredicate(format: "label != %@", before).evaluate(with: label) || label.waitForExistence(timeout: 2))
@@ -63,7 +75,7 @@ final class ShekelUITests: XCTestCase {
 
     func test2AddExpenseAndMenus() throws {
         launchDemo()
-        XCTAssertTrue(tabButton("ראשי").waitForExistence(timeout: 60))
+        waitForHome()
         app.buttons["החלפת חשבון"].tap()
         XCTAssertTrue(app.buttons["עסקי"].waitForExistence(timeout: 5))
         try shot("06-account-menu")
@@ -101,7 +113,7 @@ final class ShekelUITests: XCTestCase {
 
     func test5Dark() throws {
         launchDemo(theme: "dark")
-        XCTAssertTrue(tabButton("ראשי").waitForExistence(timeout: 60))
+        waitForHome()
         try shot("12-dark-home")
         tabButton("תזרים").tap()
         try shot("13-dark-transactions")

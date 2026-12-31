@@ -5,13 +5,19 @@ struct WebHost: UIViewRepresentable {
     let webView: WKWebView
     let active: Bool
 
-    func makeUIView(context: Context) -> UIView { UIView() }
+    func makeUIView(context: Context) -> UIView { HostView() }
 
     func updateUIView(_ view: UIView, context: Context) {
         guard active, webView.superview !== view else { return }
         webView.frame = view.bounds
-        webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(webView)
+    }
+}
+
+private final class HostView: UIView {
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        subviews.forEach { $0.frame = bounds }
     }
 }
 

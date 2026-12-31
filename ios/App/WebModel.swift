@@ -10,6 +10,7 @@ final class WebModel: NSObject {
     private(set) var tab = AppTab.dashboard
     private(set) var toast: String?
     private(set) var loadFailed = false
+    private(set) var ready = false
     var confirm: ConfirmRequest?
     var sharedFile: SharedFile?
 
@@ -65,7 +66,6 @@ final class WebModel: NSObject {
         #if DEBUG
         webView.isInspectable = true
         #endif
-        load()
     }
 
     private static func script(_ name: String, at time: WKUserScriptInjectionTime) -> WKUserScript {
@@ -129,6 +129,12 @@ extension WebModel: WKScriptMessageHandler, WKScriptMessageHandlerWithReply {
                   let next = try? JSONDecoder().decode(PageState.self, from: Data(json.utf8)) else { return }
             state = next
             if let tab = AppTab(rawValue: next.page) { self.tab = tab }
+            if !ready {
+                Task {
+                    try? await Task.sleep(for: .milliseconds(400))
+                    ready = true
+                }
+            }
         case "toast":
             showToast(body["value"] as? String ?? "")
         case "haptic":
