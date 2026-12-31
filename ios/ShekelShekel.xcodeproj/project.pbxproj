@@ -1,0 +1,36 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		5EC0DE000000000000000001 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ShekelShekel.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5EC0DE000000000000000002 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ShekelUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		5EC0DE000000000000000003 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		5EC0DE000000000000000004 = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
+		5EC0DE000000000000000005 = {isa = PBXFileSystemSynchronizedRootGroup; path = UITests; sourceTree = "<group>"; };
+		5EC0DE000000000000000006 = {isa = PBXGroup; children = (5EC0DE000000000000000001, 5EC0DE000000000000000002); name = Products; sourceTree = "<group>"; };
+		5EC0DE000000000000000007 = {isa = PBXGroup; children = (5EC0DE000000000000000004, 5EC0DE000000000000000005, 5EC0DE000000000000000003, 5EC0DE000000000000000006); sourceTree = "<group>"; };
+		5EC0DE000000000000000008 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		5EC0DE000000000000000009 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		5EC0DE00000000000000000A = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		5EC0DE00000000000000000B = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		5EC0DE00000000000000000C = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		5EC0DE00000000000000000D = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		5EC0DE00000000000000000E = {isa = PBXNativeTarget; buildConfigurationList = 5EC0DE00000000000000000F; buildPhases = (5EC0DE000000000000000008, 5EC0DE000000000000000009, 5EC0DE00000000000000000A); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (5EC0DE000000000000000004); name = ShekelShekel; productName = ShekelShekel; productReference = 5EC0DE000000000000000001; productType = "com.apple.product-type.application"; };
+		5EC0DE000000000000000011 = {isa = PBXNativeTarget; buildConfigurationList = 5EC0DE000000000000000012; buildPhases = (5EC0DE00000000000000000B, 5EC0DE00000000000000000C, 5EC0DE00000000000000000D); buildRules = (); dependencies = (5EC0DE000000000000000010); fileSystemSynchronizedGroups = (5EC0DE000000000000000005); name = ShekelUITests; productName = ShekelUITests; productReference = 5EC0DE000000000000000002; productType = "com.apple.product-type.bundle.ui-testing"; };
+		5EC0DE000000000000000013 = {isa = PBXContainerItemProxy; containerPortal = 5EC0DE000000000000000014; proxyType = 1; remoteGlobalIDString = 5EC0DE00000000000000000E; remoteInfo = ShekelShekel; };
+		5EC0DE000000000000000010 = {isa = PBXTargetDependency; target = 5EC0DE00000000000000000E; targetProxy = 5EC0DE000000000000000013; };
+		5EC0DE000000000000000014 = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 2600; TargetAttributes = { 5EC0DE000000000000000011 = {TestTargetID = 5EC0DE00000000000000000E; }; }; }; buildConfigurationList = 5EC0DE000000000000000015; developmentRegion = he; hasScannedForEncodings = 0; knownRegions = (he, Base); mainGroup = 5EC0DE000000000000000007; minimizedProjectReferenceProxies = 1; preferredProjectObjectVersion = 77; productRefGroup = 5EC0DE000000000000000006; projectDirPath = ""; projectRoot = ""; targets = (5EC0DE00000000000000000E, 5EC0DE000000000000000011); };
+		5EC0DE000000000000000016 = {isa = XCBuildConfiguration; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; ENABLE_USER_SCRIPT_SANDBOXING = YES; IPHONEOS_DEPLOYMENT_TARGET = 26.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; CODE_SIGN_STYLE = Automatic; MARKETING_VERSION = 1.0; CURRENT_PROJECT_VERSION = 1; TARGETED_DEVICE_FAMILY = 1; ENABLE_TESTABILITY = YES; ONLY_ACTIVE_ARCH = YES; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; DEBUG_INFORMATION_FORMAT = dwarf; }; name = Debug; };
+		5EC0DE000000000000000017 = {isa = XCBuildConfiguration; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; ENABLE_USER_SCRIPT_SANDBOXING = YES; IPHONEOS_DEPLOYMENT_TARGET = 26.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; CODE_SIGN_STYLE = Automatic; MARKETING_VERSION = 1.0; CURRENT_PROJECT_VERSION = 1; TARGETED_DEVICE_FAMILY = 1; SWIFT_COMPILATION_MODE = wholemodule; VALIDATE_PRODUCT = YES; DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; }; name = Release; };
+		5EC0DE000000000000000018 = {isa = XCBuildConfiguration; buildSettings = { ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = Info.plist; PRODUCT_BUNDLE_IDENTIFIER = com.shekelshekel.app; PRODUCT_NAME = ShekelShekel; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks"; ENABLE_PREVIEWS = YES; }; name = Debug; };
+		5EC0DE000000000000000019 = {isa = XCBuildConfiguration; buildSettings = { ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = Info.plist; PRODUCT_BUNDLE_IDENTIFIER = com.shekelshekel.app; PRODUCT_NAME = ShekelShekel; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks"; ENABLE_PREVIEWS = YES; }; name = Release; };
+		5EC0DE00000000000000000F = {isa = XCConfigurationList; buildConfigurations = (5EC0DE000000000000000018, 5EC0DE000000000000000019); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		5EC0DE00000000000000001A = {isa = XCBuildConfiguration; buildSettings = { GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = com.shekelshekel.app.uitests; PRODUCT_NAME = "$(TARGET_NAME)"; TEST_TARGET_NAME = ShekelShekel; }; name = Debug; };
+		5EC0DE00000000000000001B = {isa = XCBuildConfiguration; buildSettings = { GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = com.shekelshekel.app.uitests; PRODUCT_NAME = "$(TARGET_NAME)"; TEST_TARGET_NAME = ShekelShekel; }; name = Release; };
+		5EC0DE000000000000000012 = {isa = XCConfigurationList; buildConfigurations = (5EC0DE00000000000000001A, 5EC0DE00000000000000001B); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		5EC0DE000000000000000015 = {isa = XCConfigurationList; buildConfigurations = (5EC0DE000000000000000016, 5EC0DE000000000000000017); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+	};
+	rootObject = 5EC0DE000000000000000014;
+}

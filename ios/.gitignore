@@ -1,0 +1,5 @@
+build/
+build-device/
+out/
+*.log
+xcuserdata/

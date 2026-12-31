@@ -1,0 +1,25 @@
+{
+  "fill": { "automatic-gradient": "srgb:0.00000,0.47059,0.97255,1.00000" },
+  "groups": [
+    {
+      "name": "front",
+      "layers": [
+        { "glass": false, "image-name": "shekel.svg", "name": "shekel" },
+        { "glass": true, "image-name": "coin-front.svg", "name": "coin-front" }
+      ],
+      "shadow": { "kind": "neutral", "opacity": 0.5 },
+      "specular": true,
+      "translucency": { "enabled": false, "value": 0.5 }
+    },
+    {
+      "name": "back",
+      "layers": [
+        { "glass": true, "image-name": "coin-back.svg", "name": "coin-back" }
+      ],
+      "shadow": { "kind": "neutral", "opacity": 0.4 },
+      "specular": true,
+      "translucency": { "enabled": true, "value": 0.5 }
+    }
+  ],
+  "supported-platforms": { "squares": "shared" }
+}
