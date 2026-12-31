@@ -9,6 +9,10 @@ struct WebHost: UIViewRepresentable {
 
     func updateUIView(_ view: UIView, context: Context) {
         guard active, webView.superview !== view else { return }
+        if let previous = webView.superview, let copy = webView.snapshotView(afterScreenUpdates: false) {
+            previous.addSubview(copy)
+        }
+        view.subviews.forEach { $0.removeFromSuperview() }
         webView.frame = view.bounds
         view.addSubview(webView)
     }

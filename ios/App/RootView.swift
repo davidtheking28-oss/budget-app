@@ -6,7 +6,7 @@ struct RootView: View {
 
     private var selection: Binding<AppTab> {
         Binding(
-            get: { model.tab },
+            get: { model.adding ? .add : model.tab },
             set: { $0 == .add ? model.addExpense() : model.select($0) }
         )
     }
@@ -25,7 +25,7 @@ struct RootView: View {
             tab(.budget)
             tab(.analytics).badge(model.state.badge ? Text("!") : nil)
             Tab(AppTab.add.title, systemImage: AppTab.add.symbol, value: AppTab.add, role: .search) {
-                Color.clear
+                host(active: model.adding)
             }
         }
         .overlay(alignment: .top) {
@@ -59,10 +59,14 @@ struct RootView: View {
 
     private func tab(_ tab: AppTab) -> some TabContent<AppTab> {
         Tab(tab.title, systemImage: tab.symbol, value: tab) {
-            WebHost(webView: model.webView, active: model.tab == tab)
-                .ignoresSafeArea()
-                .toolbarVisibility(chromeHidden ? .hidden : .visible, for: .tabBar)
+            host(active: model.tab == tab && !model.adding)
         }
+    }
+
+    private func host(active: Bool) -> some View {
+        WebHost(webView: model.webView, active: active)
+            .ignoresSafeArea()
+            .toolbarVisibility(chromeHidden ? .hidden : .visible, for: .tabBar)
     }
 
     private func answer(_ request: ConfirmRequest, _ value: Bool) {

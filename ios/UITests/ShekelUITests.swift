@@ -44,6 +44,15 @@ final class ShekelUITests: XCTestCase {
         XCTAssertGreaterThan(greeting.frame.minY, monthButton.frame.maxY)
     }
 
+    func test0WarmUp() throws {
+        launchDemo()
+        waitForHome()
+        for title in ["תזרים", "סיכום", "משימות", "ראשי"] {
+            tabButton(title).tap()
+            Thread.sleep(forTimeInterval: 1.5)
+        }
+    }
+
     func test1Demo() throws {
         launchDemo()
         waitForHome()
@@ -93,6 +102,19 @@ final class ShekelUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 8))
         XCTAssertFalse(tabButton("ראשי").isHittable)
         try shot("08-add-expense")
+        field.tap()
+        field.typeText("סופר")
+        app.webViews.buttons["הבא"].firstMatch.tap()
+        let amount = app.webViews.buttons["סכום 50 שקלים"]
+        XCTAssertTrue(amount.waitForExistence(timeout: 5))
+        amount.tap()
+        try shot("08b-add-amount")
+        app.webViews.buttons["שמור עסקה"].tap()
+        let total = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "2,050")).firstMatch
+        XCTAssertTrue(total.waitForExistence(timeout: 10))
+        XCTAssertTrue(tabButton("ראשי").waitForExistence(timeout: 5))
+        XCTAssertTrue(tabButton("ראשי").isSelected)
+        try shot("08c-added")
     }
 
     func test3Dialogs() throws {

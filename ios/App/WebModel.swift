@@ -8,6 +8,7 @@ final class WebModel: NSObject {
 
     private(set) var state = PageState()
     private(set) var tab = AppTab.dashboard
+    private(set) var adding = false
     private(set) var toast: String?
     private(set) var loadFailed = false
     private(set) var ready = false
@@ -79,12 +80,20 @@ final class WebModel: NSObject {
     }
 
     func select(_ tab: AppTab) {
+        adding = false
         self.tab = tab
         show(tab.rawValue)
     }
 
     func openSettings() { show("settings") }
-    func addExpense() { call("hideFabHint();openAddTx();") }
+    func addExpense() {
+        adding = true
+        call("hideFabHint();openAddTx();")
+        Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            if !state.blocked { adding = false }
+        }
+    }
     func shiftMonth(_ delta: Int) { call("shiftMonth(delta)", ["delta": delta]) }
     func setMonth(year: Int, month: Int) { call("currentYear=y;currentMonth=m;refreshAll();", ["y": year, "m": month]) }
     func setMode(_ mode: String) { call("pickMode(mode)", ["mode": mode]) }
@@ -127,6 +136,7 @@ extension WebModel: WKScriptMessageHandler, WKScriptMessageHandlerWithReply {
         case "state":
             guard let json = body["value"] as? String,
                   let next = try? JSONDecoder().decode(PageState.self, from: Data(json.utf8)) else { return }
+            if state.blocked && !next.blocked { adding = false }
             state = next
             if let tab = AppTab(rawValue: next.page) { self.tab = tab }
             if !ready {
