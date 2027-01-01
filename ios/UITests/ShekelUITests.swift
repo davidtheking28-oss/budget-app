@@ -90,6 +90,7 @@ final class ShekelUITests: XCTestCase {
         XCTAssertTrue(app.buttons["עסקי"].waitForExistence(timeout: 5))
         try shot("06-account-menu")
         app.buttons["פרטי"].tap()
+        XCTAssertTrue(app.buttons["עסקי"].waitForNonExistence(timeout: 15))
         Thread.sleep(forTimeInterval: 1)
 
         app.buttons["הגדרות"].firstMatch.tap()

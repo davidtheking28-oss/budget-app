@@ -39,11 +39,10 @@ jobs:
           RUNTIME="com.apple.CoreSimulator.SimRuntime.iOS-${IOS/./-}"
           UDID=$(xcrun simctl create "iPhone 17 Pro $IOS" com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro "$RUNTIME")
           echo "UDID=$UDID" >> "$GITHUB_ENV"
-          xcrun simctl boot "$UDID"
-          xcrun simctl bootstatus "$UDID"
-          xcrun simctl spawn "$UDID" defaults write -g AppleLanguages -array he
-          xcrun simctl spawn "$UDID" defaults write -g AppleLocale he_IL
-          xcrun simctl shutdown "$UDID"
+          PREFS="$HOME/Library/Developer/CoreSimulator/Devices/$UDID/data/Library/Preferences"
+          mkdir -p "$PREFS"
+          defaults write "$PREFS/.GlobalPreferences.plist" AppleLanguages -array he
+          defaults write "$PREFS/.GlobalPreferences.plist" AppleLocale he_IL
           xcrun simctl boot "$UDID"
 
       - name: Build for simulator
