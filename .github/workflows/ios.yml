@@ -58,6 +58,11 @@ jobs:
           kill -INT $REC; wait $REC
           exit $CODE
 
+      - name: Crash reports
+        if: failure()
+        working-directory: ios
+        run: sleep 10; python3 crash.py
+
       - name: Package app
         if: always()
         working-directory: ios

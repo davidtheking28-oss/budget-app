@@ -146,6 +146,9 @@ final class ShekelUITests: XCTestCase {
         XCTAssertTrue(app.webViews.textFields["כתובת מייל"].waitForExistence(timeout: 90))
         XCTAssertFalse(tabButton("ראשי").exists && tabButton("ראשי").isHittable)
         try shot("14-live-login")
+        app.webViews.textFields["כתובת מייל"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        try shot("14b-keyboard")
         XCUIDevice.shared.press(.home)
         try shot("15-home-screen")
     }
