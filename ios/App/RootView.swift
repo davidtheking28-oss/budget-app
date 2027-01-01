@@ -6,9 +6,14 @@ struct RootView: View {
 
     private static let addIcon: UIImage = {
         let blue = UIColor(named: "AccentColor")!.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))
-        let style = UIImage.SymbolConfiguration(pointSize: 36, weight: .semibold)
-            .applying(UIImage.SymbolConfiguration(paletteColors: [.white, blue]))
-        return UIImage(systemName: AppTab.add.symbol, withConfiguration: style)!.withRenderingMode(.alwaysOriginal)
+        let plus = UIImage(systemName: "plus", withConfiguration: UIImage.SymbolConfiguration(pointSize: 21, weight: .bold))!
+            .withTintColor(.white, renderingMode: .alwaysOriginal)
+        let size = CGSize(width: 44, height: 44)
+        return UIGraphicsImageRenderer(size: size).image { context in
+            blue.setFill()
+            context.cgContext.fillEllipse(in: CGRect(origin: .zero, size: size))
+            plus.draw(at: CGPoint(x: (size.width - plus.size.width) / 2, y: (size.height - plus.size.height) / 2))
+        }.withRenderingMode(.alwaysOriginal)
     }()
 
     private var selection: Binding<AppTab> {
