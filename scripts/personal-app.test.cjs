@@ -749,7 +749,7 @@ test('the tasks badge counts only unseen, open advisor items and upcoming meetin
 
 
 function syncedFixedContext() {
-  const ctx=vm.createContext({Date,JSON,Map,Set,Math,Number,parseFloat,transactions:[],fixedExpenses:[],userSettings:{},FIXED_CATS:['חשמל','ביטוחים','החזר הלוואות + חיוב קבוע'],FIXED_AUTO:{'ביטוחים':()=>300,'החזר הלוואות + חיוב קבוע':()=>900},_syncMeta:{del:{tx:{}}},mk:(y,m)=>y+'-'+String(m+1).padStart(2,'0')});
+  const ctx=vm.createContext({Date,JSON,Map,Set,Math,Number,parseFloat,transactions:[],fixedExpenses:[],insurances:[],userSettings:{},FIXED_CATS:['חשמל','ביטוחים','החזר הלוואות + חיוב קבוע'],FIXED_AUTO:{'ביטוחים':()=>300,'החזר הלוואות + חיוב קבוע':()=>900},_syncMeta:{del:{tx:{}}},mk:(y,m)=>y+'-'+String(m+1).padStart(2,'0')});
   vm.runInContext(html.split('\n').find(line=>line.startsWith('function getEffectiveFixedCats()')),ctx);
   vm.runInContext(html.slice(html.indexOf('function _fxRow('),html.indexOf('function _fxRefreshTotal(')),ctx);
   for(const name of ['_savingCats','_isSavingCat','_fundPostsTx'])vm.runInContext(html.match(new RegExp('function '+name+'\\([^]*?\\n?\\}'))[0],ctx);
@@ -2617,6 +2617,22 @@ test('a new insurance expense under health is counted, an old imported one is st
     {type:'expense',cat:'ביטוחים',fx:true,amount:300,date:'2026-11-01'},{type:'expense',cat:'בריאות',desc:'ביטוח רכב',amount:300,date:'2026-11-05'}]});
   const sum=(y,m)=>ctx.getMonthTx(y,m).reduce((s,t)=>s+t.amount,0);
   assert.equal(sum(2027,0),750);assert.equal(sum(2026,10),300);
+});
+test('insurance written under health is not counted again on top of the same standing insurance',()=>{
+  const ctx=syncedFixedContext();ctx._curMonthKey=()=>'2027-01';
+  ctx.insurances=[{id:1,monthly:250},{id:2,monthly:150}];ctx.FIXED_AUTO={'ביטוחים':()=>400};
+  const row=(id,amount,desc='ביטוח רכב')=>({id,type:'expense',cat:'בריאות',desc,amount,date:'2027-01-05'});
+  const total=rows=>{ctx.transactions=[...rows,...ctx.transactions.filter(t=>t.fx)];ctx._fxApply();return ctx.transactions.filter(t=>t.cat==='בריאות'||t.cat==='ביטוחים').reduce((s,t)=>s+t.amount,0);};
+  assert.equal(total([]),400);
+  assert.equal(total([row('a',250)]),400);
+  assert.equal(total([row('a',250),row('b',150)]),400);
+  assert.equal(total([row('a',400)]),400);
+  assert.equal(total([row('a',250),row('b',250)]),650);
+  assert.equal(total([row('a',90,'ביטוח נסיעות')]),490);
+  assert.equal(total([row('a',250,'רופא')]),650);
+  assert.equal(total([{...row('a',250),cat:'ביטוחים'}]),400);
+  assert.equal(total([]),400);
+  assert.equal(ctx._fxApply(),false);
 });
 test('installed app back cancels an open question before touching the page behind it',()=>{
   let onBack,cancelled=0;

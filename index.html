@@ -9469,6 +9469,16 @@ function _fillMissedMonths(){
   if(last===_prevMonthKey(current)&&last>='2027-01'&&Object.keys(userSettings.incomeHistory||{}).some(k=>k<=last))changed=_fillMissedIncome(last)||changed;
   return changed;
 }
+function _insuranceUnderHealth(mkey,plan){
+  const due=insurances.filter(i=>!i.closed).map(i=>parseFloat(i.monthly)||0).filter(a=>a>0);
+  let paid=0;
+  transactions.filter(t=>!t.fx&&!t.recurring&&t.type==='expense'&&t.cat==='בריאות'&&(t.date||'')>='2027-01-01'&&t.date.startsWith(mkey)&&/^ביטוח/.test((t.desc||'').trim())).forEach(t=>{
+    const amount=+t.amount||0,i=due.findIndex(a=>Math.abs(a-amount)<1);
+    if(i>=0){paid+=due[i];due.splice(i,1);}
+    else if(!paid&&Math.abs(plan-amount)<1){paid=plan;due.length=0;}
+  });
+  return Math.min(plan,paid);
+}
 function _fxApply(){
   const mkey=_curMonthKey();
   let changed=false;
@@ -9483,9 +9493,11 @@ function _fxApply(){
     const linked=!!_fxRow(cat)?.linkedSource;
     const manual=transactions.filter(t=>!t.fx&&(t.type==='expense'||t.type==='saving')&&t.cat===cat&&(t.date||'').startsWith(mkey)&&t.desc!=='התאמת ביצוע (אשף תקציב)');
     const auto=transactions.find(t=>String(t.id)===_fxTxId(mkey,cat));
-    const plan=_fundPostsTx(cat)?_fxMonthly(cat):0;
-    if(manual.length){
-      const left=FIXED_AUTO[cat]&&!linked?Math.max(0,plan-manual.reduce((s,t)=>s+(+t.amount||0),0)):0;
+    const full=_fundPostsTx(cat)?_fxMonthly(cat):0;
+    const underHealth=cat==='ביטוחים'&&full>0?_insuranceUnderHealth(mkey,full):0;
+    const plan=full-underHealth;
+    if(manual.length||underHealth){
+      const left=!manual.length?plan:FIXED_AUTO[cat]&&!linked?Math.max(0,plan-manual.reduce((s,t)=>s+(+t.amount||0),0)):0;
       if(auto){if(auto.amount!==left){auto.amount=left;changed=true;}}
       else if(left>0)changed=_fxUpsert(mkey,cat,left,true)||changed;
       return;
