@@ -61,7 +61,10 @@ jobs:
       - name: Crash reports
         if: failure()
         working-directory: ios
-        run: sleep 10; python3 crash.py
+        run: |
+          sleep 10
+          python3 crash.py
+          xcrun simctl spawn "$UDID" log show --last 15m --predicate 'process == "ShekelShekel" AND eventMessage CONTAINS "load failed"' | sed 's/^/CRASH /'
 
       - name: Package app
         if: always()

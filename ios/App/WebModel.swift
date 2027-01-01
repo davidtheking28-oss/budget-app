@@ -20,6 +20,7 @@ final class WebModel: NSObject {
     @ObservationIgnored private var popup: WKWebView?
     @ObservationIgnored private var downloadURL: URL?
     @ObservationIgnored private let start: URL
+    @ObservationIgnored private var retries = 0
 
     var isOnTab: Bool { AppTab(rawValue: state.page) != nil }
 
@@ -76,6 +77,7 @@ final class WebModel: NSObject {
 
     func load() {
         loadFailed = false
+        retries = 0
         webView.load(URLRequest(url: start))
     }
 
@@ -196,7 +198,14 @@ extension WebModel: WKNavigationDelegate, WKUIDelegate {
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        if (error as? URLError)?.code != .cancelled { loadFailed = true }
+        NSLog("load failed: %@", error as NSError)
+        guard (error as? URLError)?.code != .cancelled else { return }
+        guard retries < 2 else { return loadFailed = true }
+        retries += 1
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            webView.load(URLRequest(url: start))
+        }
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
