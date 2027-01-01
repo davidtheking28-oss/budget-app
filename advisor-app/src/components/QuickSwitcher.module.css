@@ -1,14 +1,13 @@
 .overlay {
   position: fixed;
   inset: 0;
-  background: var(--scrim);
-  backdrop-filter: blur(3px);
+  background: rgba(10, 20, 38, .28);
   z-index: var(--z-overlay);
   display: flex;
   align-items: flex-start;
   justify-content: center;
   padding-top: 14vh;
-  animation: fadeIn 0.15s ease both;
+  animation: fadeIn 0.15s ease;
   overscroll-behavior: contain;
 }
 
@@ -29,11 +28,11 @@
 .panel {
   width: 480px;
   max-width: 92vw;
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-  border: 1px solid var(--border-strong);
+  background: var(--glass-menu);
+  backdrop-filter: blur(32px) saturate(180%);
+  border: 1px solid var(--glass-line);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lift);
+  box-shadow: inset 0 1px 0 var(--glass-edge), var(--shadow-lift);
   overflow: hidden;
   animation: riseIn var(--motion) var(--ease-out-expo) both;
 }
@@ -60,10 +59,7 @@
   box-sizing: border-box;
 }
 
-.input:focus-visible {
-  background: rgba(var(--accent-rgb), 0.03);
-  box-shadow: inset 0 0 0 2px rgba(var(--accent-rgb), 0.35);
-}
+.input:focus-visible { outline: none; }
 
 .list {
   max-height: 320px;

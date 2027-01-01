@@ -292,3 +292,21 @@ h1, h2, h3 {
 html.a11y-contrast { filter: contrast(1.25); }
 
 input::placeholder, textarea::placeholder { color: var(--text2) !important; opacity: 1; }
+
+:root {
+  --glass: rgba(255, 255, 255, 0.5);
+  --glass-menu: rgba(255, 255, 255, 0.78);
+  --glass-edge: rgba(255, 255, 255, 0.9);
+  --glass-line: rgba(15, 29, 51, 0.1);
+  --glass-shadow: 0 1px 2px rgba(15, 29, 51, 0.06), 0 10px 30px -8px rgba(15, 29, 51, 0.2);
+}
+:root[data-theme="dark"] {
+  --glass: rgba(38, 50, 69, 0.5);
+  --glass-menu: rgba(30, 41, 58, 0.8);
+  --glass-edge: rgba(255, 255, 255, 0.16);
+  --glass-line: rgba(232, 238, 246, 0.12);
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px -8px rgba(0, 0, 0, 0.6);
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root, :root[data-theme="dark"] { --glass: var(--surface); --glass-menu: var(--surface); }
+}
