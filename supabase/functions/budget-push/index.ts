@@ -1,6 +1,6 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import * as webpush from 'jsr:@negrel/webpush@0.5.0'
-import { clientDocumentsNotice, clientRequestNotice, meetingConfirmedNotice, meetingEveNotice } from './notices.ts'
+import { clientDocumentsNotice, clientRequestNotice, meetingConfirmedNotice, meetingEveNotice, meetingInviteNotice } from './notices.ts'
 import { isConnectorToken } from '../_shared/connector.js'
 
 const CORS = {
@@ -91,19 +91,15 @@ Deno.serve(async (req) => {
       global: { headers: { Authorization: authHeader } },
     })
     const { data: meeting } = await userClient.from('advisor_meetings')
-      .select('id,client_id,scheduled_at,notes,for_client,status')
+      .select('id,client_id,scheduled_at,notes,for_client,status,requested_by_client')
       .eq('id', meetingId).maybeSingle()
     if (!meeting) return new Response(JSON.stringify({ error: 'not_found' }), { status: 404, headers: CORS })
-    if (!meeting.for_client || (confirmed && meeting.status !== 'confirmed')) return new Response(JSON.stringify({ sent: 0 }), { headers: CORS })
+    const notice = confirmed ? (meeting.status === 'confirmed' ? meetingConfirmedNotice(meeting) : null) : meetingInviteNotice(meeting)
+    if (!meeting.for_client || !notice) return new Response(JSON.stringify({ sent: 0 }), { headers: CORS })
 
     const { data: allSubs } = await admin.from('push_subscriptions').select('*').eq('user_id', meeting.client_id)
     const subs = (allSubs || []).filter((sub) => sub.prefs?.advisor !== false)
     if (!subs.length) return new Response(JSON.stringify({ sent: 0 }), { headers: CORS })
-
-    const when = new Date(meeting.scheduled_at).toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })
-    const notice = confirmed
-      ? meetingConfirmedNotice(meeting)
-      : { kind: 'advisor_meeting', key: meeting.id, title: 'פגישה חדשה מהיועץ — נדרש אישור 🗓️', body: `${meeting.notes || 'פגישת ייעוץ'} · ${when} · אשר בפתיחת האפליקציה` }
 
     // Same (user_id, kind, key) tuple the daily cron uses for this same meeting — whichever
     // path runs first wins the insert, so the two can never both send.
@@ -406,8 +402,8 @@ Deno.serve(async (req) => {
         notifications.push({ kind: 'advisor_task', key: t.id, title: 'משימה חדשה מהיועץ 📋', body: t.title })
       }
       for (const m of meetingsRes.data || []) {
-        const when = new Date(m.scheduled_at).toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })
-        if (!m.requested_by_client) notifications.push({ kind: 'advisor_meeting', key: m.id, title: 'פגישה חדשה מהיועץ — נדרש אישור 🗓️', body: `${m.notes || 'פגישת ייעוץ'} · ${when} · אשר בפתיחת האפליקציה` })
+        const invite = meetingInviteNotice(m)
+        if (invite) notifications.push(invite)
         const eve = meetingEveNotice(m, tomorrow)
         if (eve) notifications.push(eve)
         // Same-day nudge, separate key so it doesn't collide with the "new meeting"

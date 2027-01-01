@@ -13,6 +13,19 @@ const ilDay = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZ
 const ilTime = (iso: string) =>
   new Date(iso).toLocaleTimeString('he-IL', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' })
 
+export function meetingInviteNotice(m: MeetingRow): Notice | null {
+  if (m.status !== 'pending' || m.requested_by_client) return null
+  const when = new Date(m.scheduled_at).toLocaleString('he-IL', {
+    timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit',
+  })
+  return {
+    kind: 'advisor_meeting',
+    key: `${m.id}:${m.scheduled_at}`,
+    title: 'פגישה חדשה מהיועץ — נדרש אישור 🗓️',
+    body: `${m.notes || 'פגישת ייעוץ'} · ${when} · אשר בפתיחת האפליקציה`,
+  }
+}
+
 export function meetingConfirmedNotice(m: MeetingRow): Notice {
   const when = new Date(m.scheduled_at).toLocaleString('he-IL', {
     timeZone: 'Asia/Jerusalem', weekday: 'long', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit',

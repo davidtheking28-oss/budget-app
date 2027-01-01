@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { meetingConfirmedNotice, meetingEveNotice } from '../../../supabase/functions/budget-push/notices.ts';
+import { meetingConfirmedNotice, meetingEveNotice, meetingInviteNotice } from '../../../supabase/functions/budget-push/notices.ts';
 
 const meeting = (over = {}) => ({ id: 'm1', scheduled_at: '2026-11-25T10:00:00Z', notes: null, status: 'confirmed', requested_by_client: true, ...over });
 
 describe('meeting notices sent to the client', () => {
+  it('asks for approval only while an advisor meeting is waiting, and again when its time moves', () => {
+    const open = over => meeting({ status: 'pending', requested_by_client: false, ...over });
+    expect(meetingInviteNotice(open()).body).toContain('12:00');
+    expect(meetingInviteNotice(open()).key).not.toBe(meetingInviteNotice(open({ scheduled_at: '2026-11-26T10:00:00Z' })).key);
+    expect(meetingInviteNotice(open({ status: 'confirmed' }))).toBeNull();
+    expect(meetingInviteNotice(open({ status: 'declined' }))).toBeNull();
+    expect(meetingInviteNotice(open({ requested_by_client: true }))).toBeNull();
+  });
   it('announces an approved meeting with the weekday and Israel time', () => {
     const n = meetingConfirmedNotice(meeting({ scheduled_at: '2026-11-24T10:00:00Z' }));
     expect(n.kind).toBe('advisor_meeting_confirmed');
