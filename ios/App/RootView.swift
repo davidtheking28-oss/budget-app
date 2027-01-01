@@ -4,6 +4,13 @@ struct RootView: View {
     let model: WebModel
     @State private var pickingMonth = false
 
+    private static let addIcon: UIImage = {
+        let blue = UIColor(named: "AccentColor")!.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))
+        let style = UIImage.SymbolConfiguration(pointSize: 36, weight: .semibold)
+            .applying(UIImage.SymbolConfiguration(paletteColors: [.white, blue]))
+        return UIImage(systemName: AppTab.add.symbol, withConfiguration: style)!.withRenderingMode(.alwaysOriginal)
+    }()
+
     private var selection: Binding<AppTab> {
         Binding(
             get: { model.adding ? .add : model.tab },
@@ -22,11 +29,14 @@ struct RootView: View {
         TabView(selection: selection) {
             tab(.dashboard)
             tab(.transactions)
+            Tab(value: AppTab.add) {
+                host(active: model.adding)
+            } label: {
+                Image(uiImage: Self.addIcon)
+            }
+            .accessibilityLabel(AppTab.add.title)
             tab(.budget)
             tab(.analytics).badge(model.state.badge ? Text("!") : nil)
-            Tab(AppTab.add.title, systemImage: AppTab.add.symbol, value: AppTab.add, role: .search) {
-                host(active: model.adding)
-            }
         }
         .overlay(alignment: .top) {
             if !chromeHidden {

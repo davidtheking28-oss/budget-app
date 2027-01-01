@@ -98,7 +98,10 @@ final class ShekelUITests: XCTestCase {
         app.buttons["סגירה"].tap()
         XCTAssertTrue(app.buttons["הגדרות"].waitForExistence(timeout: 5))
 
-        app.buttons["רשום הוצאה"].firstMatch.tap()
+        let add = tabButton("רשום הוצאה")
+        XCTAssertLessThan(add.frame.midX, tabButton("תזרים").frame.minX)
+        XCTAssertGreaterThan(add.frame.midX, tabButton("סיכום").frame.maxX)
+        add.tap()
         let field = app.webViews.textFields["תיאור הוצאה"]
         XCTAssertTrue(field.waitForExistence(timeout: 8))
         XCTAssertFalse(tabButton("ראשי").isHittable)

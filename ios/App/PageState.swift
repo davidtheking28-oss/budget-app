@@ -19,7 +19,7 @@ enum AppTab: String, CaseIterable {
         case .transactions: "list.bullet"
         case .budget: "creditcard"
         case .analytics: "checklist"
-        case .add: "plus"
+        case .add: "plus.circle.fill"
         }
     }
 }
