@@ -12,7 +12,7 @@ export function meetingEvents(meetings, clients, now = new Date(), deals = []) {
     const end = Math.min(1440, minute + 60);
     const status = meetingPresentationStatus(m, now);
     return {
-      id: 'meeting-' + m.id, meetingId: m.id, clientId: m.client_id,
+      id: 'meeting-' + m.id, meetingId: m.id, clientId: m.client_id, byClient: !!m.requested_by_client,
       date: `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`,
       s: `${pad(start.getHours())}:${pad(start.getMinutes())}`,
       e: `${pad(Math.floor(end / 60))}:${pad(end % 60)}`,

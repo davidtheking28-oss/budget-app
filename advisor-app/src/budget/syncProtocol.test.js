@@ -224,7 +224,7 @@ it('syncs all linked fixed sources with monthly equivalents and excludes finishe
     subscriptions: [{ active: true, cycle: 'annual', amount: 120 }, { active: true, cycle: 'weekly', amount: 10 }, { active: false, amount: 900 }],
     education: [{ monthly: 150 }], annualExpenses: [{ annual: 1000 }]
   });
-  expect(patch.budgets).toMatchObject({ 'משכנתא': 2000, 'עסקאות בתשלומים': 100, 'מנויים ושירותים': 53.3, 'חינוך, חוגים וקייטנות': 150, 'הוצאות שנתיות (חלק חודשי)': 83.33 });
+  expect(patch.budgets).toMatchObject({ 'משכנתא': 2000, 'עסקאות בתשלומים': 100, 'מנויים ושירותים': 53.33, 'חינוך, חוגים וקייטנות': 150, 'הוצאות שנתיות (חלק חודשי)': 83.33 });
 });
 
 it('does not bring back a mapped coaching row after its payments ended', () => {

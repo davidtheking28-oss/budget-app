@@ -268,6 +268,18 @@ export default function Planner({ advisorId }) {
     return () => { alive = false; window.clearInterval(timer); window.removeEventListener('focus', onFocus); window.removeEventListener('online', onFocus); };
   }, [advisorId]);
 
+  const navState = useRef(null);
+  navState.current = saveStatus;
+  useEffect(() => {
+    const ask = e => {
+      if (navState.current === 'error') e.detail.pending.push(Promise.resolve(window.confirm('השינויים האחרונים ביומן לא נשמרו. לעבור בלי לשמור?')));
+    };
+    window.addEventListener('budget:before-navigate', ask);
+    return () => window.removeEventListener('budget:before-navigate', ask);
+  }, []);
+
+  const clientBooking = (date, s, e) => meetings.find(m => m.byClient && m.date === date && mins(m.s) < mins(e) && (mins(m.s) + 60) > mins(s));
+
   const calendarEvents = useMemo(() => {
     const events = Object.fromEntries(Object.entries(data?.events || {}).map(([date, items]) => [date, [...items]]));
     for (const meeting of meetings) events[meeting.date] = [...(events[meeting.date] || []), meeting];
@@ -336,6 +348,9 @@ export default function Planner({ advisorId }) {
     }
     const events = { ...data.events };
     const { date, ...rest } = form;
+    const moved = !(events[date] || []).some(x => x.s === form.s && x.e === form.e);
+    const booked = moved && clientBooking(date, form.s, form.e);
+    if (booked) { toast(`יש פגישה שלקוח קבע בשעה ${booked.s}. בחר שעה אחרת, או בטל קודם את הפגישה`, 'error'); return false; }
     if (form.id) {
       for (const k of Object.keys(events)) if (events[k].some(x => x.id === form.id)) events[k] = events[k].filter(x => x.id !== form.id);
     }
@@ -345,6 +360,7 @@ export default function Planner({ advisorId }) {
     commit({ ...data, events });
     setDraft(null);
     setCursor(fromIso(date));
+    return true;
   }
 
   function deleteEvent(form) {
@@ -356,14 +372,17 @@ export default function Planner({ advisorId }) {
 
   }
 
-  function blockHours({ date, s, e }) {
-    saveEvent({ id: null, date, s, e, t: 'rest', n: BLOCK_NAME, o: '' });
+  async function blockHours({ date, s, e }) {
+    if (!await saveEvent({ id: null, date, s, e, t: 'rest', n: BLOCK_NAME, o: '' })) return;
     setAvailabilityOpen(false);
-    toast('השעות נחסמו ללקוחות', 'success');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await saveChain.current;
+    if (navState.current !== 'error') toast('השעות נחסמו ללקוחות', 'success');
   }
 
   function copyWeek() {
     const events = { ...data.events };
+    let skipped = 0;
     for (let i = 0; i < 7; i++) {
       const list = data.events[isoOf(addDays(weekStart, i))] || [];
       if (!list.length) continue;
@@ -371,8 +390,12 @@ export default function Planner({ advisorId }) {
       const existing = data.events[target] || [];
       const same = x => JSON.stringify({ ...x, id: null, done: null });
       const taken = new Set(existing.map(same));
-      events[target] = [...existing, ...list.filter(x => !taken.has(same(x))).map(x => ({ ...x, id: newId() }))];
+      const fresh = list.filter(x => !taken.has(same(x)));
+      const free = fresh.filter(x => !clientBooking(target, x.s, x.e));
+      skipped += fresh.length - free.length;
+      events[target] = [...existing, ...free.map(x => ({ ...x, id: newId() }))];
     }
+    if (skipped) toast(skipped === 1 ? 'אירוע אחד לא הועתק, כי לקוח קבע פגישה באותה שעה' : `${skipped} אירועים לא הועתקו, כי לקוחות קבעו פגישות באותן שעות`, 'info');
     commit({ ...data, events });
     setCursor(addDays(weekStart, 7));
 

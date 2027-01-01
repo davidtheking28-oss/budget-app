@@ -6,8 +6,13 @@ import { toast } from '../toast.js';
 export function addItem(save, key, item) {
   return save(cur => ({ [key]: [...(cur[key] || []), { id: Date.now() + Math.random(), ...item }] }));
 }
-export function updateItem(save, key, id, patch) {
-  return save(cur => ({ [key]: (cur[key] || []).map(x => x.id === id ? { ...x, ...patch } : x) }));
+export async function updateItem(save, key, id, patch) {
+  let found = false;
+  const ok = await save(cur => {
+    found = (cur[key] || []).some(x => x.id === id);
+    return { [key]: (cur[key] || []).map(x => x.id === id ? { ...x, ...patch } : x) };
+  });
+  return ok && found;
 }
 export async function removeItem(save, key, id, message = 'הפריט נמחק') {
   let removed;

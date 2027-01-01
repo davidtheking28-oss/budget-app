@@ -156,6 +156,13 @@ export default function Crm({ view = 'client', action, advisorId, clientId, emai
 
   const dirty = savingProfile || savingTask || savingMeeting || profileChanged || Object.entries(meetingDirty).some(([id, value]) => value && meetings.some(m => m.id === id)) || !!taskTitle.trim() || !!meetingAt || !!meetingNotes.trim() || taskChanged || meetingChanged;
   useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
+  const typed = profileChanged || !!taskTitle.trim() || !!meetingAt || !!meetingNotes.trim() || taskChanged || meetingChanged;
+  useEffect(() => {
+    if (!typed) return;
+    const ask = e => e.detail.pending.push(Promise.resolve(window.confirm('יש פרטים שהוקלדו ועוד לא נשמרו. לעבור בלי לשמור?')));
+    window.addEventListener('budget:before-navigate', ask);
+    return () => window.removeEventListener('budget:before-navigate', ask);
+  }, [typed]);
   useEffect(() => {
     if (!dirty) return;
     const warn = e => { e.preventDefault(); e.returnValue = ''; };

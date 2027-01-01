@@ -548,7 +548,7 @@ test('cloud name fills an empty local name even when local settings look newer',
   const cloudRow={updated_at:'2026-10-15T07:00:00.000Z',sync_meta:{},settings:{name:'David',partnerName:'',incomeSources:[]}};
   const query={select:()=>query,eq:()=>query,maybeSingle:async()=>({data:cloudRow,error:null})};
   const localStorage=storage({budget_local_owner:'u1',budget_settings_ts:String(Date.parse('2026-10-15T08:00:00.000Z'))});
-  const ctx=functions(['_settingsBase','_saveSettingsBase','_mergeList3','_mergeSettings3','_loadFromCloud'],{_advisorAssets:[],_advisorOverdraft:{balance:0},_advisorMortgage:null,localStorage,_cloudUser:{id:'u1'},_sb:{from:()=>query},_localAccountReady:true,_getDataUserId:()=>'u1',_activeMode:'personal',_modeKey:k=>k,_syncMeta:{},_mergeMeta:a=>a,_buildMerged:()=>({}),_applyMerged:()=>false,_advisorAssets:[],_advisorOverdraft:{},userSettings:{name:'',partnerName:'',incomeSources:[]},_seedIncomeHistory:()=>{},_syncCurrentIncome:()=>{},refreshAll:()=>{},_decideOnboarding:()=>{},_syncPlan:()=>false,_mergePlanHistory:()=>undefined,_syncPending:false,_setSyncState:()=>{},renderCloudSection:()=>{},scheduleCloudSave:()=>{},_householdOwner:null,_doCloudSave:async()=>{},_DEBUG:false});
+  const ctx=functions(['_settingsBase','_saveSettingsBase','_mergeList3','_mergeSettings3','_loadFromCloud'],{_cloudLoadFailed(){},_advisorAssets:[],_advisorOverdraft:{balance:0},_advisorMortgage:null,localStorage,_cloudUser:{id:'u1'},_sb:{from:()=>query},_localAccountReady:true,_getDataUserId:()=>'u1',_activeMode:'personal',_modeKey:k=>k,_syncMeta:{},_mergeMeta:a=>a,_buildMerged:()=>({}),_applyMerged:()=>false,_advisorAssets:[],_advisorOverdraft:{},userSettings:{name:'',partnerName:'',incomeSources:[]},_seedIncomeHistory:()=>{},_syncCurrentIncome:()=>{},refreshAll:()=>{},_decideOnboarding:()=>{},_syncPlan:()=>false,_mergePlanHistory:()=>undefined,_syncPending:false,_setSyncState:()=>{},renderCloudSection:()=>{},scheduleCloudSave:()=>{},_householdOwner:null,_doCloudSave:async()=>{},_DEBUG:false});
   await ctx._loadFromCloud(true);
   assert.equal(ctx.userSettings.name,'David');
   assert.equal(JSON.parse(localStorage.getItem('budget_settings')).name,'David');
@@ -856,14 +856,14 @@ test('client task update failure restores the open state and allows retry',async
 
 test('installed app back closes the top nested sheet rather than its parent',()=>{
   let onBack;const closed=[];const sheets=new Set(['addTxSheet','moveCatSheet']);
-  const ctx=functions(['initBackButton'],{window:{matchMedia:()=>({matches:true}),addEventListener:(name,fn)=>{if(name==='popstate')onBack=fn;}},navigator:{standalone:true},history:{pushState:()=>{}},_openSheets:sheets,document:{getElementById:id=>({id}),querySelector:()=>({id:'addTxSheet'})},closeSheet:id=>{closed.push(id);sheets.delete(id);},closeMonthSheet:()=>{}});
+  const ctx=functions(['initBackButton'],{window:{matchMedia:()=>({matches:true}),addEventListener:(name,fn)=>{if(name==='popstate')onBack=fn;}},navigator:{standalone:true},history:{pushState:()=>{}},_openSheets:sheets,document:{getElementById:id=>({id}),querySelector:s=>s.startsWith('#confirmOverlay')?null:{id:'addTxSheet'}},closeSheet:id=>{closed.push(id);sheets.delete(id);},closeMonthSheet:()=>{}});
   ctx.initBackButton();onBack();assert.deepEqual(closed,['moveCatSheet']);assert.equal(sheets.has('addTxSheet'),true);
   onBack();assert.deepEqual(closed,['moveCatSheet','addTxSheet']);
 });
 
 test('installed app back still closes the month picker when no sheet is open',()=>{
   let onBack;let closed=false;
-  const ctx=functions(['initBackButton'],{window:{matchMedia:()=>({matches:true}),addEventListener:(name,fn)=>{if(name==='popstate')onBack=fn;}},navigator:{standalone:true},history:{pushState:()=>{}},_openSheets:new Set(),document:{querySelector:()=>({id:'monthSheetOverlay'})},closeMonthSheet:()=>{closed=true;}});
+  const ctx=functions(['initBackButton'],{window:{matchMedia:()=>({matches:true}),addEventListener:(name,fn)=>{if(name==='popstate')onBack=fn;}},navigator:{standalone:true},history:{pushState:()=>{}},_openSheets:new Set(),document:{querySelector:s=>s.startsWith('#confirmOverlay')?null:{id:'monthSheetOverlay'}},closeMonthSheet:()=>{closed=true;}});
   ctx.initBackButton();onBack();assert.equal(closed,true);
 });
 
@@ -954,7 +954,7 @@ test('switching modes waits for the upload of the old mode to finish',async()=>{
   assert.equal(ctx._activeMode,'business');
 });
 test('reading the business budget restores the personal data even after an error',()=>{
-  const ctx=functions(['_withSide'],{_rollPlan:()=>false});
+  const ctx=functions(['_withSide'],{_rollPlan:()=>false,_dueIncome:()=>[]});
   vm.runInContext("var _activeMode='personal',transactions=['p'],budgets={p:1},fixedExpenses=['p'],loans=['p'],payments=['p'],subscriptions=['p'],insurances=['p'],userSettings={name:'p'}",ctx);
   const seen=ctx._withSide('business',{transactions:['b'],settings:{name:'b'}},()=>[ctx._activeMode,ctx.transactions[0],ctx.userSettings.name]);
   assert.deepEqual([...seen],['business','b','b']);
@@ -973,7 +973,7 @@ test('the kept copy of the other side asks for a redraw only when it changed',()
 test('the flow table reads the same from the home side and from the business side',()=>{
   const side=(inc,fixed)=>({plan:joinSide(inc,fixed),actual:joinSide(inc,fixed)});
   const run=mode=>{
-    const ctx=functions(['_sumJoined','_sumJoinMonth','_sumFlowOf','_withSide','mk'],{_rollPlan:()=>false,currentYear:2026,currentMonth:11,
+    const ctx=functions(['_sumJoined','_sumJoinMonth','_sumFlowOf','_withSide','mk'],{_rollPlan:()=>false,_dueIncome:()=>[],currentYear:2026,currentMonth:11,
       _sumFigures:()=>null,_incomeSourcesFor:()=>null,getMonthTx:()=>null});
     vm.runInContext("var _activeMode,transactions=[],budgets={},fixedExpenses=[],loans=[],payments=[],subscriptions=[],insurances=[],userSettings={}",ctx);
     const data={personal:{settings:{side:side(9245,3205),sources:[{name:'הכנסה',amount:9245,ofBusiness:true}]}},business:{settings:{side:side(11000,1155)}}};
@@ -1094,7 +1094,7 @@ test('cash flow expansion restores keyboard focus without changing the scroll po
 test('advisor budget settings without a profile name are applied and refresh the client',async()=>{
   const cloudRow={updated_at:'2026-11-04T08:00:00Z',sync_meta:{},settings:{customCats:['תקציב מותאם'],incomeSources:[{name:'שכר',amount:4000}]}};
   const query={select:()=>query,eq:()=>query,maybeSingle:async()=>({data:cloudRow,error:null})};let refreshes=0;
-  const ctx=functions(['_settingsBase','_saveSettingsBase','_mergeList3','_mergeSettings3','_loadFromCloud'],{_advisorAssets:[],_advisorOverdraft:{balance:0},_advisorMortgage:null,localStorage:storage({budget_local_owner:'u1'}),_cloudUser:{id:'u1'},_sb:{from:()=>query},_localAccountReady:true,_getDataUserId:()=>'u1',_activeMode:'personal',_modeKey:k=>k,_syncMeta:{},_mergeMeta:a=>a,_buildMerged:()=>({}),_applyMerged:()=>false,userSettings:{},_seedIncomeHistory:()=>{},_syncCurrentIncome:()=>{},refreshAll:()=>{refreshes++;},_decideOnboarding:()=>{},_syncPlan:()=>false,_mergePlanHistory:()=>undefined,_syncPending:false,_setSyncState:()=>{},renderCloudSection:()=>{},scheduleCloudSave:()=>{},_householdOwner:null,_doCloudSave:async()=>{},_DEBUG:false});
+  const ctx=functions(['_settingsBase','_saveSettingsBase','_mergeList3','_mergeSettings3','_loadFromCloud'],{_cloudLoadFailed(){},_advisorAssets:[],_advisorOverdraft:{balance:0},_advisorMortgage:null,localStorage:storage({budget_local_owner:'u1'}),_cloudUser:{id:'u1'},_sb:{from:()=>query},_localAccountReady:true,_getDataUserId:()=>'u1',_activeMode:'personal',_modeKey:k=>k,_syncMeta:{},_mergeMeta:a=>a,_buildMerged:()=>({}),_applyMerged:()=>false,userSettings:{},_seedIncomeHistory:()=>{},_syncCurrentIncome:()=>{},refreshAll:()=>{refreshes++;},_decideOnboarding:()=>{},_syncPlan:()=>false,_mergePlanHistory:()=>undefined,_syncPending:false,_setSyncState:()=>{},renderCloudSection:()=>{},scheduleCloudSave:()=>{},_householdOwner:null,_doCloudSave:async()=>{},_DEBUG:false});
   await ctx._loadFromCloud(true);
   assert.deepEqual(Array.from(ctx.userSettings.customCats||[]),['תקציב מותאם']);
   assert.equal(ctx.userSettings.incomeSources[0].amount,4000);
@@ -1139,7 +1139,7 @@ test('income summaries match names with surrounding spaces without counting the 
 });
 test('automatic income posting recognizes normalized names and never posts duplicate source names twice',()=>{
   const now=new Date();const key=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');let saves=0;
-  const ctx=functions(['_pendingIncomeSources','checkRecurringIncome'],{daysInMonth:()=>31,currentYear:now.getFullYear(),currentMonth:now.getMonth(),mk:()=>key,_modeKey:k=>k,userSettings:{incomeSources:[{name:'שכר',amount:1000,day:1},{name:' שכר ',amount:1000,day:1}]},transactions:[],localISO:()=>key+'-01',saveData:()=>{saves++;},refreshAll:()=>{},showUndoToast:()=>{},esc:s=>s});
+  const ctx=functions(['_pendingIncomeSources','_incomeTxId','_incomeSettled','_incomePosted','_dueIncome','checkRecurringIncome'],{_syncMeta:{del:{tx:{}}},daysInMonth:()=>31,currentYear:now.getFullYear(),currentMonth:now.getMonth(),mk:()=>key,_modeKey:k=>k,userSettings:{incomeSources:[{name:'שכר',amount:1000,day:1},{name:' שכר ',amount:1000,day:1}]},transactions:[],localISO:()=>key+'-01',saveData:()=>{saves++;},refreshAll:()=>{},showUndoToast:()=>{},esc:s=>s});
   ctx.checkRecurringIncome();assert.equal(ctx.transactions.length,1);assert.equal(saves,1);
   saves=0;ctx.transactions=[{id:1,type:'income',desc:' שכר ',amount:1000,date:key+'-01'}];ctx.localStorage=storage();
   ctx.checkRecurringIncome();assert.equal(ctx.transactions.length,1);assert.equal(saves,0);
@@ -1237,7 +1237,7 @@ test('client-requested pending meetings never show the client an approval button
 function applePayContext(rows,over={}) {
   const log=[];
   const query={select(){return query;},eq(){return query;},order(){return query;},limit(){return Promise.resolve({data:rows,error:null});},delete(){return {in(_c,ids){return {eq(){log.push('delete:'+ids.join(','));return Promise.resolve({error:null});}};}};}};
-  const ctx=functions(['pullIncomingExpenses'],{_applePayPulling:false,_voteMerchant(d,c){log.push('vote:'+d+':'+c);},_aiCatCache:new Map(),_aiCategorizeMerchant:async()=>null,_sb:{from:()=>query},_cloudUser:{id:'u1'},_activeMode:'personal',_localAccountReady:true,document:{hidden:false},navigator:{onLine:true},transactions:[],categorize:d=>d.includes('שופרסל')?'מזון לבית':null,localISO:d=>d.toISOString().slice(0,10),saveData(){log.push('save');},refreshAll(){log.push('refresh');},showToast(m){log.push('toast:'+m);},localStorage:(()=>{const m=new Map();return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};})(),confirmSheet(o){log.push('sheet:'+o.title);return Promise.resolve(true);},_canWriteLocalData:()=>true,...over});
+  const ctx=functions(['pullIncomingExpenses'],{_localSaveFailed:false,_applePayPulling:false,_voteMerchant(d,c){log.push('vote:'+d+':'+c);},_aiCatCache:new Map(),_aiCategorizeMerchant:async()=>null,_sb:{from:()=>query},_cloudUser:{id:'u1'},_activeMode:'personal',_localAccountReady:true,document:{hidden:false},navigator:{onLine:true},transactions:[],categorize:d=>d.includes('שופרסל')?'מזון לבית':null,localISO:d=>d.toISOString().slice(0,10),saveData(){log.push('save');},refreshAll(){log.push('refresh');},showToast(m){log.push('toast:'+m);},localStorage:(()=>{const m=new Map();return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};})(),confirmSheet(o){log.push('sheet:'+o.title);return Promise.resolve(true);},_canWriteLocalData:()=>true,...over});
   return {ctx,log};
 }
 
@@ -1726,7 +1726,7 @@ test('the client is reminded in the app a day before an approved meeting and on 
 test('a background refresh never closes or restarts onboarding, and a killed one resumes',()=>{
   const store=new Map(),classes=new Set();let input={value:''};
   const overlay={classList:{contains:c=>classes.has(c),add:c=>classes.add(c),remove:c=>classes.delete(c)}};
-  const ctx=functions(['_hasRealData','showOnboarding','skipOnboarding','_decideOnboarding'],{onboardStep:0,_advisorLink:{status:'active'},userSettings:{name:'',incomeSources:[]},transactions:[],budgets:{},
+  const ctx=functions(['_hasRealData','showOnboarding','skipOnboarding','_decideOnboarding'],{_loadBlocked:false,onboardStep:0,_advisorLink:{status:'active'},userSettings:{name:'',incomeSources:[]},transactions:[],budgets:{},
     localStorage:{getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},
     document:{getElementById:id=>id==='onboardOverlay'?overlay:id==='obNameInput'?input:null},renderOnboardStep:()=>{},checkFabHint:()=>{},_resyncPush:async()=>{},_autoPush:()=>{},showFabHint:()=>{},setTimeout:()=>0});
   const open=()=>classes.has('open');
@@ -2342,8 +2342,9 @@ function missedMonthContext(){
   ctx._planFor=(kind,cat,key,live)=>live;ctx._planSource=()=>null;
   ctx._nextMonthKey=k=>{const [y,m]=k.split('-').map(Number);return m===12?(y+1)+'-01':y+'-'+String(m+1).padStart(2,'0');};
   ctx._incomeSourcesFor=()=>[{name:'Salary',amount:'100',day:'31'}];ctx._ownedByIncomeSource=t=>t.desc==='Salary';
-  vm.runInContext(html.match(/function _recurId\([^\n]*\}/)[0],ctx);
-  for(const name of ['_anchorDay','_recurDay'])vm.runInContext(html.match(new RegExp('function '+name+'\\([^]*?\\n\\}'))[0],ctx);
+  for(const name of ['_recurId','_prevMonthKey'])vm.runInContext(html.match(new RegExp('function '+name+'\\([^\\n]*\\}'))[0],ctx);
+  ctx.localStorage=storage();ctx._modeKey=k=>k;
+  for(const name of ['_anchorDay','_recurDay','_incomeTxId','_incomeSettled','_incomePosted','_pendingIncomeSources'])vm.runInContext(html.match(new RegExp('function '+name+'\\([^]*?\\n\\}'))[0],ctx);
   ctx.fixedExpenses=[{id:'חשמל',amount:420}];
   ctx.transactions=[{id:'fx|2026-11|חשמל',type:'expense',cat:'חשמל',amount:420,date:'2026-11-01',fx:true},{id:7,type:'expense',cat:'x',desc:'gym',amount:50,date:'2026-11-15',recurring:true}];
   return ctx;
@@ -2352,8 +2353,9 @@ test('a month nobody opened the app in still gets fixed expenses, salary and rec
   const ctx=missedMonthContext();
   assert.equal(ctx._fillMissedMonths(),true);
   const dec=ctx.transactions.filter(t=>t.date.startsWith('2026-12')).map(t=>t.id).sort();
-  assert.deepEqual(dec,['fx|2026-12|חשמל','rc|2026-12|7','ri|2026-12|0']);
-  assert.equal(ctx.transactions.find(t=>t.id==='ri|2026-12|0').date,'2026-12-31');
+  const salary=ctx._incomeTxId('2026-12','Salary');
+  assert.deepEqual(dec,['fx|2026-12|חשמל','rc|2026-12|7',salary]);
+  assert.equal(ctx.transactions.find(t=>t.id===salary).date,'2026-12-31');
   assert.equal(ctx._fillMissedMonths(),false);
 });
 test('missed months are not invented before the cloud copy arrives or after a deletion',()=>{
@@ -2561,4 +2563,82 @@ test('signing out without a connection still removes the session and the synced 
   assert.equal(localStorage.getItem('budget_tx'),null);
   assert.equal(localStorage.getItem('budget_profile:me'),null);
   assert.deepEqual([reloads,dropped],[1,1]);
+});
+
+function incomeContext(day,extra={}){
+  const ctx=functions(['_pendingIncomeSources','_incomeTxId','_incomeSettled','_incomePosted','_dueIncome','checkRecurringIncome'],{mk:(y,m)=>y+'-'+String(m+1).padStart(2,'0'),
+    daysInMonth:()=>31,currentYear:2027,currentMonth:1,_modeKey:k=>k,_syncMeta:{del:{tx:{}}},transactions:[],
+    userSettings:{incomeSources:[{name:'שכר',amount:10000,day:1},{name:'שכר שני',amount:8000,day:10}]},
+    saveData:()=>{},refreshAll:()=>{},showUndoToast:(msg,undo)=>{ctx.undo=undo;},esc:s=>s,...extra});
+  ctx.at=d=>{ctx.Date=class extends Date{constructor(...a){super(...(a.length?a:[2027,1,d,12]));}};ctx.localISO=()=>'2027-02-'+String(d).padStart(2,'0');};
+  ctx.at(day);return ctx;
+}
+test('each income source posts on its own day, and undo does not bring it back',()=>{
+  const ctx=incomeContext(2);
+  ctx.checkRecurringIncome();assert.deepEqual(ctx.transactions.map(t=>t.amount),[10000]);
+  ctx.at(12);ctx.checkRecurringIncome();assert.deepEqual(ctx.transactions.map(t=>t.amount),[8000,10000]);
+  ctx.undo();ctx.checkRecurringIncome();assert.deepEqual(ctx.transactions.map(t=>t.amount),[10000]);
+});
+test('an income row deleted on another device is not posted again',()=>{
+  const ctx=incomeContext(12);
+  ctx._syncMeta.del.tx[ctx._incomeTxId('2027-02','שכר')]=1;
+  ctx.checkRecurringIncome();assert.deepEqual(ctx.transactions.map(t=>t.amount),[8000]);
+});
+test('an end-of-month salary is completed in the previous month, but never before the plan existed',()=>{
+  const make=history=>{
+    const ctx=missedMonthContext();
+    ctx._curMonthKey=()=> '2027-02';ctx.userSettings.incomeHistory=history;
+    ctx.transactions=[{id:'fx|2027-01|חשמל',type:'expense',cat:'חשמל',amount:420,date:'2027-01-01',fx:true}];
+    return ctx;
+  };
+  const ctx=make({'0000-00':[]});
+  assert.equal(ctx._fillMissedMonths(),true);
+  assert.equal(ctx.transactions.find(t=>t.type==='income').date,'2027-01-31');
+  assert.equal(ctx._fillMissedMonths(),false);
+  assert.equal(make({'2027-02':[]})._fillMissedMonths(),false);
+});
+test('a recurring row renamed or deleted this month is not carried again',()=>{
+  const ctx=functions(['_recurId','_carryDone'],{_syncMeta:{del:{tx:{}}},transactions:[{id:'rc|2027-01|7',desc:'renamed'}]});
+  assert.equal(ctx._carryDone('2027-01',{id:'rc|2026-12|7'}),true);
+  assert.equal(ctx._carryDone('2027-01',{id:8}),false);
+  ctx._syncMeta.del.tx['rc|2027-01|8']=1;
+  assert.equal(ctx._carryDone('2027-01',{id:8}),true);
+  assert.equal(ctx._carryDone('2027-01',{id:8},true),false);
+});
+test('loan interest counts a partial last payment, not a full one',()=>{
+  const ctx=functions(['_loanMonths','loanPayoffHtml'],{_addMonths:()=>new Date(),heMonth:()=>'x',fmt:n=>'['+Math.round(n)+']',attrArg:s=>s});
+  assert.doesNotMatch(ctx.loanPayoffHtml({remaining:1000,monthly:300,rate:0,name:'a'}),/ריבית כוללת/);
+  const shown=+ctx.loanPayoffHtml({remaining:10000,monthly:1000,rate:6,name:'a'}).match(/ריבית כוללת ≈ \[(\d+)\]/)[1];
+  assert.ok(shown>=280&&shown<=290,String(shown));
+});
+test('a new insurance expense under health is counted, an old imported one is still merged',()=>{
+  const ctx=functions(['getMonthTx','mk'],{transactions:[
+    {type:'expense',cat:'ביטוחים',fx:true,amount:300,date:'2027-01-01'},{type:'expense',cat:'בריאות',desc:'ביטוח נסיעות',amount:450,date:'2027-01-05'},
+    {type:'expense',cat:'ביטוחים',fx:true,amount:300,date:'2026-11-01'},{type:'expense',cat:'בריאות',desc:'ביטוח רכב',amount:300,date:'2026-11-05'}]});
+  const sum=(y,m)=>ctx.getMonthTx(y,m).reduce((s,t)=>s+t.amount,0);
+  assert.equal(sum(2027,0),750);assert.equal(sum(2026,10),300);
+});
+test('installed app back cancels an open question before touching the page behind it',()=>{
+  let onBack,cancelled=0;
+  const ctx=functions(['initBackButton'],{window:{matchMedia:()=>({matches:true}),addEventListener:(name,fn)=>{if(name==='popstate')onBack=fn;}},navigator:{standalone:true},history:{pushState:()=>{}},_openSheets:new Set(['addTxSheet']),document:{getElementById:id=>({id}),querySelector:s=>s.startsWith('#confirmOverlay')?{click:()=>{cancelled++;}}:null},closeSheet:()=>assert.fail('sheet closed')});
+  ctx.initBackButton();onBack();assert.equal(cancelled,1);
+});
+
+test('apple pay rows stay in the inbox while the phone cannot save, and leave it once it can',async()=>{
+  const gone=[];
+  const query={select(){return this;},eq(){return this;},order(){return this;},limit:async()=>({data:[{id:'r1',merchant:'קפה',amount:20,occurred_at:'2027-01-01T10:00:00Z',kind:'pay'}]}),delete(){return {in:(c,ids)=>({eq:async()=>{gone.push(...ids);return {};}})};}};
+  let full=true;
+  const ctx=functions(['pullIncomingExpenses'],{_localSaveFailed:false,_applePayPulling:false,_voteMerchant(){},_aiCatCache:new Map(),_aiCategorizeMerchant:async()=>null,_sb:{from:()=>query},_cloudUser:{id:'u1'},_activeMode:'personal',_localAccountReady:true,document:{hidden:false},navigator:{onLine:true},transactions:[],categorize:()=>'מסעדות',localISO:()=>'2027-01-01',_canWriteLocalData:()=>true,saveData(){ctx._localSaveFailed=full;},localStorage:storage(),refreshAll(){},showToast(){},confirmSheet(){}});
+  await ctx.pullIncomingExpenses();await ctx.pullIncomingExpenses();
+  assert.deepEqual(gone,[]);assert.equal(ctx.transactions.length,1);
+  full=false;await ctx.pullIncomingExpenses();
+  assert.deepEqual(gone,['r1']);assert.equal(ctx.transactions.length,1);
+});
+test('a failed first load on an empty device asks to retry instead of opening the intro',()=>{
+  const els={};const el=id=>els[id]||(els[id]={style:{},hiddenClass:true,classList:{remove(){els[id].hiddenClass=false;}}});
+  const calls=[];
+  const make=real=>functions(['_cloudLoadFailed'],{_loadBlocked:false,_activeMode:'personal',_authGateTimer:1,clearTimeout(){},_setSyncState:v=>calls.push(v),_hasRealData:()=>real,localStorage:storage(),document:{getElementById:el},_decideOnboarding:()=>calls.push('intro')});
+  const ctx=make(false);ctx._cloudLoadFailed();
+  assert.deepEqual(calls,['error']);assert.equal(ctx._loadBlocked,true);assert.equal(els.splashScreen.hiddenClass,false);assert.equal(els.splashRetry.style.display,'flex');
+  make(true)._cloudLoadFailed();assert.deepEqual(calls,['error','error','intro']);
 });

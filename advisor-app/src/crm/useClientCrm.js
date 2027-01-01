@@ -185,7 +185,7 @@ export function useClientCrm(advisorId, clientId, onRestore) {
   async function addMeeting(scheduledAt, notesText, forClient = true) {
     if (!scheduledAt) return false;
     const { data, error } = await supabase.from('advisor_meetings').insert({ advisor_id: advisorId, client_id: clientId, scheduled_at: scheduledAt, notes: notesText || null, for_client: !!forClient }).select().single();
-    if (error) { toast('שגיאה בקביעת הפגישה', 'error'); return false; }
+    if (error) { toast(error.code === '23P01' ? 'כבר יש פגישה בשעה הזו' : 'שגיאה בקביעת הפגישה', 'error'); return false; }
     toast('פגישה נקבעה', 'success');
     setMeetings(prev => [...prev, data].sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at)));
     if (forClient) {
@@ -206,7 +206,7 @@ export function useClientCrm(advisorId, clientId, onRestore) {
     let error;
     try { ({ error } = await supabase.from('advisor_meetings').update(patch).eq('id', id).eq('advisor_id', advisorId)); } catch (err) { error = err; }
     requestIdRef.current++;
-    if (error) { setMeetings(prev => prev.map(m => m.id === id ? before : m)); toast('שגיאה בעדכון הפגישה', 'error'); return false; }
+    if (error) { setMeetings(prev => prev.map(m => m.id === id ? before : m)); toast(error.code === '23P01' ? 'כבר יש פגישה בשעה הזו' : 'שגיאה בעדכון הפגישה', 'error'); return false; }
     toast('הפגישה עודכנה', 'success');
     if (needsConfirmation) notifyMeetingInstant(id);
     return true;

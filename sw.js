@@ -2,7 +2,7 @@
    HTML is network-first (online users always get the latest app; cache is
    the offline fallback only), static assets cache-first.
    Activates only when the app is served over https:// or localhost. */
-const CACHE = 'budget-app-v183';
+const CACHE = 'budget-app-v184';
 const SHELL = [
   './',
   './index.html',
@@ -20,13 +20,13 @@ self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     await Promise.allSettled(SHELL.map(async (url) => {
-      try { await cache.add(url); }
+      try { await cache.add(new Request(url, { cache: 'reload' })); }
       catch (err) {
         const previous = await caches.match(url);
         if (previous) await cache.put(url, previous);
       }
     }));
-    for (const url of SHELL.filter(url => url === './index.html' || url.endsWith('.js') || url.startsWith('https://'))) {
+    for (const url of SHELL.filter(url => url === './index.html' || url.startsWith('./assets/vendor/'))) {
       if (!(await cache.match(url))) throw new Error('Required offline asset unavailable');
     }
     await self.skipWaiting();
@@ -94,6 +94,10 @@ self.addEventListener('fetch', (e) => {
     const fallback = () => caches.match(req).then((r) => r || caches.match('./index.html'));
     const network = fetch(req,{cache:'no-cache'}).then(async (res) => {
       if (res.status >= 500) throw new Error('App temporarily unavailable');
+      if (res.status === 404 && ['./', './index.html'].some((u) => new URL(u, self.registration.scope).pathname === url.pathname)) {
+        const saved = await fallback();
+        if (saved) return saved;
+      }
       if (res.status === 200) {
         try { await (await caches.open(CACHE)).put(req, res.clone()); } catch (err) {}
       }

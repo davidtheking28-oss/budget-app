@@ -11,8 +11,8 @@ describe('monthlyEquivalent', () => {
     expect(monthlyEquivalent('annual', 1200)).toBe(100);
   });
 
-  it('multiplies by 4.33 for weekly', () => {
-    expect(monthlyEquivalent('weekly', 100)).toBeCloseTo(433);
+  it('spreads 52 weeks over 12 months for weekly', () => {
+    expect(monthlyEquivalent('weekly', 100)).toBeCloseTo(5200 / 12);
   });
 
   it('falls back to the raw amount for an unknown cycle', () => {

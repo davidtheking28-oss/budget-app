@@ -21,7 +21,7 @@ import Amount from '../components/Amount.jsx';
 const CYCLE_LABELS = { monthly: 'חודשי', annual: 'שנתי', weekly: 'שבועי' };
 const CYCLE_AMOUNT_SUFFIX = { monthly: '', annual: ' לשנה', weekly: ' לשבוע' };
 export function monthlyEquivalent(cycle, amount) {
-  return { monthly: amount, annual: amount / 12, weekly: amount * 4.33 }[cycle] ?? amount;
+  return { monthly: amount, annual: amount / 12, weekly: amount * 52 / 12 }[cycle] ?? amount;
 }
 const SUB_CATEGORIES = ['סטרימינג', 'סלולרי', 'מוזיקה', 'פודקאסטים', 'תוכנה', 'כלי AI', 'אחסון ענן', 'כושר', 'משחקי וידאו', 'עיתונות', 'חינוך', 'אחר'];
 const INSURANCE_TYPES = ['בריאות', 'חיים', 'רכוש', 'ביטוח חובה', 'ביטוח מקיף', 'תאונות אישיות', 'ביטוח לאומי'];

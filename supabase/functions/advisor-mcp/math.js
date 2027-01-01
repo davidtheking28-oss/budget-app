@@ -55,7 +55,7 @@ var dateTimeFmt = new Intl.DateTimeFormat("he-IL", {
   hour: "2-digit",
   minute: "2-digit"
 });
-var isLegacyInsurance = (t) => t.type === "expense" && t.cat === "בריאות" && /^ביטוח/.test((t.desc || "").trim());
+var isLegacyInsurance = (t) => t.type === "expense" && t.cat === "בריאות" && (t.recurring || (t.date || "") < "2027-01-01") && /^ביטוח/.test((t.desc || "").trim());
 function getMonthTx(transactions, y, m) {
   const prefix = mk(y, m);
   const inMonth = (transactions || []).filter((t) => t.date && t.date.startsWith(prefix));

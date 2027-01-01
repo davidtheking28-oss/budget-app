@@ -122,7 +122,7 @@ export function linkedFixedBudgetPatch(data, mapping) {
     'החזר הלוואות + חיוב קבוע': ['loans', sum(loansNow((data?.loans || []).filter(row => !row.closed && !row.hidden && !isLoanEnded(row))), 'monthly'), !!data?.loans?.length],
     'משכנתא': ['mortgage_scenario', data?.mortgage_scenario?.hidden ? 0 : Number(data?.mortgage_scenario?.monthly) || 0, !!data?.mortgage_scenario],
     'עסקאות בתשלומים': ['payments', sum((data?.payments || []).filter(row => !row.closed && !row.hidden && Number(row.total) > 0 && currentInstallments(row, Number(row.total)) < Number(row.total)), 'amount'), !!data?.payments?.length],
-    'מנויים ושירותים': ['subscriptions', (data?.subscriptions || []).reduce((total, row) => total + (row.active ? ({ annual: (Number(row.amount) || 0) / 12, weekly: (Number(row.amount) || 0) * 4.33 }[row.cycle] ?? (Number(row.amount) || 0)) : 0), 0), !!data?.subscriptions?.length],
+    'מנויים ושירותים': ['subscriptions', (data?.subscriptions || []).reduce((total, row) => total + (row.active ? ({ annual: (Number(row.amount) || 0) / 12, weekly: (Number(row.amount) || 0) * 52 / 12 }[row.cycle] ?? (Number(row.amount) || 0)) : 0), 0), !!data?.subscriptions?.length],
     'חינוך, חוגים וקייטנות': ['education', sum(data?.education, 'monthly'), !!data?.education?.length],
     'הוצאות שנתיות (חלק חודשי)': ['annualExpenses', sum(data?.annualExpenses, 'annual') / 12, !!data?.annualExpenses?.length]
   };

@@ -31,7 +31,7 @@ export function formatDateTime(iso) {
   return dateTimeFmt.format(d);
 }
 
-const isLegacyInsurance = t => t.type === 'expense' && t.cat === 'בריאות' && /^ביטוח/.test((t.desc || '').trim());
+const isLegacyInsurance = t => t.type === 'expense' && t.cat === 'בריאות' && (t.recurring || (t.date || '') < '2027-01-01') && /^ביטוח/.test((t.desc || '').trim());
 
 export function getMonthTx(transactions, y, m) {
   const prefix = mk(y, m);

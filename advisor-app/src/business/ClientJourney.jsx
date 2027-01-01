@@ -9,10 +9,14 @@ import styles from './Business.module.css';
 
 export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpenClient }) {
   const [journey, setJourney] = useState(() => readJourney(row.deal?.journey));
+  const latest = useRef(journey);
+  latest.current = journey;
+  const addingTask = useRef(new Set());
   const [initial] = useState(journey);
   const [taskDraft, setTaskDraft] = useState({});
   const [summaryState, setSummaryState] = useState({});
   const summaryDirty = useRef(new Set());
+  const savingSummary = useRef(new Set());
   const [opened, setOpened] = useState(() => Object.fromEntries(meetingsOf(journey).map(m => [m.key, m.key === meetingsOf(journey).find(next => !journey.meetings[next.key].done)?.key])));
   const [dateDraft, setDateDraft] = useState(null);
   const [timeDraft, setTimeDraft] = useState(null);
@@ -52,21 +56,34 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
   const attention = journeyAttention(journey);
   const name = row.name || row.client_email;
 
-  function commit(next) { setJourney(next); saveDeal(row, { journey: next }); }
-  function edit(next) { setJourney(next); }
-  const save = () => saveDeal(row, { journey });
+  function edit(next) { latest.current = next; setJourney(next); }
+  function commit(next) { edit(next); return saveDeal(row, { journey: next }); }
+  const save = () => saveDeal(row, { journey: latest.current });
+  const withMeeting = (key, patch) => ({ ...latest.current, meetings: { ...latest.current.meetings, [key]: { ...latest.current.meetings[key], ...patch } } });
   const setMeeting = (key, patch, persist = true) => {
-    const next = { ...journey, meetings: { ...journey.meetings, [key]: { ...journey.meetings[key], ...patch } } };
-    if (persist) commit(next); else edit(next);
+    const next = withMeeting(key, patch);
+    return persist ? commit(next) : edit(next);
   };
+  async function markMeeting(key, patch) {
+    const before = latest.current.meetings[key];
+    if (await setMeeting(key, patch) !== false) return;
+    const now = latest.current.meetings[key];
+    edit(withMeeting(key, Object.fromEntries(Object.keys(patch).filter(name => now[name] === patch[name]).map(name => [name, before[name]]))));
+  }
+  async function markOnboarding(key, done) {
+    if (await commit({ ...latest.current, onboarding: { ...latest.current.onboarding, [key]: done } }) !== false) return;
+    edit({ ...latest.current, onboarding: { ...latest.current.onboarding, [key]: !done } });
+  }
 
   const clientId = row.client_id;
   const needClient = () => { if (clientId) return false; toast('הלקוח עוד לא מחובר, אי אפשר לשתף איתו', 'error'); return true; };
 
   async function setDate(key, date, time) {
     if (needClient()) return;
-    const next = await scheduleJourneyMeeting(advisorId, clientId, journey, key, date, time);
-    if (next) commit(next);
+    const next = await scheduleJourneyMeeting(advisorId, clientId, latest.current, key, date, time);
+    if (!next) return;
+    const { date: day, time: at, meetingId } = next.meetings[key];
+    setMeeting(key, { date: day, time: at, meetingId });
   }
 
   async function saveDate(title, current) {
@@ -86,8 +103,10 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
   }
 
   async function saveSummary(key) {
-    if (summaryState[key] === 'saving') return;
-    const m = journey.meetings[key];
+    if (savingSummary.current.has(key)) return;
+    savingSummary.current.add(key);
+    let again = false;
+    const m = latest.current.meetings[key];
     setSummaryState(prev => ({ ...prev, [key]: 'saving' }));
     try {
       if (m.meetingId) {
@@ -95,21 +114,30 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
         if (error) { setSummaryState(prev => ({ ...prev, [key]: 'error' })); return; }
       }
       if (!(await save())) { setSummaryState(prev => ({ ...prev, [key]: 'error' })); return; }
+      if (latest.current.meetings[key].summary !== m.summary) { again = true; return; }
       summaryDirty.current.delete(key);
       setSummaryState(prev => ({ ...prev, [key]: 'saved' }));
     } catch {
       setSummaryState(prev => ({ ...prev, [key]: 'error' }));
+    } finally {
+      savingSummary.current.delete(key);
+      if (again) saveSummary(key);
     }
   }
 
   async function addTask(key) {
-    const text = (taskDraft[key] || '').trim();
-    if (!text || needClient()) return;
-    const { data, error } = await supabase.from('advisor_tasks').insert({ advisor_id: advisorId, client_id: clientId, title: text, for_client: true, responsible: 'client', meeting_id: journey.meetings[key].meetingId || null }).select().single();
-    if (error) { toast('שגיאה בהוספת המשימה', 'error'); return; }
-    notifyTasksInstant([data.id]);
-    setMeeting(key, { tasks: [...journey.meetings[key].tasks, { id: data.id, text, done: false }] });
-    setTaskDraft(prev => ({ ...prev, [key]: '' }));
+    const text = (taskDraft[key] || '').trim(), lock = key + '|' + text;
+    if (!text || addingTask.current.has(lock) || needClient()) return;
+    addingTask.current.add(lock);
+    try {
+      const { data, error } = await supabase.from('advisor_tasks').insert({ advisor_id: advisorId, client_id: clientId, title: text, for_client: true, responsible: 'client', meeting_id: latest.current.meetings[key].meetingId || null }).select().single();
+      if (error) { toast('שגיאה בהוספת המשימה', 'error'); return; }
+      notifyTasksInstant([data.id]);
+      setTaskDraft(prev => (prev[key] || '').trim() === text ? { ...prev, [key]: '' } : prev);
+      setMeeting(key, { tasks: [...latest.current.meetings[key].tasks, { id: data.id, text, done: false }] });
+    } finally {
+      addingTask.current.delete(lock);
+    }
   }
 
   async function toggleTask(key, index, done) {
@@ -118,7 +146,7 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
       const { error } = await supabase.from('advisor_tasks').update({ done, done_at: done ? new Date().toISOString() : null, done_by: done ? 'advisor' : null }).eq('id', task.id).eq('advisor_id', advisorId);
       if (error) { toast('שגיאה בעדכון המשימה', 'error'); return; }
     }
-    setMeeting(key, { tasks: journey.meetings[key].tasks.map((x, i) => i === index ? { ...x, done } : x) });
+    setMeeting(key, { tasks: latest.current.meetings[key].tasks.map((x, i) => (task.id ? x.id === task.id : i === index) ? { ...x, done } : x) });
   }
 
   async function removeTask(key, index) {
@@ -127,7 +155,7 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
       const { error } = await supabase.from('advisor_tasks').delete().eq('id', task.id).eq('advisor_id', advisorId);
       if (error) { toast('שגיאה במחיקה', 'error'); return; }
     }
-    setMeeting(key, { tasks: journey.meetings[key].tasks.filter((_, i) => i !== index) });
+    setMeeting(key, { tasks: latest.current.meetings[key].tasks.filter((x, i) => task.id ? x.id !== task.id : i !== index) });
   }
 
   const first = journey.meetings.m1;
@@ -190,7 +218,7 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
         <ul className={styles.rowList}>
           {ONBOARDING.map(s => (
             <li key={s.key} className={styles.rowItem}>
-              <input type="checkbox" className={styles.check} id={'ob-' + s.key} checked={!!journey.onboarding[s.key]} onChange={e => commit({ ...journey, onboarding: { ...journey.onboarding, [s.key]: e.target.checked } })} />
+              <input type="checkbox" className={styles.check} id={'ob-' + s.key} checked={!!journey.onboarding[s.key]} onChange={e => markOnboarding(s.key, e.target.checked)} />
               <label htmlFor={'ob-' + s.key} className={styles.rowMain}><span className={styles.rowTitle}>{s.label}</span></label>
               <span className={styles.rowMeta}>{journey.onboarding[s.key] ? 'בוצע' : 'לא בוצע'}</span>
             </li>
@@ -207,7 +235,7 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
             <div className={styles.journeyBody}>
             <div className={styles.toolbar}>
               <label className={styles.toolbar} style={{ gap: 8 }}>
-                <input type="checkbox" className={styles.check} checked={data.done} onChange={e => setMeeting(m.key, { done: e.target.checked, notDoneId: e.target.checked ? null : data.meetingId || null })} />
+                <input type="checkbox" className={styles.check} checked={data.done} onChange={e => markMeeting(m.key, { done: e.target.checked, notDoneId: e.target.checked ? null : data.meetingId || null })} />
                 <span className={styles.rowMeta}>{data.done ? 'הפגישה הושלמה' : 'סימון הפגישה כהושלמה'}</span>
               </label>
             </div>
@@ -273,7 +301,7 @@ export default function ClientJourney({ advisorId, row, saveDeal, onBack, onOpen
                 <ul className={styles.rowList}>
                   {data.followups.map((done, fi) => (
                     <li key={fi} className={styles.rowItem}>
-                      <input type="checkbox" className={styles.check} id={`fu-${m.key}-${fi}`} checked={!!done} onChange={e => setMeeting(m.key, { followups: data.followups.map((x, i) => i === fi ? e.target.checked : x) })} />
+                      <input type="checkbox" className={styles.check} id={`fu-${m.key}-${fi}`} checked={!!done} onChange={e => markMeeting(m.key, { followups: data.followups.map((x, i) => i === fi ? e.target.checked : x) })} />
                       <label htmlFor={`fu-${m.key}-${fi}`} className={styles.rowMain}><span className={styles.rowTitle}>מעקב שבוע {fi + 1}</span></label>
                     </li>
                   ))}

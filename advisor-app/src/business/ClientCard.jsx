@@ -30,14 +30,17 @@ export default function ClientCard({ row, statuses, payments, saveDeal, onBack, 
 
   async function saveSummary() {
     if (savingSummary.current || summary === (row.deal?.call_summary || '')) return;
-    const value = summary;
     savingSummary.current = true;
     setSummaryStatus('saving');
     try {
-      const saved = await saveDeal(row, { call_summary: value || null });
-      if (summaryDraft.current === value) setSummaryStatus(saved === false ? 'error' : 'saved');
+      let value, saved;
+      do {
+        value = summaryDraft.current;
+        saved = await saveDeal(row, { call_summary: value || null });
+      } while (saved !== false && summaryDraft.current !== value);
+      setSummaryStatus(saved === false ? 'error' : 'saved');
     } catch {
-      if (summaryDraft.current === value) setSummaryStatus('error');
+      setSummaryStatus('error');
     } finally {
       savingSummary.current = false;
     }

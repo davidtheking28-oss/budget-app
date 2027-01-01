@@ -252,7 +252,7 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
             <div className={styles.stack}>
               <Heading title="שווי נקי" text="תמונה עדכנית של הנכסים וההתחייבויות שלך, והמרחק ביניהם." />
               <div className={styles.toolbar}>{modeToggle}</div>
-              {suspense(<Assets key={clientIdOrNull} clientUserId={clientIdOrNull} advisorId={advisorId} />)}
+              {suspense(<Assets key={`${clientIdOrNull}:${mode}`} clientUserId={clientIdOrNull} advisorId={advisorId} />)}
             </div>
           )}
           {view === 'tasks' && (
@@ -276,12 +276,12 @@ export default function ClientView({ advisorId, clientId, initialTab, onClientCh
               {mode === 'personal' && <ClientHistory key={clientIdOrNull} clientId={clientIdOrNull} advisorId={advisorId} />}
             </div>
           )}
-          {view === 'credit' && <Credit key={`${chip}:${ym.year}:${ym.month}`} focus={CHIPS.find(c => c.key === chip)?.focus} clientUserId={clientIdOrNull} advisorId={advisorId} year={ym.year} month={ym.month} />}
-          {view === 'subs' && <ObligationTiles clientUserId={clientIdOrNull} advisorId={advisorId} keys={tab === 'budget' ? ['insurances', 'subs', 'education', 'grooming', 'events', 'annual'] : ['insurances', 'annual', 'subs', 'education']} />}
+          {view === 'credit' && <Credit key={`${clientIdOrNull}:${mode}:${chip}:${ym.year}:${ym.month}`} focus={CHIPS.find(c => c.key === chip)?.focus} clientUserId={clientIdOrNull} advisorId={advisorId} year={ym.year} month={ym.month} />}
+          {view === 'subs' && <ObligationTiles key={`${clientIdOrNull}:${mode}:${tab}`} clientUserId={clientIdOrNull} advisorId={advisorId} keys={tab === 'budget' ? ['insurances', 'subs', 'education', 'grooming', 'events', 'annual'] : ['insurances', 'annual', 'subs', 'education']} />}
           {view === 'mortgage' && (
             <div className={styles.stack}>
               {monthModeBar}
-              {suspense(<Mortgage clientUserId={clientIdOrNull} advisorId={advisorId} year={ym.year} month={ym.month} />)}
+              {suspense(<Mortgage key={`${clientIdOrNull}:${mode}`} clientUserId={clientIdOrNull} advisorId={advisorId} year={ym.year} month={ym.month} />)}
             </div>
           )}
         </BudgetModeContext.Provider>

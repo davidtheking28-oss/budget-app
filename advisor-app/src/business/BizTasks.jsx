@@ -9,6 +9,7 @@ import { icons } from './BusinessNav.jsx';
 import styles from './Business.module.css';
 import layout from './BizTasks.module.css';
 import { listMotion } from '../motion.js';
+import { toast } from '../toast.js';
 
 const RECURRENCES = ['חד פעמית', 'יומית', 'שבועית', 'חודשית'];
 const EMPTY = { name: '', description: '', dept: 'כללי', priority: 'בינונית', dueKind: 'today', dueDate: '', deadline: '', difficulty: 'לא הוגדרה', recurrence: 'חד פעמית' };
@@ -17,6 +18,21 @@ function addDays(iso, days) {
   const d = new Date(iso + 'T00:00:00');
   d.setDate(d.getDate() + days);
   return todayIso(d);
+}
+
+export function nextOccurrence(task, today) {
+  const start = task.dueDate || today;
+  const day = task.recurDay || Number(start.slice(8, 10));
+  const step = iso => {
+    if (task.recurrence === 'יומית') return addDays(iso, 1);
+    if (task.recurrence === 'שבועית') return addDays(iso, 7);
+    const [y, m] = iso.split('-').map(Number);
+    const last = new Date(y, m + 1, 0).getDate();
+    return todayIso(new Date(y, m, Math.min(day, last)));
+  };
+  let next = step(start);
+  while (next <= today) next = step(next);
+  return { dueDate: next, recurDay: day };
 }
 
 function hebrewDate(iso) {
@@ -165,6 +181,15 @@ export default function BizTasks({ advisorId }) {
     })
     .sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999'));
 
+  async function toggleDone(id, done) {
+    const { done: wasDone, renewed, ...data } = records.find(r => r.id === id).data;
+    const repeats = done && !wasDone && !renewed && ['יומית', 'שבועית', 'חודשית'].includes(data.recurrence);
+    if (!await update(id, repeats ? { done, renewed: true } : { done }) || !repeats) return;
+    const next = nextOccurrence(data, today);
+    if (await add({ ...data, ...next, deadline: '', done: false })) toast('המשימה הבאה נקבעה ל-' + hebrewDate(next.dueDate), 'success');
+    else update(id, { renewed: false });
+  }
+
   async function save(data) {
     const row = await add(data);
     if (row) setModal(false);
@@ -207,7 +232,7 @@ export default function BizTasks({ advisorId }) {
               <tbody ref={listMotion}>
                 {visible.map(t => (
                   <tr key={t.id} className={t.done ? styles.rowDone : ''}>
-                    <td><input type="checkbox" className={styles.check} aria-label={'סמן כבוצע: ' + t.name} checked={!!t.done} onChange={e => update(t.id, { done: e.target.checked })} /></td>
+                    <td><input type="checkbox" className={styles.check} aria-label={'סמן כבוצע: ' + t.name} checked={!!t.done} onChange={e => toggleDone(t.id, e.target.checked)} /></td>
                     <td className={styles.taskName}>{t.name}{t.description ? <div className={styles.rowMeta}>{t.description}</div> : null}</td>
                     <td><span className={styles.tag}>{t.done ? 'הושלמה' : t.dueDate && t.dueDate < today ? 'באיחור' : 'פתוחה'}</span></td>
                     <td><span className={styles.tag}>{t.dept}</span></td>

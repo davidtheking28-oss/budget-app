@@ -55,6 +55,9 @@ let rowSequence = 0;
 
 function trackRow(row) { return { ...row, _key: row._key ?? ++rowSequence, _before: { name: row.name, amount: row.amount, day: row.day } }; }
 
+const incomeSignature = r => [r.name, String(r.amount ?? ''), String(r.day ?? ''), !!r.ofBusiness];
+const linkedNamesOf = data => (data?.fixed_expenses || []).filter(row => row.linkedSource).map(row => row.id);
+
 const sumRounded = values => values.reduce((s, v) => s + Math.round(parseFloat(v) || 0), 0);
 
 function sumAmounts(list) {
@@ -98,10 +101,11 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
   const flowPeriod = period ?? localPeriod;
   const setFlowPeriod = onPeriodChange ?? setLocalPeriod;
 
-  const [incomes, setIncomes] = useState(() => {
+  const incomeRows = () => {
     const existing = incomeSourcesFor(data?.settings, year, month);
     return (existing.length ? existing.map(s => ({ name: s.name || '', amount: s.amount ?? '', day: s.day ?? '', ...(s.fromBusiness ? { fromBusiness: true } : {}), ...('ofBusiness' in s ? { ofBusiness: !!s.ofBusiness } : {}) })) : (mode === 'business' ? INCOME_CATS_BUSINESS.slice(0, -1) : ['שכר']).map(name => ({ name, amount: '', day: '' }))).map(trackRow);
-  });
+  };
+  const [incomes, setIncomes] = useState(incomeRows);
   const [fixed, setFixed] = useState(() => {
     const existing = Object.fromEntries((data?.fixed_expenses || []).map(f => [f.id, f.amount ?? '']));
     return fixedCatsFor(data).map(name => trackRow({ name, amount: existing[name] ?? '', ...((data?.fixed_expenses || []).find(row => row.id === name)?.savings ? { savings: true } : {}) }));
@@ -171,9 +175,37 @@ export default function BudgetWizard({ data, source, save, year, month, focusCat
     return map;
   }, [fixedActual, lockedActual, actualEdits, fixedNameSet]);
 
-  const draftSignature = JSON.stringify({ incomes: incomes.map(r => [r.name, String(r.amount ?? ''), String(r.day ?? ''), !!r.ofBusiness]), fixed: fixed.map(r => [r.name, String(r.amount ?? '')]), variable: variable.map(r => [r.name, String(r.amount ?? '')]), actualEdits });
+  const draftSignature = JSON.stringify({ incomes: incomes.map(incomeSignature), fixed: fixed.map(r => [r.name, String(r.amount ?? '')]), variable: variable.map(r => [r.name, String(r.amount ?? '')]), actualEdits });
   const [savedDraft, setSavedDraft] = useState(draftSignature);
   const dirty = draftSignature !== savedDraft;
+  const sourceAmounts = JSON.stringify([(data?.fixed_expenses || []).filter(row => !row.linkedSource).map(row => [row.id, row.amount]), Object.entries(data?.budgets || {}), [...linkedNamesOf(data)]]);
+  const sourceIncomes = JSON.stringify(incomeSourcesFor(data?.settings, year, month));
+  useEffect(() => {
+    const [fixedList, budgetList, linkedList] = JSON.parse(sourceAmounts);
+    const saved = JSON.parse(savedDraft), linked = new Set(linkedList);
+    const refreshed = (rows, base, list) => {
+      const before = new Map(base), now = new Map(list);
+      return new Map(rows.filter(row => row.name && !linked.has(row.name) && before.get(row.name) === String(row.amount ?? '') && (Number(now.get(row.name)) || 0) !== (Number(row.amount) || 0)).map(row => [row._key, now.get(row.name) ?? '']));
+    };
+    const nextFixed = refreshed(fixed, saved.fixed, fixedList), nextVariable = refreshed(variable, saved.variable, budgetList);
+    if (!nextFixed.size && !nextVariable.size) return;
+    const apply = (rows, next) => rows.map(row => next.has(row._key) ? trackRow({ ...row, amount: next.get(row._key) }) : row);
+    const names = (rows, next) => new Map(rows.filter(row => next.has(row._key)).map(row => [row.name, String(next.get(row._key))]));
+    const fixedNames = names(fixed, nextFixed), variableNames = names(variable, nextVariable);
+    setFixed(rows => apply(rows, nextFixed));
+    setVariable(rows => apply(rows, nextVariable));
+    setSavedDraft(draft => {
+      const base = JSON.parse(draft), swap = (list, next) => list.map(([name, amount]) => [name, next.has(name) ? next.get(name) : amount]);
+      return JSON.stringify({ ...base, fixed: swap(base.fixed, fixedNames), variable: swap(base.variable, variableNames) });
+    });
+  }, [sourceAmounts]);
+  useEffect(() => {
+    const clean = list => JSON.stringify(list.filter(([name, amount]) => name && amount !== '').map(([name, amount, day, ofBusiness]) => [name.trim(), Number(amount) || 0, parseInt(day, 10) || 0, !!ofBusiness]));
+    const fresh = incomeRows(), saved = JSON.parse(savedDraft).incomes, rows = fresh.map(incomeSignature);
+    if (JSON.stringify(incomes.map(incomeSignature)) !== JSON.stringify(saved) || clean(rows) === clean(saved)) return;
+    setIncomes(fresh);
+    setSavedDraft(draft => JSON.stringify({ ...JSON.parse(draft), incomes: rows }));
+  }, [sourceIncomes]);
   useEffect(() => { onDirtyChange?.(dirty || saving); }, [dirty, saving, onDirtyChange]);
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
   useEffect(() => {
