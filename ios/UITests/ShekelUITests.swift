@@ -61,6 +61,7 @@ final class ShekelUITests: XCTestCase {
             tabButton(title).tap()
             XCTAssertTrue(tabButton(title).isSelected, title)
             try shot(name)
+            app.webViews.firstMatch.swipeUp()
         }
         tabButton("ראשי").tap()
 
