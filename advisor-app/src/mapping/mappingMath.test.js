@@ -309,7 +309,7 @@ describe('card charges matched to their statement', () => {
   it.each(['מקס', 'הו"ק מקס', 'כ.א.ל', 'כא"ל', 'ויזה', 'אמקס', 'יורוקרד', 'מאסטרקארד', 'חיוב כרטיס 1234'])('recognizes %s as a card charge', desc => {
     expect(looksLikeCardCharge({ type: 'expense', desc })).toBe(true);
   });
-  it.each(['MAX STOCK חיפה', 'הלוואה מקס איט', 'הלוואת ישראכרט', 'החזר הלואת כאל', 'CAL SUPERMARKET', 'דמי כרטיס אשראי'])('does not take %s for a card charge', desc => {
+  it.each(['MAX STOCK חיפה', 'הלוואה מקס איט', 'הלוואת ישראכרט', 'החזר הלואת כאל', 'CAL SUPERMARKET', 'MAX BRENNER תל אביב', 'דמי כרטיס אשראי'])('does not take %s for a card charge', desc => {
     expect(looksLikeCardCharge({ type: 'expense', desc })).toBe(false);
   });
 });

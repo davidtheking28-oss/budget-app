@@ -2417,8 +2417,8 @@ test('the salary that comes from the business keeps its mark and cannot be renam
 
 function switchContext(stored,over={}){
   const calls={save:0,cloud:0,sched:0};
-  const ctx=functions(['_modeKey','switchMode'],{
-    localStorage:storage(stored),_activeMode:'personal',_syncPending:false,_cloudSaveTimer:null,_cloudSaveQueued:true,
+  const ctx=functions(['_modeKey','switchMode','_closeUndoToast'],{
+    _deleteTimer:null,localStorage:storage(stored),_activeMode:'personal',_syncPending:false,_cloudSaveTimer:null,_cloudSaveQueued:true,
     _cloudUser:{id:'u'},_sb:{},navigator:{onLine:true},transactions:[],goals:[],subscriptions:[],budgets:{},loans:[],payments:[],fixedExpenses:[],insurances:[],
     userSettings:{},_syncMeta:{},_planCloudReady:true,clearTimeout(){},setTimeout:()=>0,Promise,
     _flushLocalSave(){},_doCloudSave(){calls.save++;},_loadFromCloud(){calls.cloud++;},scheduleCloudSave(){calls.sched++;},
@@ -2447,6 +2447,26 @@ test('switching modes pushes the old mode\'s unsynced changes before the new mod
   ctx.switchMode('business');
   assert.equal(calls.save,1);
   assert.equal(ctx._cloudSaveQueued,false);
+});
+test('switching modes closes an open undo, so the item cannot return into the other account',()=>{
+  const {ctx}=switchContext({});
+  let committed='',shown=true;
+  Object.assign(ctx,{_deleteTimer:7,_undoFn:()=>{},_pendingCommitFn:()=>{committed=ctx._activeMode;},document:{getElementById:()=>({classList:{remove:()=>{shown=false;}}})}});
+  ctx.switchMode('business');
+  assert.equal(committed,'personal');
+  assert.equal(shown,false);
+  assert.equal(ctx._undoFn,null);
+  assert.equal(ctx._deleteTimer,null);
+});
+test('cancelling the decline window leaves the meeting as it was, an empty reason still declines',async()=>{
+  const sent=[];
+  const ctx=functions(['_respondMeeting'],{document:{querySelector:()=>null},showToast(){},_loadMeetingAlerts(){},_pollAdvisorItems(){},_sb:{rpc:async(n,a)=>{sent.push(a);return{};}},promptSheet:async()=>null});
+  await ctx._respondMeeting('m','declined');
+  assert.equal(sent.length,0);
+  ctx.promptSheet=async()=>'';
+  await ctx._respondMeeting('m','declined');
+  assert.equal(sent[0].p_status,'declined');
+  assert.equal(sent[0].p_decline_note,null);
 });
 test('switching modes offline or signed out does not try to push',()=>{
   const {ctx,calls}=switchContext({},{navigator:{onLine:false}});

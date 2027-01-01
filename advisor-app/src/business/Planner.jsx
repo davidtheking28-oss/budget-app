@@ -7,6 +7,7 @@ import ErrorState from '../components/ErrorState.jsx';
 import business from './Business.module.css';
 import styles from './Planner.module.css';
 import { meetingStatusLabel } from './journeyMath.js';
+import { notifyMeetingInstant } from '../crm/useClientCrm.js';
 import { meetingEvents } from './plannerMeetings.js';
 import { respondToMeeting } from './meetingResponse.js';
 import { toast } from '../toast.js';
@@ -324,8 +325,9 @@ export default function Planner({ advisorId }) {
 
   async function saveEvent(form) {
     if (form.client) {
-      const { error: err } = await supabase.from('advisor_meetings').insert({ advisor_id: advisorId, client_id: form.client, scheduled_at: new Date(form.date + 'T' + form.s + ':00').toISOString(), for_client: true }).select().single();
+      const { data: meeting, error: err } = await supabase.from('advisor_meetings').insert({ advisor_id: advisorId, client_id: form.client, scheduled_at: new Date(form.date + 'T' + form.s + ':00').toISOString(), for_client: true }).select().single();
       if (err) { toast(err.code === '23P01' ? 'כבר יש פגישה בשעה הזו' : 'שגיאה בקביעת הפגישה', 'error'); return; }
+      notifyMeetingInstant(meeting.id);
       await refreshMeetings.current();
       toast('הפגישה נקבעה', 'success');
       setDraft(null);

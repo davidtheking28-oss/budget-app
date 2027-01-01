@@ -18,7 +18,7 @@ export function manualMonthly(t) {
 
 export const CARD_CATEGORY = 'אשראי ללא פירוט';
 const CARD_CHARGE = /כרטיסי? אשראי|חיוב כרטיס|ישראכרט|ישרכרט|לאומי\s*(קארד|ויזה)|דיינרס|אמריקן אקספרס|אמקס|יורוקרד|מא?סטר\s?קא?רד|מקס\s*איט|max\s*(it|איט)|isracard|visa cal|ויזה\s*כאל|(^|\s)(כאל|max|cal)(\s|$)|חיוב.{0,20}(ויזה|כאל|מקס)|^((הוק|הרשאה|הוראת קבע)\s+)?(מקס|ויזה)(\s+\(.\))?$/i;
-const NOT_CARD_CHARGE = /דמי|ביטוח|עמל|הלוו?א|משכנת|סטוק|stock|cal super/i;
+const NOT_CARD_CHARGE = /דמי|ביטוח|עמל|הלוו?א|משכנת|סטוק|stock|cal super|max brenner/i;
 
 export function looksLikeCardCharge(t) {
   const desc = String(t.desc || '').replace(/["'`´׳״’.]/g, '').trim();

@@ -208,6 +208,7 @@ export function useClientCrm(advisorId, clientId, onRestore) {
     requestIdRef.current++;
     if (error) { setMeetings(prev => prev.map(m => m.id === id ? before : m)); toast('שגיאה בעדכון הפגישה', 'error'); return false; }
     toast('הפגישה עודכנה', 'success');
+    if (needsConfirmation) notifyMeetingInstant(id);
     return true;
   }
 
@@ -228,6 +229,7 @@ export function useClientCrm(advisorId, clientId, onRestore) {
     const { error } = await supabase.from('advisor_meetings').update({ status }).eq('id', id).eq('advisor_id', advisorId);
     if (error) { setMeetings(prev => prev.map(m => m.id === id ? before : m)); toast('שגיאה בעדכון הפגישה', 'error'); return false; }
     toast(status === 'confirmed' ? 'הפגישה סומנה כמאושרת' : 'הפגישה סומנה כנדחתה', 'success');
+    if (status === 'confirmed' && before?.requested_by_client) notifyMeetingInstant(id, 'confirmed');
     return true;
   }
 

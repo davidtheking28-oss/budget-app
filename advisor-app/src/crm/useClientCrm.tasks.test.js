@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
-const state = vi.hoisted(() => ({ values: [], refs: [], effects: [], si: 0, ri: 0, capture: true, offlineRead: false, offlineWrite: false, tasks: [] }));
+const state = vi.hoisted(() => ({ values: [], refs: [], effects: [], si: 0, ri: 0, capture: true, offlineRead: false, offlineWrite: false, tasks: [], session: null }));
 vi.mock('react', () => ({
   useState: initial => { const i = state.si++; if (!(i in state.values)) state.values[i] = initial; return [state.values[i], next => { state.values[i] = typeof next === 'function' ? next(state.values[i]) : next; }]; },
   useRef: initial => { const i = state.ri++; return state.refs[i] ||= { current: initial }; },
@@ -8,7 +8,7 @@ vi.mock('react', () => ({
 }));
 vi.mock('../toast.js', () => ({ toast: vi.fn() }));
 vi.mock('../supabaseClient.js', () => ({ SUPA_URL: '', supabase: {
-  auth: { getSession: async () => ({ data: { session: null } }) },
+  auth: { getSession: async () => ({ data: { session: state.session } }) },
   from: table => {
     let write = null;
     const q = { select: () => q, eq: () => q, order: () => q, single: () => q,
@@ -36,6 +36,25 @@ async function setup() {
   render(); state.capture = false; state.effects.forEach(effect => effect());
   await vi.waitFor(() => expect(render().loading).toBe(false)); return render;
 }
+describe('meeting changes reach the client', () => {
+  const pushes = () => fetch.mock.calls.map(c => JSON.parse(c[1].body));
+  beforeEach(() => { state.session = { access_token: 't' }; vi.stubGlobal('fetch', vi.fn(async () => ({ json: async () => ({ sent: 1 }) }))); });
+  afterEach(() => { state.session = null; });
+  it('notifies when the time moves, not when only the notes change', async () => {
+    const view = await setup();
+    await view().editMeeting('meeting', '2026-11-07T13:00:00Z', 'אחר', true);
+    await new Promise(r => setTimeout(r)); expect(fetch).not.toHaveBeenCalled();
+    await view().editMeeting('meeting', '2026-11-08T13:00:00Z', 'אחר', true);
+    await vi.waitFor(() => expect(pushes()).toEqual([{ meetingId: 'meeting' }]));
+  });
+  it('notifies when a client request is approved, not when the advisor marks a meeting approved', async () => {
+    state.meetings[0].status = 'pending';
+    const view = await setup(); await view().respondMeeting('meeting', 'confirmed');
+    await new Promise(r => setTimeout(r)); expect(fetch).not.toHaveBeenCalled();
+    state.meetings[0].requested_by_client = true; await view().reload(); await view().respondMeeting('meeting', 'confirmed');
+    await vi.waitFor(() => expect(pushes()).toEqual([{ meetingId: 'meeting', event: 'confirmed' }]));
+  });
+});
 describe('client task round-trip refresh and offline recovery', () => {
   it('shows a retryable initial network read error', async () => {
     state.offlineRead = true; const view = await setup(); expect(view().error.message).toBe('Failed to fetch');
