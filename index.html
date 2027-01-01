@@ -152,7 +152,7 @@
     .task-card.is-declined::before{background:var(--red)}
     .task-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin-bottom:12px;background:var(--surface);border-radius:999px;box-shadow:0 2px 10px rgba(0,0,0,0.06)}
     .task-tab{min-height:44px;border:0;border-radius:999px;background:none;color:var(--text2);font:inherit;font-size:0.9rem;font-weight:700;cursor:pointer}
-    .task-tab[aria-pressed="true"]{background:var(--text);color:var(--bg)}
+    .task-tab[aria-pressed="true"]{background:var(--accent-solid);color:#fff}
     .task-card{position:relative;margin-bottom:10px;padding:16px 18px;padding-inline-start:22px;background:var(--surface);border-radius:20px;box-shadow:0 2px 10px rgba(0,0,0,0.06);overflow:hidden}
     .task-card::before{content:'';position:absolute;inset-block:16px;inset-inline-start:0;width:5px;border-radius:0 4px 4px 0;background:var(--yellow)}
     .task-card.is-done::before{background:var(--green)}
@@ -303,7 +303,7 @@
     #inlineMonthNav>button:not([data-month-arrow]){padding-left:8px;padding-right:8px;}
     #headerMonthLabel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
     @media(max-width:360px){
-      #inlineMonthNav{left:calc(64px + env(safe-area-inset-left,0px))!important;right:calc(10px + env(safe-area-inset-right,0px))!important;width:auto!important;max-width:none!important;gap:4px!important;padding:5px 4px!important;}
+      #inlineMonthNav{left:calc(60px + env(safe-area-inset-left,0px))!important;right:calc(60px + env(safe-area-inset-right,0px))!important;width:auto!important;max-width:none!important;gap:4px!important;padding:5px 4px!important;}
       #inlineMonthNav>button:not([data-month-arrow]) i{display:none;}
       #inlineMonthNav>button.mnav-label:not([data-month-arrow]){min-width:0;flex:1;padding:0 6px;}
     }
@@ -574,7 +574,7 @@
     #page-transactions .exp-body .exp-add-row{margin:8px 0 0}
     #page-transactions #txFilterChips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 44px;gap:4px;padding:4px;margin:4px 0 12px;overflow:visible;background:var(--surface);border:0;border-radius:999px;box-shadow:0 2px 10px rgba(0,0,0,0.06)}
     #page-transactions #txFilterChips .filter-chip{min-width:0;padding-inline:4px;font-size:0.875rem;border-radius:999px;border-color:transparent;background:none;color:var(--text2)}
-    #page-transactions #txFilterChips .filter-chip.active,body.dark #page-transactions #txFilterChips .filter-chip.active{background:var(--text);border-color:transparent;color:var(--bg)}
+    #page-transactions #txFilterChips .filter-chip.active,body.dark #page-transactions #txFilterChips .filter-chip.active{background:var(--accent-solid);border-color:transparent;color:#fff}
     #page-transactions #txFilterChips>div{margin-inline-start:0!important}
     .cf-hero{background:var(--surface);border:1px solid var(--border);border-radius:24px;padding:18px 18px 16px;margin-bottom:14px;box-shadow:0 2px 14px rgba(0,0,0,0.06);text-align:right}
     body.dark .cf-hero{background:linear-gradient(160deg,rgba(var(--accent-rgb),0.13),transparent 62%),var(--surface);border-color:rgba(255,255,255,0.1);box-shadow:0 12px 30px -18px rgba(0,0,0,0.8)}
@@ -1185,7 +1185,7 @@
     .sum-period{display:flex;justify-content:center;margin-bottom:10px}
     .sum-toggle{display:inline-flex;padding:3px;gap:2px;background:var(--surface2);border-radius:999px}
     .sum-toggle button{min-height:44px;padding:0 14px;border:0;border-radius:999px;background:none;color:var(--text2);font:inherit;font-size:0.8rem;font-weight:700;cursor:pointer}
-    .sum-toggle button[aria-pressed="true"]{background:var(--text);color:var(--bg)}
+    .sum-toggle button[aria-pressed="true"]{background:var(--accent-solid);color:#fff}
     .sum-flow{width:100%;border-collapse:collapse;font-size:0.9rem;color:var(--text2);font-weight:600}
     .sum-flow th{text-align:right;font-weight:600;padding:10px 0}
     .sum-flow thead th{text-align:left;font-size:0.8125rem;color:var(--text3);padding-top:0}
@@ -1211,13 +1211,16 @@
     .biz-type-icon{font-size:1.75rem;line-height:1;flex:none;}
     .biz-type b{display:block;font-size:1rem;}
     .biz-type small{display:block;margin-top:2px;font-size:0.8125rem;color:var(--text2);}
-    #modeSwitcher{display:none;align-items:center;justify-content:center;padding:0;margin-top:-10px;}
-    .mode-pill-current{display:inline-flex;align-items:center;gap:7px;background:var(--surface2);border:1.5px solid var(--border);border-radius:999px;padding:8px 18px;font-size:0.8rem;font-weight:700;font-family:inherit;cursor:pointer;color:var(--text);-webkit-tap-highlight-color:transparent;}
-    .mode-pill-current svg{transition:transform 0.2s;flex-shrink:0;}
-    .mode-pill-current.open svg{transform:rotate(180deg);}
-    .mode-dropdown{display:none;flex-direction:column;gap:2px;position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);transform-origin:top center;background:var(--surface);border:1.5px solid var(--border);border-radius:14px;padding:4px;box-shadow:0 8px 24px rgba(0,0,0,0.16);z-index:20;min-width:130px;}
+    #modeSwitcher{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));z-index:201;transition:top 0.3s ease;}
+    #modeSwitcher.nav-hidden{top:-70px;}
+    @media (min-width:860px){#modeSwitcher{right:calc(50% - 380px + var(--main-px) + env(safe-area-inset-right,0px));}}
+    body:not(:has(#page-dashboard.active)) #modeSwitcher{display:none!important;}
+    .mode-pill-current{display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border-radius:50%;cursor:pointer;color:var(--text);-webkit-tap-highlight-color:transparent;}
+    .mode-pill-current svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+    .mode-pill-current:not(.is-business) .mode-icon-business,.mode-pill-current.is-business .mode-icon-personal{display:none;}
+    .mode-dropdown{display:none;flex-direction:column;gap:2px;position:absolute;top:calc(100% + 8px);right:0;transform-origin:top right;border-radius:24px;padding:6px;min-width:170px;}
     .mode-dropdown.open{display:flex;animation:modeDropIn 0.16s cubic-bezier(0.22,1,0.36,1) both;}
-    @keyframes modeDropIn{from{opacity:0;transform:translateX(-50%) scale(0.92) translateY(-4px);}to{opacity:1;transform:translateX(-50%) scale(1) translateY(0);}}
+    @keyframes modeDropIn{from{opacity:0;transform:scale(0.92) translateY(-4px);}to{opacity:1;transform:scale(1) translateY(0);}}
     .mode-btn{padding:8px 18px;border-radius:10px;border:none;font-size:0.8rem;font-weight:700;font-family:inherit;cursor:pointer;color:var(--text2);background:transparent;transition:background 0.18s,color 0.18s;white-space:nowrap;text-align:center;}
     .mode-btn.active{background:var(--accent);color:#fff;}
     /* ── iOS toggle ──────────────────────────── */
@@ -1229,9 +1232,6 @@
     .ios-t::before{content:'';position:absolute;width:20px;height:20px;background:#fff;border-radius:50%;top:3px;left:3px;transition:transform 0.22s;box-shadow:0 1px 4px rgba(0,0,0,0.25);}
     .ios-toggle input:checked+.ios-t{background:var(--accent);}
     .ios-toggle input:checked+.ios-t::before{transform:translateX(18px);}
-    body.dark #appHeader{background:rgba(16,15,13,0.88)!important;border-bottom-color:rgba(255,255,255,0.06)!important;}
-    body.dark #appHeader span{color:#f0ebe3!important;}
-    body.dark #appHeader button{background:rgba(255,255,255,0.07)!important;border-color:rgba(255,255,255,0.08)!important;color:#9b9089!important;}
 
     /* ── GIF overlays ────────────────────────── */
     #gifOverlay{position:fixed;inset:0;z-index:8000;display:none;align-items:center;justify-content:center;pointer-events:none;}
@@ -1584,12 +1584,12 @@
     body.dark .range-chip.active{background:rgba(0,120,248,0.13);color:#4da3fb;border-color:rgba(0,120,248,0.4);}
     .wiz-fix-row,body.dark .wiz-fix-row{border:0;border-radius:999px;background:var(--surface);box-shadow:0 2px 10px rgba(0,0,0,0.06)}
     .wiz-fix-btn,body.dark .wiz-fix-btn{border-radius:999px;background:none}
-    .wiz-fix-btn.active,body.dark .wiz-fix-btn.active{background:var(--text);color:var(--bg);box-shadow:none}
+    .wiz-fix-btn.active,body.dark .wiz-fix-btn.active{background:var(--accent-solid);color:#fff;box-shadow:none}
     .month-btn{border-radius:999px;border-color:transparent;background:var(--surface2)}
     @media(hover:hover){.month-btn:hover:not(.active){border-radius:999px;border-color:transparent;background:var(--surface2)}}
-    .month-btn.active,body.dark .month-btn.active{background:var(--text);color:var(--bg);border-color:transparent}
+    .month-btn.active,body.dark .month-btn.active{background:var(--accent-solid);color:#fff;border-color:transparent}
     .mode-btn{border-radius:999px}
-    .mode-btn.active{background:var(--text);color:var(--bg)}
+    .mode-btn.active{background:var(--accent-solid);color:#fff}
     /* Green action button: #059669 + white = 3.75:1 FAIL → emerald-700 = 5.1:1 */
     .btn-success{background:#047857;}
     body.dark .btn-success{background:#065f46;}
@@ -1747,17 +1747,32 @@
     }
 
 
-    body.dark .bottom-nav,body:not(.dark) .bottom-nav{background:color-mix(in srgb,var(--surface) 94%,transparent);border-color:var(--border);}
-    .bottom-nav .nav-item .nav-icon{border-radius:14px;}
-    .bottom-nav .nav-item .nav-icon svg{width:23px;height:23px;stroke:var(--text2);stroke-width:1.9;}
-    .bottom-nav button.nav-item .nav-label{font-size:0.75rem;line-height:1.2;font-weight:700;letter-spacing:0;color:var(--text2);}
-    .bottom-nav .nav-item.active .nav-label{font-weight:800;color:var(--accent);}
-    .bottom-nav .nav-item.active .nav-icon svg{stroke:white;stroke-width:2.2;}
-    body.dark .bottom-nav .nav-item.active .nav-icon svg{stroke:var(--bg);}
-    .bottom-nav .nav-indicator{border-radius:14px;box-shadow:0 2px 8px rgba(var(--accent-rgb),.2);}
-    .bottom-nav button.fab{width:48px;height:48px;flex-basis:48px;background:var(--accent);box-shadow:0 3px 12px rgba(var(--accent-rgb),.22);}
-    .bottom-nav .fab svg{stroke:white;}
-    body.dark .bottom-nav .fab svg{stroke:var(--bg);}
+    body{--glass:rgba(255,255,255,.52);--glass-menu:rgba(250,252,255,.74);--glass-edge:rgba(255,255,255,.85);--glass-line:rgba(20,40,80,.10);--glass-pill:rgba(20,50,100,.10);--glass-shadow:0 10px 30px rgba(20,40,80,.16),0 1px 3px rgba(20,40,80,.08);}
+    body.dark{--glass:rgba(44,42,38,.50);--glass-menu:rgba(38,36,33,.78);--glass-edge:rgba(255,255,255,.20);--glass-line:rgba(255,255,255,.10);--glass-pill:rgba(255,255,255,.12);--glass-shadow:0 12px 34px rgba(0,0,0,.5);}
+    @media (prefers-reduced-transparency:reduce){body,body.dark{--glass:var(--surface);--glass-menu:var(--surface);}}
+    body .bottom-nav,body #headerSettings,body:not(.dark) #inlineMonthNav,body.dark #inlineMonthNav,.mode-pill-current{background:var(--glass)!important;border:1px solid var(--glass-line)!important;box-shadow:inset 0 1px 0 var(--glass-edge),var(--glass-shadow)!important;-webkit-backdrop-filter:blur(18px) saturate(190%);backdrop-filter:blur(18px) saturate(190%);}
+    body .mode-dropdown,body .month-sheet{background:var(--glass-menu);border:1px solid var(--glass-line);box-shadow:inset 0 1px 0 var(--glass-edge),var(--glass-shadow);-webkit-backdrop-filter:blur(28px) saturate(190%);backdrop-filter:blur(28px) saturate(190%);}
+    body .month-sheet{border-bottom:0;border-radius:34px 34px 0 0;}
+    body .month-sheet-overlay{background:rgba(10,20,40,.28);}
+    body .month-sheet .month-btn:not(.active){background:var(--glass-pill);}
+    .mode-dropdown .mode-btn{min-height:44px;font-size:0.875rem;color:var(--text);}
+    .mode-dropdown .mode-btn.active{color:#fff;}
+    #appHeader{position:fixed;top:0;left:0;right:0;z-index:149;height:calc(env(safe-area-inset-top,0px) + 76px);pointer-events:none;background:linear-gradient(var(--bg) 20%,transparent);-webkit-mask:linear-gradient(#000 55%,transparent);mask:linear-gradient(#000 55%,transparent);transition:opacity .25s ease;}
+    body:has(#inlineMonthNav.nav-hidden) #appHeader{opacity:0;}
+    #inlineMonthNav .mnav-arrow{background:none;color:var(--text);}
+    #inlineMonthNav .mnav-label{min-width:112px;}
+    body .bottom-nav{height:68px;}
+    .bottom-nav .nav-item .nav-icon{height:32px;}
+    body .bottom-nav .nav-item .nav-icon svg{stroke:var(--text);}
+    body .bottom-nav .nav-item.active .nav-icon svg{stroke:var(--accent-text);}
+    .bottom-nav button.nav-item .nav-label{font-size:0.75rem;line-height:1.2;font-weight:700;letter-spacing:0;color:var(--text);}
+    .bottom-nav button.nav-item.active .nav-label{font-weight:800;}
+    .bottom-nav .nav-item .nav-icon svg{width:23px;height:23px;stroke-width:1.9;}
+    .bottom-nav .nav-item.active .nav-icon svg{stroke-width:2.2;}
+    .bottom-nav .nav-indicator{background:none;box-shadow:none;}
+    .bottom-nav .nav-indicator::before{content:'';position:absolute;inset:1px -13px -15px;border-radius:999px;background:var(--glass-pill);}
+    .bottom-nav button.fab{width:50px;height:50px;flex-basis:50px;background:var(--accent-solid);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 16px rgba(0,101,209,.32);}
+    .bottom-nav .fab svg{stroke:#fff;}
     .bottom-nav .nav-item:focus-visible,.bottom-nav .fab:focus-visible{outline:2px solid var(--accent);outline-offset:-3px;}
     .ag-doc{display:flex;flex-direction:column;gap:14px;font-size:0.86rem;line-height:1.75;color:var(--text);}
     .ag-doc h2,.ag-doc h3{margin:0;font-size:1rem;color:var(--text);}
@@ -1915,7 +1930,7 @@
   <button id="installBtn" class="install-go" type="button">התקן</button>
   <button id="installX" class="install-x" type="button" aria-label="סגור">✕</button>
 </div>
-<div id="appHeader" style="position:fixed;top:0;left:0;right:0;z-index:200;height:env(safe-area-inset-top,0px);background:var(--bg);"></div>
+<div id="appHeader"></div>
 <button type="button" id="headerSettings" aria-label="הגדרות" title="הגדרות" onclick="showPage('settings')"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
 
 <div class="search-overlay" id="searchOverlay">
@@ -2222,26 +2237,25 @@
   </div>
 </div>
 
+<div id="modeSwitcher" style="display:none">
+  <button type="button" id="modeCurrentBtn" class="mode-pill-current" onclick="toggleModeDropdown()" aria-label="החלפת חשבון" aria-expanded="false" aria-controls="modeDropdown">
+    <svg class="mode-icon-personal" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
+    <svg class="mode-icon-business" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="13" rx="2.5"/><path d="M8 7V5.5A2 2 0 0 1 10 3.5h4a2 2 0 0 1 2 2V7M2 12.5h20"/></svg>
+  </button>
+  <div id="modeDropdown" class="mode-dropdown">
+    <button type="button" class="mode-btn" data-mode="personal" onclick="pickMode('personal')">🏠 פרטי</button>
+    <button type="button" class="mode-btn" data-mode="business" onclick="pickMode('business')">💼 עסקי</button>
+  </div>
+</div>
 <div id="inlineMonthNav" class="mnav">
   <button type="button" class="mnav-arrow" onclick="shiftMonth(-1)" aria-label="חודש קודם" data-month-arrow><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></button>
-  <button type="button" class="mnav-label" onclick="openMonthSheet()" aria-haspopup="dialog" title="בחירת חודש"><span id="headerMonthLabel">טוען...</span><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button>
+  <button type="button" class="mnav-label" onclick="openMonthSheet()" aria-haspopup="dialog" title="בחירת חודש"><span id="headerMonthLabel">טוען...</span></button>
   <button type="button" class="mnav-arrow" onclick="shiftMonth(1)" aria-label="חודש הבא" data-month-arrow><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>
 </div>
 
 <main id="main-content">
   <div id="page-dashboard" class="page active">
     <div id="meetingAlerts" role="status" aria-live="polite"></div>
-    <!-- Mode switcher -->
-    <div id="modeSwitcher" style="display:none;justify-content:center;margin:-10px 0 14px;position:relative;">
-      <button type="button" id="modeCurrentBtn" class="mode-pill-current" onclick="toggleModeDropdown()">
-        <span id="modeCurrentLabel">🏠 פרטי</span>
-        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-      </button>
-      <div id="modeDropdown" class="mode-dropdown">
-        <button class="mode-btn" data-mode="personal" onclick="pickMode('personal')">🏠 פרטי</button>
-        <button class="mode-btn" data-mode="business" onclick="pickMode('business')">💼 עסקי</button>
-      </div>
-    </div>
     <!-- Greeting (prominent) -->
     <div id="heroEyebrow" style="display:none;">
       <div id="heroGreetName">טוען...</div>
@@ -3808,7 +3822,7 @@ function _unlockBodyScroll(){
   if(el){ el.style.overflow=''; el.scrollTop=_scrollLockY; }
 }
 function _sheetSetBackgroundInert(on){
-  document.querySelectorAll('main,.bottom-nav,#headerSettings').forEach(el=>{if(on)el.setAttribute('inert','');else el.removeAttribute('inert');});
+  document.querySelectorAll('main,.bottom-nav,#headerSettings,#modeSwitcher').forEach(el=>{if(on)el.setAttribute('inert','');else el.removeAttribute('inert');});
   ['fab','fabHint'].forEach(id=>{const el=document.getElementById(id);if(el){if(on)el.setAttribute('inert','');else el.removeAttribute('inert');}});
 }
 function _sheetKeydown(e){
@@ -10872,16 +10886,17 @@ function updateModeSwitcher(){
   el.querySelectorAll('.mode-btn').forEach(b=>{
     b.classList.toggle('active',b.dataset.mode===_activeMode);
   });
-  const label=document.getElementById('modeCurrentLabel');
-  if(label)label.textContent=_activeMode==='business'?'💼 עסקי':'🏠 פרטי';
+  const btn=document.getElementById('modeCurrentBtn');
+  btn.classList.toggle('is-business',_activeMode==='business');
+  btn.setAttribute('aria-label','החלפת חשבון, עכשיו '+(_activeMode==='business'?'עסקי':'פרטי'));
 }
-function toggleModeDropdown(){
-  document.getElementById('modeDropdown').classList.toggle('open');
-  document.getElementById('modeCurrentBtn').classList.toggle('open');
+function toggleModeDropdown(on){
+  const open=document.getElementById('modeDropdown').classList.toggle('open',on);
+  document.getElementById('modeCurrentBtn').setAttribute('aria-expanded',open);
 }
+document.addEventListener('click',e=>{if(!e.target.closest('#modeSwitcher'))toggleModeDropdown(false);});
 function pickMode(mode){
-  document.getElementById('modeDropdown').classList.remove('open');
-  document.getElementById('modeCurrentBtn').classList.remove('open');
+  toggleModeDropdown(false);
   if(mode!==_activeMode)switchMode(mode);
 }
 // Auth screen
@@ -10921,7 +10936,7 @@ function authInstalled(){
   sub.textContent='';body.innerHTML='<div style="text-align:center;font-size:0.95rem;font-weight:700;color:var(--text);line-height:1.7">✓ האפליקציה הותקנה. פתח אותה מהמסך הבית כדי להמשיך.</div>';
 }
 function _authInert(on){
-  document.querySelectorAll('main,.bottom-nav,#headerSettings,#inlineMonthNav,#fab').forEach(el=>{if(on)el.setAttribute('inert','');else el.removeAttribute('inert');});
+  document.querySelectorAll('main,.bottom-nav,#headerSettings,#modeSwitcher,#inlineMonthNav,#fab').forEach(el=>{if(on)el.setAttribute('inert','');else el.removeAttribute('inert');});
 }
 function showAuthScreen(){
   const s=document.getElementById('authScreen');
@@ -11085,10 +11100,10 @@ function initBackButton(){
 // is transform:none!important on purpose, see the comment above its CSS rule).
 function initHeaderAutoHide(){
   const pill=document.getElementById('inlineMonthNav');
-  const gear=document.getElementById('headerSettings');
+  const side=document.querySelectorAll('#headerSettings,#modeSwitcher');
   const scrollEl=document.getElementById('main-content');
   if(!pill||!scrollEl) return;
-  const setHidden=hide=>{pill.classList.toggle('nav-hidden',hide);if(gear)gear.classList.toggle('nav-hidden',hide);};
+  const setHidden=hide=>{pill.classList.toggle('nav-hidden',hide);side.forEach(el=>el.classList.toggle('nav-hidden',hide));if(hide)toggleModeDropdown(false);};
   let lastY=scrollEl.scrollTop, ticking=false;
   function onScroll(){
     const y=scrollEl.scrollTop;
