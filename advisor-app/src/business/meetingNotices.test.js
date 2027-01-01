@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { meetingConfirmedNotice, meetingEveNotice, meetingInviteNotice } from '../../../supabase/functions/budget-push/notices.ts';
+import { meetingConfirmedNotice, meetingEveNotice, meetingInviteNotice, meetingTodayNotice } from '../../../supabase/functions/budget-push/notices.ts';
 
 const meeting = (over = {}) => ({ id: 'm1', scheduled_at: '2026-11-25T10:00:00Z', notes: null, status: 'confirmed', requested_by_client: true, ...over });
 
@@ -32,6 +32,16 @@ describe('meeting notices sent to the client', () => {
     expect(meetingEveNotice(meeting({ status: 'declined' }), '2026-11-25')).toBeNull();
     expect(meetingEveNotice(meeting(), '2026-11-26')).toBeNull();
     expect(meetingEveNotice(meeting(), '2026-11-24')).toBeNull();
+  });
+  it('reminds on the meeting day, only for approved meetings, and again when the time moves', () => {
+    const n = meetingTodayNotice(meeting({ notes: 'סקירה' }), '2026-11-25');
+    expect(n.kind).toBe('advisor_meeting_reminder');
+    expect(n.body).toBe('סקירה · היום ב-12:00');
+    expect(meetingTodayNotice(meeting({ status: 'pending' }), '2026-11-25')).toBeNull();
+    expect(meetingTodayNotice(meeting({ status: 'declined' }), '2026-11-25')).toBeNull();
+    expect(meetingTodayNotice(meeting(), '2026-11-24')).toBeNull();
+    expect(meetingTodayNotice(meeting({ scheduled_at: '2026-11-25T22:30:00Z' }), '2026-11-25')).toBeNull();
+    expect(meetingTodayNotice(meeting({ scheduled_at: '2026-11-25T15:00:00Z' }), '2026-11-25').key).not.toBe(n.key);
   });
   it('decides the day by Israel time, not UTC', () => {
     expect(meetingEveNotice(meeting({ scheduled_at: '2026-11-24T22:30:00Z' }), '2026-11-25')?.body).toContain('00:30');

@@ -48,6 +48,16 @@ export function meetingEveNotice(m: MeetingRow, tomorrow: string): Notice | null
   }
 }
 
+export function meetingTodayNotice(m: MeetingRow, today: string): Notice | null {
+  if (m.status !== 'confirmed' || ilDay(m.scheduled_at) !== today) return null
+  return {
+    kind: 'advisor_meeting_reminder',
+    key: `${m.id}:${m.scheduled_at}`,
+    title: 'תזכורת: פגישה היום עם היועץ 📅',
+    body: `${m.notes || 'פגישת ייעוץ'} · היום ב-${ilTime(m.scheduled_at)}`,
+  }
+}
+
 export type ClientRequestRow = {
   id: string
   name?: string | null

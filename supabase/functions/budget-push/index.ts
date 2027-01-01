@@ -1,6 +1,6 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import * as webpush from 'jsr:@negrel/webpush@0.5.0'
-import { clientDocumentsNotice, clientRequestNotice, meetingConfirmedNotice, meetingEveNotice, meetingInviteNotice } from './notices.ts'
+import { clientDocumentsNotice, clientRequestNotice, meetingConfirmedNotice, meetingEveNotice, meetingInviteNotice, meetingTodayNotice } from './notices.ts'
 import { isConnectorToken } from '../_shared/connector.js'
 
 const CORS = {
@@ -318,6 +318,43 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ sent }), { headers: { ...CORS, 'Content-Type': 'application/json' } })
   }
 
+  if (url.searchParams.get('action') === 'meetings-today') {
+    const today = ilDate(0)
+    const { data: meetings } = await admin.from('advisor_meetings')
+      .select('id,client_id,scheduled_at,notes,status')
+      .eq('for_client', true).eq('status', 'confirmed')
+      .gte('scheduled_at', new Date().toISOString())
+      .lt('scheduled_at', new Date(Date.now() + 86400000).toISOString())
+    let sent = 0
+    for (const m of meetings || []) {
+      const notice = meetingTodayNotice(m, today)
+      if (!notice) continue
+      const { data: allSubs } = await admin.from('push_subscriptions').select('*').eq('user_id', m.client_id)
+      const mine = (allSubs || []).filter((sub) => sub.prefs?.advisor !== false)
+      if (!mine.length) continue
+      const { data: logged } = await admin.from('push_log')
+        .insert({ user_id: m.client_id, kind: notice.kind, key: notice.key })
+        .select().maybeSingle()
+      if (!logged) continue
+      let delivered = 0
+      for (const sub of mine) {
+        try {
+          const subscriber = appServer.subscribe({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } })
+          await subscriber.pushTextMessage(JSON.stringify({ title: notice.title, body: notice.body, url: './' }), {})
+          delivered++
+        } catch (err) {
+          const status = (err as { response?: Response })?.response?.status
+          if (status === 404 || status === 410) {
+            await admin.from('push_subscriptions').delete().eq('endpoint', sub.endpoint)
+          }
+        }
+      }
+      if (!delivered) await admin.from('push_log').delete().eq('user_id', m.client_id).eq('kind', notice.kind).eq('key', notice.key)
+      sent += delivered
+    }
+    return new Response(JSON.stringify({ sent }), { headers: { ...CORS, 'Content-Type': 'application/json' } })
+  }
+
   const { data: subs } = await admin.from('push_subscriptions').select('*')
   if (!subs?.length) return new Response(JSON.stringify({ sent: 0 }), { headers: CORS })
 
@@ -406,12 +443,8 @@ Deno.serve(async (req) => {
         if (invite) notifications.push(invite)
         const eve = meetingEveNotice(m, tomorrow)
         if (eve) notifications.push(eve)
-        // Same-day nudge, separate key so it doesn't collide with the "new meeting"
-        // notification above — fires once, the first cron run on the meeting's date.
-        if (m.status !== 'declined' && new Date(m.scheduled_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' }) === today) {
-          const hm = new Date(m.scheduled_at).toLocaleTimeString('he-IL', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' })
-          notifications.push({ kind: 'advisor_meeting_reminder', key: `${m.id}:${today}`, title: 'תזכורת: פגישה היום עם היועץ 📅', body: `${m.notes || 'פגישת ייעוץ'} · היום ב-${hm}` })
-        }
+        const sameDay = meetingTodayNotice(m, today)
+        if (sameDay) notifications.push(sameDay)
       }
       for (const n of notesRes.data || []) {
         notifications.push({ kind: 'advisor_note', key: n.id, title: 'הודעה חדשה מהיועץ ✉️', body: n.body.slice(0, 120) })
