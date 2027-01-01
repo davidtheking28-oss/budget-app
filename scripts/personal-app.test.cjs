@@ -548,7 +548,7 @@ test('cloud name fills an empty local name even when local settings look newer',
   const cloudRow={updated_at:'2026-10-15T07:00:00.000Z',sync_meta:{},settings:{name:'David',partnerName:'',incomeSources:[]}};
   const query={select:()=>query,eq:()=>query,maybeSingle:async()=>({data:cloudRow,error:null})};
   const localStorage=storage({budget_local_owner:'u1',budget_settings_ts:String(Date.parse('2026-10-15T08:00:00.000Z'))});
-  const ctx=functions(['_settingsBase','_saveSettingsBase','_mergeList3','_mergeSettings3','_loadFromCloud'],{localStorage,_cloudUser:{id:'u1'},_sb:{from:()=>query},_localAccountReady:true,_getDataUserId:()=>'u1',_activeMode:'personal',_modeKey:k=>k,_syncMeta:{},_mergeMeta:a=>a,_buildMerged:()=>({}),_applyMerged:()=>false,_advisorAssets:[],_advisorOverdraft:{},userSettings:{name:'',partnerName:'',incomeSources:[]},_seedIncomeHistory:()=>{},_syncCurrentIncome:()=>{},refreshAll:()=>{},_decideOnboarding:()=>{},_syncPlan:()=>false,_mergePlanHistory:()=>undefined,_syncPending:false,_setSyncState:()=>{},renderCloudSection:()=>{},scheduleCloudSave:()=>{},_householdOwner:null,_doCloudSave:async()=>{},_DEBUG:false});
+  const ctx=functions(['_settingsBase','_saveSettingsBase','_mergeList3','_mergeSettings3','_loadFromCloud'],{_advisorAssets:[],_advisorOverdraft:{balance:0},_advisorMortgage:null,localStorage,_cloudUser:{id:'u1'},_sb:{from:()=>query},_localAccountReady:true,_getDataUserId:()=>'u1',_activeMode:'personal',_modeKey:k=>k,_syncMeta:{},_mergeMeta:a=>a,_buildMerged:()=>({}),_applyMerged:()=>false,_advisorAssets:[],_advisorOverdraft:{},userSettings:{name:'',partnerName:'',incomeSources:[]},_seedIncomeHistory:()=>{},_syncCurrentIncome:()=>{},refreshAll:()=>{},_decideOnboarding:()=>{},_syncPlan:()=>false,_mergePlanHistory:()=>undefined,_syncPending:false,_setSyncState:()=>{},renderCloudSection:()=>{},scheduleCloudSave:()=>{},_householdOwner:null,_doCloudSave:async()=>{},_DEBUG:false});
   await ctx._loadFromCloud(true);
   assert.equal(ctx.userSettings.name,'David');
   assert.equal(JSON.parse(localStorage.getItem('budget_settings')).name,'David');
@@ -1094,7 +1094,7 @@ test('cash flow expansion restores keyboard focus without changing the scroll po
 test('advisor budget settings without a profile name are applied and refresh the client',async()=>{
   const cloudRow={updated_at:'2026-11-04T08:00:00Z',sync_meta:{},settings:{customCats:['תקציב מותאם'],incomeSources:[{name:'שכר',amount:4000}]}};
   const query={select:()=>query,eq:()=>query,maybeSingle:async()=>({data:cloudRow,error:null})};let refreshes=0;
-  const ctx=functions(['_settingsBase','_saveSettingsBase','_mergeList3','_mergeSettings3','_loadFromCloud'],{localStorage:storage({budget_local_owner:'u1'}),_cloudUser:{id:'u1'},_sb:{from:()=>query},_localAccountReady:true,_getDataUserId:()=>'u1',_activeMode:'personal',_modeKey:k=>k,_syncMeta:{},_mergeMeta:a=>a,_buildMerged:()=>({}),_applyMerged:()=>false,userSettings:{},_seedIncomeHistory:()=>{},_syncCurrentIncome:()=>{},refreshAll:()=>{refreshes++;},_decideOnboarding:()=>{},_syncPlan:()=>false,_mergePlanHistory:()=>undefined,_syncPending:false,_setSyncState:()=>{},renderCloudSection:()=>{},scheduleCloudSave:()=>{},_householdOwner:null,_doCloudSave:async()=>{},_DEBUG:false});
+  const ctx=functions(['_settingsBase','_saveSettingsBase','_mergeList3','_mergeSettings3','_loadFromCloud'],{_advisorAssets:[],_advisorOverdraft:{balance:0},_advisorMortgage:null,localStorage:storage({budget_local_owner:'u1'}),_cloudUser:{id:'u1'},_sb:{from:()=>query},_localAccountReady:true,_getDataUserId:()=>'u1',_activeMode:'personal',_modeKey:k=>k,_syncMeta:{},_mergeMeta:a=>a,_buildMerged:()=>({}),_applyMerged:()=>false,userSettings:{},_seedIncomeHistory:()=>{},_syncCurrentIncome:()=>{},refreshAll:()=>{refreshes++;},_decideOnboarding:()=>{},_syncPlan:()=>false,_mergePlanHistory:()=>undefined,_syncPending:false,_setSyncState:()=>{},renderCloudSection:()=>{},scheduleCloudSave:()=>{},_householdOwner:null,_doCloudSave:async()=>{},_DEBUG:false});
   await ctx._loadFromCloud(true);
   assert.deepEqual(Array.from(ctx.userSettings.customCats||[]),['תקציב מותאם']);
   assert.equal(ctx.userSettings.incomeSources[0].amount,4000);
@@ -2424,7 +2424,7 @@ function switchContext(stored,over={}){
     _flushLocalSave(){},_doCloudSave(){calls.save++;},_loadFromCloud(){calls.cloud++;},scheduleCloudSave(){calls.sched++;},
     _readStored:(key,fallback)=>JSON.parse(storage(stored).getItem(key)||'null')??fallback,
     _seedIncomeHistory(){},_syncCurrentIncome(){},_loadSyncMeta:()=>({}),_rebuildShadow(){},_canWriteLocalData:()=>false,
-    updateModeSwitcher(){},refreshAll(){},_renderSyncStatus(){},showToast(){},...over});
+    updateModeSwitcher(){},refreshAll(){},_renderSyncStatus(){},showToast(){},document:{getElementById:()=>null,body:{inert:false}},...over});
   return {ctx,calls};
 }
 test('switching to business mode reads that mode\'s own pending-save flag',()=>{
@@ -2451,12 +2451,34 @@ test('switching modes pushes the old mode\'s unsynced changes before the new mod
 test('switching modes closes an open undo, so the item cannot return into the other account',()=>{
   const {ctx}=switchContext({});
   let committed='',shown=true;
-  Object.assign(ctx,{_deleteTimer:7,_undoFn:()=>{},_pendingCommitFn:()=>{committed=ctx._activeMode;},document:{getElementById:()=>({classList:{remove:()=>{shown=false;}}})}});
+  Object.assign(ctx,{_deleteTimer:7,_undoFn:()=>{},_pendingCommitFn:()=>{committed=ctx._activeMode;},document:{getElementById:()=>({classList:{contains:()=>false,remove:()=>{shown=false;}}})}});
   ctx.switchMode('business');
   assert.equal(committed,'personal');
   assert.equal(shown,false);
   assert.equal(ctx._undoFn,null);
   assert.equal(ctx._deleteTimer,null);
+});
+test('while the old account is still uploading the screen is locked, so nothing typed lands in the other account',async()=>{
+  let finish;
+  const {ctx}=switchContext({},{_doCloudSave:()=>new Promise(r=>{finish=r;})});
+  ctx._syncPending=true;
+  ctx.switchMode('business');
+  assert.equal(ctx._activeMode,'personal');
+  assert.equal(ctx.document.body.inert,true);
+  finish();
+  await new Promise(r=>setImmediate(r));
+  assert.equal(ctx._activeMode,'business');
+  assert.equal(ctx.document.body.inert,false);
+});
+test('switching modes drops the advisor figures of the old account and refills an open settings page',()=>{
+  const seen=[];
+  const {ctx}=switchContext({budget_settings_business:'{"name":"biz"}'},{document:{getElementById:id=>id==='page-settings'?{classList:{contains:()=>true}}:null,body:{}},_shareAvatar:()=>false});
+  Object.assign(ctx,{_advisorAssets:[{amount:1}],_advisorOverdraft:{balance:5},_advisorMortgage:{principal:9},openSettings:()=>seen.push(ctx.userSettings.name)});
+  ctx.switchMode('business');
+  assert.equal(ctx._advisorAssets.length,0);
+  assert.equal(ctx._advisorOverdraft.balance,0);
+  assert.equal(ctx._advisorMortgage,null);
+  assert.deepEqual(seen,['biz']);
 });
 test('cancelling the decline window leaves the meeting as it was, an empty reason still declines',async()=>{
   const sent=[];

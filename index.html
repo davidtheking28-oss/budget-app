@@ -4423,7 +4423,7 @@ function checkRecurring(){
   alertEl.classList.remove('show');
   const storKey=_modeKey('budget_ra_'+monthKey);
   if(!pending.length){localStorage.setItem(storKey,'1');return;}
-  if(_recurRefused.has(monthKey)||localStorage.getItem(_modeKey('budget_ra_refused_'+monthKey))){
+  if(_recurRefused.has(_modeKey(monthKey))||localStorage.getItem(_modeKey('budget_ra_refused_'+monthKey))){
     alertEl._pending=pending;
     document.getElementById('recurringAlertBody').innerHTML=pending.map(t=>'<div style="font-size:0.82rem;color:var(--text);padding:3px 0">'+catIcon(t.cat)+' '+esc(t.desc)+' ← '+fmt(t.amount)+'</div>').join('');
     alertEl.classList.add('show');
@@ -4443,7 +4443,7 @@ function checkRecurring(){
     transactions=transactions.filter(t=>!idSet.has(t.id));
     localStorage.removeItem(storKey);
     localStorage.setItem(_modeKey('budget_ra_refused_'+monthKey),'1');
-    _recurRefused.add(monthKey);
+    _recurRefused.add(_modeKey(monthKey));
     saveData();refreshAll();
   },()=>{});
 }
@@ -4454,7 +4454,7 @@ function addAllRecurring(){
   (alertEl._pending||[]).forEach(t=>{
     transactions.unshift({id:_recurId(monthKey,t),type:t.type,cat:t.cat,desc:t.desc,amount:t.amount,..._recurDay(t,monthKey),recurring:true,fixed:isFixed(t)});
   });
-  _recurRefused.delete(monthKey);
+  _recurRefused.delete(_modeKey(monthKey));
   localStorage.setItem(_modeKey('budget_ra_'+monthKey),'1');
   saveData();showToast('✓ עסקאות חוזרות נוספו!');refreshAll();
 }
@@ -5530,9 +5530,11 @@ async function _loadFromCloud(silent){
       if(_keepSides(uid,data))changed=true;
       // read-only mirror of the advisor's asset list — never part of _collections()/_buildMerged,
       // so a client save can never touch or wipe what the advisor entered (see commit 4d0c8a8)
+      const advisorBefore=JSON.stringify([_advisorAssets,_advisorOverdraft,_advisorMortgage]);
       _advisorAssets=bundle.assets||[];
       _advisorOverdraft=bundle.overdraft||{balance:0};
       _advisorMortgage=bundle.mortgage_scenario||null;
+      if(advisorBefore!==JSON.stringify([_advisorAssets,_advisorOverdraft,_advisorMortgage]))changed=true;
       const cloudSettings=bundle.settings,flag=userSettings.businessMode;
       if(cloudSettings&&typeof cloudSettings==='object'&&!Array.isArray(cloudSettings)){
         const cloudTs=data.updated_at?new Date(data.updated_at).getTime():0;
@@ -10854,6 +10856,7 @@ function switchMode(mode,done){
   payments=_readStored(_modeKey('budget_payments'),[]);
   fixedExpenses=_readStored(_modeKey('budget_fixed'),[]);
   insurances=_readStored(_modeKey('budget_insurances'),[]);
+  _advisorAssets=[];_advisorOverdraft={balance:0};_advisorMortgage=null;
   const prevBM=userSettings.businessMode,prevSettings=userSettings;
   userSettings=_readStored(_modeKey('budget_settings'),{"name":"","partnerName":"","currency":"₪","savingsGoal":0,"incomeSources":[]});
   if(!userSettings.incomeSources)userSettings.incomeSources=[];
@@ -10873,13 +10876,16 @@ function switchMode(mode,done){
   _renderSyncStatus();
   showToast(mode==='business'?'💼 מצב עסקי פעיל':'🏠 מצב פרטי פעיל');
   done?.();
+  if(document.getElementById('page-settings')?.classList.contains('active'))openSettings();
   };
   const push=(_syncPending||_cloudSaveInFlight)&&_cloudUser&&_sb&&navigator.onLine
     ?(_cloudSaveInFlight?(async()=>{while(_cloudSaveInFlight)await new Promise(r=>setTimeout(r,100));await _doCloudSave();})():_doCloudSave())
     :null;
   if(!push?.then)return apply();
   _modeSwitching=true;
-  Promise.race([push,new Promise(r=>setTimeout(r,4000))]).finally(()=>{_modeSwitching=false;apply();});
+  document.body.inert=true;
+  showToast(mode==='business'?'💼 עובר לחשבון העסקי…':'🏠 עובר לחשבון הפרטי…');
+  Promise.race([push,new Promise(r=>setTimeout(r,4000))]).finally(()=>{_modeSwitching=false;document.body.inert=false;apply();});
 }
 function toggleBusinessMode(on){
   userSettings.businessMode=!!on;
